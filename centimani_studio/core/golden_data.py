@@ -1167,7 +1167,9 @@ _ATE_SYNONYM_GROUPS = [
     (("fixture", "治具", "uartf"), ["fixture", "治具"]),
     (("flash", "燒錄", "fwdl", "download", "emmc", "spi", "nvme"), ["download", "flash", "燒錄"]),
     (("usb", "getcom"), ["usb"]),
-    (("boot", "reboot", "startup", "開機", "delay", "wait"), ["boot", "delay", "wait"]),
+    (("boot", "startup", "開機"), ["boot"]),
+    (("reboot", "重開機"), ["reboot", "boot"]),
+    (("delay", "wait", "waiting"), ["delay", "wait"]),
     (("fan", "風扇"), ["fan", "風扇"]),
     (("pwm", "rpm", "轉速"), ["fan", "speed", "風扇"]),
     (("sound", "noise", "聲音", "異音", "噪音"), ["sound", "noise"]),
@@ -1204,13 +1206,116 @@ def _trigger_matches_text(trigger, low, spaced_low):
     return bool(re.search(rf"(?<![a-z0-9]){re.escape(trigger)}(?![a-z0-9])", spaced_low))
 
 
+_CACHED_TIC_INDEX = None
+_CACHED_TIC_INDEX_LEN = -1
+
+
+def _get_tic_token_index():
+    """Build and cache a lightweight inverted word index over the 5,253 catalog items for sub-ms lookup."""
+    global _CACHED_TIC_INDEX, _CACHED_TIC_INDEX_LEN
+    catalog = get_tic_catalog()
+    if _CACHED_TIC_INDEX is not None and _CACHED_TIC_INDEX_LEN == len(catalog):
+        return _CACHED_TIC_INDEX
+
+    import re
+    idx_map = {}
+    for i, it in enumerate(catalog):
+        blob = " ".join((
+            it.get("test_id", ""),
+            it.get("error_code", ""),
+            it.get("desc_en", ""),
+            it.get("desc_cn", ""),
+            it.get("main_func", ""),
+            it.get("interface", ""),
+        )).lower()
+        toks = set(re.findall(r"[a-z0-9]+|[a-z]+|[0-9]+", blob))
+        # Expand compact RF/BLE tokens for instant AND lookup (e.g. 'ble' also indexed under 'le')
+        if "ble" in toks or "1le" in toks:
+            toks.add("le")
+        for cjk in re.findall(r"[\u4e00-\u9fff]{2,}", blob):
+            toks.add(cjk)
+            for j in range(len(cjk) - 1):
+                toks.add(cjk[j:j + 2])
+        for t in toks:
+            s = idx_map.get(t)
+            if s is None:
+                idx_map[t] = {i}
+            else:
+                s.add(i)
+
+    _CACHED_TIC_INDEX = idx_map
+    _CACHED_TIC_INDEX_LEN = len(catalog)
+    return _CACHED_TIC_INDEX
+
+
+def _fast_lookup_indices(terms, limit_per_term=60):
+    """Quickly pull candidate indices from inverted index using AND intersection first, then union."""
+    import re
+    catalog = get_tic_catalog()
+    idx_map = _get_tic_token_index()
+    clean_terms = []
+    for t in (terms or []):
+        tl = str(t or "").strip().lower()
+        if not tl:
+            continue
+        if tl in idx_map:
+            clean_terms.append(tl)
+        else:
+            parts = [p for p in re.findall(r"[a-z0-9]+|[\u4e00-\u9fff]{2}", tl) if p in idx_map]
+            clean_terms.extend(parts)
+    if not clean_terms:
+        return []
+
+    out_ids = []
+    seen = set()
+    # Try strict intersection across top 2..3 terms first
+    sets = [idx_map[t] for t in clean_terms[:4] if t in idx_map]
+    if len(sets) >= 2:
+        inter = sets[0].intersection(*sets[1:])
+        for i in inter:
+            if i not in seen:
+                seen.add(i)
+                out_ids.append(i)
+    # Union fallback bounded nicely so every relevant catalog entry enters _score_candidate_confidence
+    for s in sets:
+        cnt = 0
+        # Sort or prioritize generic items first
+        for i in s:
+            if i not in seen:
+                seen.add(i)
+                out_ids.append(i)
+                cnt += 1
+                if cnt >= limit_per_term and len(out_ids) >= 120:
+                    break
+    return [catalog[i] for i in out_ids]
+
+
 def _extract_row_keywords(title, desc, send, return_concrete=False):
     import re
     clean_desc = re.sub(r"^(?:DUT|PC|OP)#-#", "", (desc or "").strip(), flags=re.I)
     clean_desc = re.sub(r"^log[_\s]+", "", clean_desc, flags=re.I).strip()
     clean_title = re.sub(r"^(?:[0-9]+|\*\$\([^)]+\)),", "", (title or "").strip()).strip()
-    # Prioritize Script Description (Col O) -> Title -> Send payload, preserving numeric/channel tokens like 2412, TX1, 5V
-    primary_raw = f"{clean_desc} {clean_title}".strip()
+
+    def _toks_from(txt):
+        res_list = []
+        for w in re.findall(r"[a-zA-Z0-9]{2,}|[\u4e00-\u9fff]{2,}", txt.replace("_", " ").replace("-", " ")):
+            wl = w.lower()
+            if wl in ("macs", "leds", "buttons", "ports", "pins"):
+                w = w[:-1]
+                wl = w.lower()
+            if wl in _STOP_KEYWORDS or wl in _TRANSPORT_ONLY_TOKENS:
+                continue
+            if wl.isdigit() and len(wl) < 4:
+                continue
+            res_list.append(w)
+        return res_list
+
+    desc_toks = _toks_from(clean_desc)
+    # Prioritize Script O-col Description; only fold Title tokens when Description is empty or single generic token
+    use_title = (len(desc_toks) == 0) or (len(desc_toks) == 1 and len(clean_desc.split()) <= 1)
+    title_toks = _toks_from(clean_title) if use_title else []
+
+    primary_raw = clean_desc if (clean_desc and not use_title) else f"{clean_desc} {clean_title}".strip()
     primary_low = primary_raw.lower()
     primary_spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", primary_raw).replace("_", " ").lower()
 
@@ -1226,23 +1331,15 @@ def _extract_row_keywords(title, desc, send, return_concrete=False):
     concrete_tokens = []
     seen = set()
 
-    # 1) Direct alphanumeric/Chinese tokens from Script Description (Col O) then Title (preserve 2412, TX1, 5V, etc.)
-    for w in re.findall(r"[a-zA-Z0-9]{2,}|[\u4e00-\u9fff]{2,}", primary_raw.replace("_", " ").replace("-", " ")):
+    for w in (desc_toks + title_toks):
         wl = w.lower()
-        # Normalize plural MACs -> MAC, LEDs -> LED, Buttons -> Button
-        if wl in ("macs", "leds", "buttons", "ports", "pins"):
-            w = w[:-1]
-            wl = w.lower()
-        if wl in _STOP_KEYWORDS or wl in _TRANSPORT_ONLY_TOKENS or wl in seen:
-            continue
-        # Ignore bare tiny integers like 1, 2, 10 unless >= 4 digits (e.g. 2412, 5180, 6008)
-        if wl.isdigit() and len(wl) < 4:
+        if wl in seen:
             continue
         seen.add(wl)
         syn_tokens.append(w)
         concrete_tokens.append(w)
 
-    # 2) Synonyms from Description + Title
+    # 2) Synonyms from primary Description (or Title fallback)
     for triggers, expanded in _ATE_SYNONYM_GROUPS:
         if any(_trigger_matches_text(t, primary_low, primary_spaced) for t in triggers):
             for tok in expanded:
@@ -1251,13 +1348,13 @@ def _extract_row_keywords(title, desc, send, return_concrete=False):
                     seen.add(tl)
                     syn_tokens.append(tok)
 
-    # 3) Synonyms from Send payload (only after Description + Title; skip false triggers from :SfGetVersion / file paths)
+    # 3) Synonyms from Send payload (only when primary yielded no strong concrete tokens, or SFIS)
     if is_sfis_func:
         for tok in (("route", "sfis") if send_low_full.startswith(":sfcheckroute") else ("sfis",)):
             if tok not in seen:
                 seen.add(tok)
                 syn_tokens.append(tok)
-    elif send_clean and not is_box_or_cmd:
+    elif send_clean and not is_box_or_cmd and len(concrete_tokens) <= 1:
         for triggers, expanded in _ATE_SYNONYM_GROUPS:
             if any(_trigger_matches_text(t, send_low, send_spaced) for t in triggers):
                 for tok in expanded:
@@ -1312,7 +1409,7 @@ def _token_in_text(tok_l, text_l):
     return tok_l in text_l
 
 
-def _score_candidate_confidence(kw_tokens, title, desc, send, cand, is_ctrl=False):
+def _score_candidate_confidence(kw_tokens, title, desc, send, cand, is_ctrl=False, concrete_count=None):
     """Compute a 0..100 similarity score between a script step and a Test Item Code entry."""
     import re
     from difflib import SequenceMatcher
@@ -1324,7 +1421,8 @@ def _score_candidate_confidence(kw_tokens, title, desc, send, cand, is_ctrl=Fals
     clean_desc = re.sub(r"^(?:DUT|PC|OP)#-#", "", (desc or "").strip(), flags=re.I)
     clean_desc = re.sub(r"^log[_\s]+", "", clean_desc, flags=re.I).strip()
     clean_title = re.sub(r"^(?:[0-9]+|\*\$\([^)]+\)),", "", (title or "").strip()).strip()
-    row_text = f"{clean_title} {clean_desc}".strip().lower()
+    # Prioritize Script O-col Description when present; fallback to Title only when Description is empty
+    row_text = (clean_desc or clean_title).strip().lower()
     send_payload = re.sub(r"^(?:UARTF?|SSH[0-9]*|TELNET[0-9]*|ADB[0-9]*|LAN[0-9]*|COM[0-9]*)@+", "", (send or "").strip(), flags=re.I)
     if not row_text:
         row_text = send_payload.strip().lower()
@@ -1341,7 +1439,7 @@ def _score_candidate_confidence(kw_tokens, title, desc, send, cand, is_ctrl=Fals
     _QUALIFIER_WORDS = (
         "eth", "ethernet", "left", "right", "charge led", "power led",
         "ring led", "record led", "7-segment", "bist", "480i", "480p", "720p", "1080i",
-        "5g", "4g", "tuner", "tuner1", "qam", "sunken", "mm", "ir", "pid",
+        "5g", "4g", "tuner", "tuner1", "qam", "sunken", "mm", "ir", "pid", "cm", "diag", "dsp", "mcu", "bootloader",
     )
     cand_q_words = set(re.findall(r"[a-z0-9]+", en_l))
     row_q_words = set(re.findall(r"[a-z0-9]+", full_row_blob))
@@ -1403,7 +1501,8 @@ def _score_candidate_confidence(kw_tokens, title, desc, send, cand, is_ctrl=Fals
             else:
                 weighted_hits += 0.2
 
-    tok_denom = max(1.0, min(substantive_total or len(kw_tokens or []), 4))
+    base_denom = concrete_count if (concrete_count is not None and concrete_count > 0) else (substantive_total or len(kw_tokens or []))
+    tok_denom = max(1.0, min(base_denom, 4))
     tok_ratio = min(1.0, weighted_hits / tok_denom)
     seq_ratio = SequenceMatcher(None, row_text[:80], f"{en_l} {cn_l}".strip()[:80]).ratio() if (row_text and (en_l or cn_l)) else 0.0
 
@@ -1422,7 +1521,10 @@ def _score_candidate_confidence(kw_tokens, title, desc, send, cand, is_ctrl=Fals
         if substantive_total > 0 and substantive_hits == 0 and not is_ctrl:
             raw = min(raw, 36.0)
         elif substantive_hits == 1 and seq_ratio < 0.65 and intent_bonus <= 0:
-            raw = min(raw, 65.0)
+            if (concrete_count or substantive_total) >= 3:
+                raw = min(raw, 40.0)
+            else:
+                raw = min(raw, 65.0)
         elif matched == 0 and is_ctrl and str(cand.get("test_id") or "").upper() in _PLACEHOLDER_TEST_IDS:
             raw = max(raw, 65.0)
         elif matched == 0:
@@ -1599,47 +1701,27 @@ def analyze_workspace_test_ids(workspace, target_station=""):
                 })
                 continue
 
-            # Gather candidate TestIDs across all 5,253 entries: strict AND intersection first, then broader OR fallback
+            # Gather candidate TestIDs via fast inverted index across all 5,253 catalog items (AND intersection + union)
             raw_cands = []
             seen_tids = set()
-            and_batches = []
-            if len(concrete_tokens) >= 3:
-                and_batches.append(concrete_tokens[:3])
-            if len(concrete_tokens) >= 2:
-                and_batches.append(concrete_tokens[:2])
-            for a_terms in and_batches:
-                for cand in search_test_ids("", limit=30, and_terms=a_terms):
-                    c_tid = cand.get("test_id", "").upper()
-                    if not c_tid or c_tid in seen_tids:
-                        continue
-                    seen_tids.add(c_tid)
-                    scored_cand = dict(cand)
-                    scored_cand["confidence_score"] = _score_candidate_confidence(
-                        kw_tokens, title, desc, send, cand, is_ctrl=is_ctrl
-                    )
-                    raw_cands.append(scored_cand)
+            lookup_terms = list(dict.fromkeys((concrete_tokens or [])[:4] + (kw_tokens or [])[:5]))
+            if not lookup_terms and title:
+                lookup_terms = [w for w in title.replace(",", " ").split() if len(w) >= 2][:4]
+            if is_ctrl and not tid and not lookup_terms:
+                lookup_terms = ["delay", "others"]
 
-            queries_to_try = []
-            if kw_tokens:
-                queries_to_try.append(" ".join(kw_tokens[:3]))
-                for single_kw in kw_tokens[:4]:
-                    queries_to_try.append(single_kw)
-            if not queries_to_try and title:
-                queries_to_try.append(title)
-            if is_ctrl and not tid:
-                queries_to_try.append("delay others")
-
-            for q_str in queries_to_try:
-                for cand in search_test_ids(q_str, limit=25):
-                    c_tid = cand.get("test_id", "").upper()
-                    if not c_tid or c_tid in seen_tids:
-                        continue
-                    seen_tids.add(c_tid)
-                    scored_cand = dict(cand)
-                    scored_cand["confidence_score"] = _score_candidate_confidence(
-                        kw_tokens, title, desc, send, cand, is_ctrl=is_ctrl
-                    )
-                    raw_cands.append(scored_cand)
+            c_pool = _fast_lookup_indices(lookup_terms, limit_per_term=50)
+            c_cnt = len(concrete_tokens)
+            for cand in c_pool:
+                c_tid = cand.get("test_id", "").upper()
+                if not c_tid or c_tid in seen_tids:
+                    continue
+                seen_tids.add(c_tid)
+                scored_cand = dict(cand)
+                scored_cand["confidence_score"] = _score_candidate_confidence(
+                    kw_tokens, title, desc, send, cand, is_ctrl=is_ctrl, concrete_count=c_cnt
+                )
+                raw_cands.append(scored_cand)
 
             raw_cands.sort(key=lambda x: (x.get("confidence_score", 0), 1 if x.get("is_generic") else 0), reverse=True)
             # Filter out irrelevant <35% candidates (e.g. 0% false hits)

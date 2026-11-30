@@ -3727,6 +3727,36 @@ def run_all_verifications():
                   "v0.8.094 LED 精準分類（排除 Eth_Left / NB Power / 5G / IR / Sunken）與全站重複假碼偵測通過",
                   f"off={c_off[:2]}, grn={c_grn[:2]}, blu={c_blu[:2]}, chk={c_chk[:2]}")
 
+            # [v0.8.095] 倒排索引快速查詢 + 進度心跳計時 + Check Boot/DUT reboot 自動配對 + O欄 Description 優先於舊 Title
+            tic_v95_ws = {
+                "stations": {
+                    "MainBoard Reboot": [
+                        {"Index": "13", "Phase": "3", "Title": "", "Description": "Check Boot", "Send": ':Utility.PING,"192.168.100.10","100000","{0}"', "TestID": "B7PL025", "ExecMode": "0"},
+                        {"Index": "16", "Phase": "3", "Title": "", "Description": "Check DUT reboot", "Send": ':Utility.UNPING,"192.168.100.10","50000","192.168.100.11"', "TestID": "B7PL025", "ExecMode": "0"},
+                        {"Index": "19", "Phase": "3", "Title": "WIFI Mac", "Description": "Check WIFI alive", "Send": "LAN@@WIe000$#dc.", "TestID": "B7PL011", "ExecMode": "0"},
+                        {"Index": "22", "Phase": "4", "Title": "Check Version", "Description": "Check Version", "Send": "LAN@@VR2000$#b1.", "TestID": "B7PL011", "ExecMode": "0"},
+                    ]
+                }
+            }
+            tic_v95 = post_json("/api/tic_audit_excel", {"workspace": tic_v95_ws, "station": "MainBoard Reboot"})
+            iss95 = tic_v95.get("issues") or []
+            r95_boot = next((x for x in iss95 if x.get("description") == "Check Boot"), None)
+            r95_reb = next((x for x in iss95 if x.get("description") == "Check DUT reboot"), None)
+            r95_wifi = next((x for x in iss95 if x.get("description") == "Check WIFI alive"), None)
+            r95_ver = next((x for x in iss95 if x.get("description") == "Check Version"), None)
+            c95_boot = (r95_boot or {}).get("candidates", [{}])[0].get("test_id")
+            c95_reb = (r95_reb or {}).get("candidates", [{}])[0].get("test_id")
+            c95_wifi = (r95_wifi or {}).get("candidates", [{}])[0].get("test_id")
+            c95_ver = (r95_ver or {}).get("candidates", [{}])[0].get("test_id")
+            check(tic_v95.get("status") == "ok"
+                  and c95_boot == "OTFX131" and (r95_boot or {}).get("auto_confirmed") is True
+                  and c95_reb == "ITIF005" and (r95_reb or {}).get("auto_confirmed") is True
+                  and c95_wifi != "WFOT027"
+                  and c95_ver in ("B7PL001", "VSCH018", "VSCH022")
+                  and "_hbTimer" in idx81_src,
+                  "v0.8.095 Check Boot->OTFX131 / Check DUT reboot->ITIF005 / Check Version->FW/OS Version / Description優先與進度心跳通過",
+                  f"boot={c95_boot}, reb={c95_reb}, wifi={c95_wifi}, ver={c95_ver}")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

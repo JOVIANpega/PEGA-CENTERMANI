@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Centimani Studio V2.4 — 智慧腳本健檢修復與母體產生工作台</title>
-<link rel="stylesheet" href="/css/app.css?v=0.8.094">
+<link rel="stylesheet" href="/css/app.css?v=0.8.095">
 </head>
 <body>
 
@@ -12,7 +12,7 @@
 <div class="top-header">
   <div class="brand-group" style="flex-wrap:wrap; align-items:center; gap:10px;">
     <span class="brand-title">Centimani Studio V2.4</span>
-    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.094</span>
+    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.095</span>
     <div class="top-nav-pills">
       <button id="topNavHome" class="top-nav-pill active" onclick="switchTab('home')">🏠 首頁</button>
       <button id="topNavAudit" class="top-nav-pill" style="display:none;" onclick="switchTab('audit')">🔍 01 腳本健檢</button>
@@ -1975,14 +1975,14 @@
 </div>
 
 <div id="appGlobalBtnPop" class="app-btn-popup"></div>
-<script src="/js/inst_hmi.js?v=0.8.094"></script>
-<script src="/js/audit_editors.js?v=0.8.094"></script>
-<script src="/js/flow_guide.js?v=0.8.094"></script>
-<script src="/js/block_sorter.js?v=0.8.094"></script>
-<script src="/js/script_qa.js?v=0.8.094"></script>
-<script src="/js/sfis_hmi.js?v=0.8.094"></script>
-<script src="/js/template_sku_wizard.js?v=0.8.094"></script>
-<script src="/js/create_block_builder.js?v=0.8.094"></script>
+<script src="/js/inst_hmi.js?v=0.8.095"></script>
+<script src="/js/audit_editors.js?v=0.8.095"></script>
+<script src="/js/flow_guide.js?v=0.8.095"></script>
+<script src="/js/block_sorter.js?v=0.8.095"></script>
+<script src="/js/script_qa.js?v=0.8.095"></script>
+<script src="/js/sfis_hmi.js?v=0.8.095"></script>
+<script src="/js/template_sku_wizard.js?v=0.8.095"></script>
+<script src="/js/create_block_builder.js?v=0.8.095"></script>
 <script>
 // 全站按鍵滑鼠懸停說明 Popup（立即顯示該按鍵用途與操作方式，不延遲）
 (function initGlobalButtonPopup() {
@@ -3464,9 +3464,27 @@ async function ticAuditExcel(explicitPath) {
   }
 
   const scanToken = ++TIC_BATCH_STATE._scanToken;
+  const scanStartTs = Date.now();
   const modal = document.getElementById('ticAuditProgressModal');
+  const titleEl = document.getElementById('ticProgStatusTitle');
+  let curBasePct = 4;
+  let curCeilPct = 45;
+  const _hbTimer = setInterval(() => {
+    if (TIC_BATCH_STATE._scanToken !== scanToken) {
+      clearInterval(_hbTimer);
+      return;
+    }
+    const sec = ((Date.now() - scanStartTs) / 1000).toFixed(1);
+    if (titleEl) titleEl.textContent = `🔍 正在逐行完整比對 Error Code / TestID...（已耗時 ${sec} 秒）`;
+    if (curBasePct < curCeilPct) {
+      curBasePct = Math.min(curCeilPct, curBasePct + 1.4);
+      _ticUpdateProgressModal(curBasePct);
+    }
+  }, 150);
+
   if (modal) {
     modal.style.display = 'flex';
+    if (titleEl) titleEl.textContent = '🔍 正在逐行完整比對 Error Code / TestID...（0.0 秒）';
     _ticUpdateProgressModal(4, '準備連線進行逐行完整比對...', '載入 TestFlow 與官方 Error Code 對照表', '比對中...', { ok: 0, suggested: 0, needs_pick: 0 });
   }
 
@@ -3491,17 +3509,25 @@ async function ticAuditExcel(explicitPath) {
       for (let si = 0; si < targetStations.length; si++) {
         if (TIC_BATCH_STATE._scanToken !== scanToken) return;
         const stName = targetStations[si];
+        const stRowLen = (finalWs.stations[stName] || []).length || 1;
+        curBasePct = Math.max(curBasePct, (doneEst / Math.max(1, estTotal)) * 100);
+        curCeilPct = Math.min(95, ((doneEst + stRowLen * 0.75) / Math.max(1, estTotal)) * 100);
         _ticUpdateProgressModal(
-          (doneEst / Math.max(1, estTotal)) * 100,
-          `正在比對工作表：${stName}（第 ${si + 1} / ${targetStations.length} 張）`,
-          `讀取 ${stName} 測試步驟中...`,
-          '對照官方代碼庫中...',
+          curBasePct,
+          `正在比對工作表：${stName}（第 ${si + 1} / ${targetStations.length} 張，共 ${stRowLen} 列）`,
+          `分析 ${stName} O 欄 Description & Send 中...`,
+          '高速索引比對 5,253 筆代碼庫...',
           runStats
         );
+        const miniWs = {
+          project_name: finalWs.project_name || '',
+          source_file: finalExcelPath,
+          stations: { [stName]: finalWs.stations[stName] || [] },
+        };
         const res = await fetch('/api/tic_audit_excel', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ excel_path: finalExcelPath, workspace: finalWs, station: stName }),
+          body: JSON.stringify({ excel_path: '', workspace: miniWs, station: stName }),
         });
         const data = await res.json();
         if (TIC_BATCH_STATE._scanToken !== scanToken) return;
@@ -3510,9 +3536,7 @@ async function ticAuditExcel(explicitPath) {
           alert('Excel TestID 比對失敗：' + (data.message || ''));
           return;
         }
-        finalWs = data.workspace || finalWs;
-        finalExcelPath = data.excel_path || finalExcelPath;
-        allStations = data.stations || allStations;
+        allStations = Object.keys(finalWs.stations || {});
         const stIssues = (data.issues || []).map(it => {
           const isAuto = (it.auto_confirmed !== undefined) ? !!it.auto_confirmed : (it.match_tier === 'high');
           const isNeeds = (it.needs_review !== undefined) ? !!it.needs_review : !isAuto;
@@ -3527,9 +3551,11 @@ async function ticAuditExcel(explicitPath) {
         runStats.suggested += Number(stSum.suggested || (data.summary && data.summary.auto_confirmed_count) || 0);
         runStats.needs_pick += Number(stSum.needs_pick || (data.summary && data.summary.needs_review_count) || 0);
 
+        curBasePct = Math.min(99, ((doneEst + stRowLen) / Math.max(1, estTotal)) * 100);
+        curCeilPct = curBasePct;
         const cont = await _ticAnimateRowsProgress(scanToken, stName, si, targetStations.length, stRows, runStats, doneEst, estTotal);
         if (!cont) return;
-        doneEst += (finalWs.stations[stName] || []).length || 1;
+        doneEst += stRowLen;
       }
     } else {
       // 直接從路徑掃描（例如初次選擇檔案或帶入 explicitPath）
@@ -3559,6 +3585,7 @@ async function ticAuditExcel(explicitPath) {
       const totRows = combinedAllRows.length || 1;
       let doneNow = 0;
       const runStats = { ok: 0, suggested: 0, needs_pick: 0 };
+      curCeilPct = 98;
       for (let si = 0; si < stKeys.length; si++) {
         const sName = stKeys[si];
         const sRows = combinedAllRows.filter(x => x.station === sName);
@@ -3608,6 +3635,8 @@ async function ticAuditExcel(explicitPath) {
   } catch (err) {
     if (modal) modal.style.display = 'none';
     alert('逐行比對發生錯誤：' + (err && err.message ? err.message : err));
+  } finally {
+    clearInterval(_hbTimer);
   }
 }
 
