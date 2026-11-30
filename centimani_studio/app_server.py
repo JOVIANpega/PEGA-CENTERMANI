@@ -91,7 +91,7 @@ from core.excel_engine import (
     export_workspace_to_excel,
     import_excel_to_workspace
 )
-from core.ini_engine import sync_and_generate_inis
+from core.ini_engine import sync_and_generate_inis, capture_before_ini_texts, build_ini_line_diff
 from core.script_doctor import audit_workspace, auto_fix_workspace, apply_safety_ending_fix, insert_instrument_title_block, insert_ni6009_block, insert_rf_iqxel_block, update_comm_settings
 from core.checksum_signer import generate_official_checksum
 from core.log_analyzer import analyze_centimani_log
@@ -1113,7 +1113,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             if last_f and not os.path.isfile(last_f):
                 last_f = ""
             self._send_json({
-                "server_build": "Build v0.8.095",
+                "server_build": "Build v0.8.096",
                 "blocks": STANDARD_BLOCKS,
                 "last_dir": get_last_opened_dir(),
                 "last_opened_file": last_f,
@@ -1932,7 +1932,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 from core.golden_data import check_workspace_missing_dlls
                 from core.script_notes import generate_companion_logic_txt
                 dll_chk = check_workspace_missing_dlls(ws_re)
-                guide_txt_path = generate_companion_logic_txt(ws_re, actual_xlsx_path, dll_chk=dll_chk, fixed_logs=fixed_logs, build_ver="Build v0.8.095")
+                guide_txt_path = generate_companion_logic_txt(ws_re, actual_xlsx_path, dll_chk=dll_chk, fixed_logs=fixed_logs, build_ver="Build v0.8.096")
 
                 self._send_json({
                     "status": "ok",
@@ -1955,6 +1955,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             elif parsed.path == "/api/save_and_open_ini":
                 ws = payload.get("workspace", {})
                 open_target = str(payload.get("open_target", "global")).lower()
+                open_notepad = bool(payload.get("open_notepad", True))
                 src_file = ws.get("source_file", "")
                 if not src_file or not os.path.exists(src_file) or "uploaded_temp" in os.path.abspath(src_file):
                     st_first = list(ws.get("stations", {}).keys())[0] if ws.get("stations") else "MB"
@@ -1966,7 +1967,46 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                     orig_dir = os.path.dirname(os.path.abspath(src_file))
                     xlsx_name = os.path.basename(src_file)
 
+                before_snap = capture_before_ini_texts(
+                    ws,
+                    xlsx_name,
+                    orig_dir,
+                    orig_system_ini=payload.get("orig_system_ini"),
+                    orig_global_ini=payload.get("orig_global_ini"),
+                )
+                eff_before_sys = payload.get("session_before_system_text")
+                if eff_before_sys is None:
+                    eff_before_sys = before_snap["before_system_text"]
+                eff_before_glb = payload.get("session_before_global_text")
+                if eff_before_glb is None:
+                    eff_before_glb = before_snap["before_global_text"]
+
                 sys_ini, glb_ini = sync_and_generate_inis(ws, xlsx_name, orig_dir)
+                after_sys_text = ""
+                after_glb_text = ""
+                if os.path.isfile(sys_ini):
+                    with open(sys_ini, "r", encoding="utf-8", errors="ignore") as f:
+                        after_sys_text = f.read()
+                if os.path.isfile(glb_ini):
+                    with open(glb_ini, "r", encoding="utf-8", errors="ignore") as f:
+                        after_glb_text = f.read()
+
+                sys_diff = build_ini_line_diff(
+                    eff_before_sys,
+                    after_sys_text,
+                    user_changed_keys=payload.get("user_changed_system_keys") or [],
+                )
+                sys_diff["created_from_template"] = before_snap["system_created_from_template"]
+                sys_diff["file_path"] = sys_ini
+
+                glb_diff = build_ini_line_diff(
+                    eff_before_glb,
+                    after_glb_text,
+                    user_changed_keys=payload.get("user_changed_global_keys") or [],
+                )
+                glb_diff["created_from_template"] = before_snap["global_created_from_template"]
+                glb_diff["file_path"] = glb_ini
+
                 to_open = []
                 if open_target == "system":
                     to_open = [sys_ini]
@@ -1975,7 +2015,8 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 else:
                     to_open = [glb_ini]
 
-                launch_ini_file_async(to_open)
+                if open_notepad:
+                    launch_ini_file_async(to_open)
                 rep_re = audit_workspace(ws)
                 self._send_json({
                     "status": "ok",
@@ -1984,9 +2025,37 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                     "global_ini_path": glb_ini,
                     "system_ini": sys_ini,
                     "system_ini_path": sys_ini,
-                    "opened_files": to_open,
+                    "opened_files": to_open if open_notepad else [],
+                    "open_notepad": open_notepad,
+                    "ini_diffs": {
+                        "system": sys_diff,
+                        "global": glb_diff,
+                    },
                     "workspace": ws,
                     "report": rep_re,
+                })
+
+            elif parsed.path == "/api/restore_ini_text":
+                restores = payload.get("restores") or []
+                restored_paths = []
+                for item in restores:
+                    if not isinstance(item, dict):
+                        continue
+                    fpath = str(item.get("file_path") or "").strip()
+                    content = item.get("content")
+                    if not fpath or content is None:
+                        continue
+                    base_nm = os.path.basename(fpath).lower()
+                    if base_nm not in ("system.ini", "global.ini"):
+                        self._send_json({"status": "error", "message": "僅允許還原 System.ini 或 Global.ini"}, 400)
+                        return
+                    os.makedirs(os.path.dirname(os.path.abspath(fpath)), exist_ok=True)
+                    with open(fpath, "w", encoding="utf-8") as f:
+                        f.write(str(content))
+                    restored_paths.append(fpath)
+                self._send_json({
+                    "status": "ok",
+                    "restored_paths": restored_paths,
                 })
 
             elif parsed.path == "/api/open_excel_file":
@@ -2312,7 +2381,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 from core.golden_data import check_workspace_missing_dlls
                 from core.script_notes import generate_companion_logic_txt
                 dll_chk = check_workspace_missing_dlls(ws)
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, build_ver="Build v0.8.095")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, build_ver="Build v0.8.096")
 
                 self._send_json({
                     "status": "ok",
@@ -2566,7 +2635,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 from core.golden_data import check_workspace_missing_dlls
                 from core.script_notes import generate_companion_logic_txt
                 dll_chk = check_workspace_missing_dlls(ws)
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, fixed_logs=fix_logs, build_ver="Build v0.8.095")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, fixed_logs=fix_logs, build_ver="Build v0.8.096")
 
                 self._send_json({
                     "status": "ok",
@@ -2937,7 +3006,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 actual_xlsx = export_workspace_to_excel(ws, out_xlsx, active_sheet=st)
                 actual_name = os.path.basename(actual_xlsx)
                 sync_and_generate_inis(ws, actual_name, target_dir)
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, build_ver="Build v0.8.095")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, build_ver="Build v0.8.096")
                 open_folder_in_explorer(target_dir)
                 if bool(payload.get("open_excel", True)) and os.path.exists(actual_xlsx):
                     launch_excel_file_async(actual_xlsx)
@@ -3108,7 +3177,7 @@ def run_server(port=8765):
         # Port already in use (e.g. already running); open existing studio window instead of silent exit
         launch_fullscreen_browser(url)
         return
-    print(f"Centimani Studio V2.4 (Build v0.8.095) Server running at {url}")
+    print(f"Centimani Studio V2.4 (Build v0.8.096) Server running at {url}")
     launch_fullscreen_browser(url)
     server.serve_forever()
 

@@ -10,7 +10,10 @@ import os
 import sys
 import re
 import glob
+import copy
 import shutil
+import difflib
+import tempfile
 from .checksum_signer import generate_official_checksum
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -54,7 +57,7 @@ def copy_test_item_code_to_output(output_dir, tic_filename="Test Item Code V2.04
     return tic_filename
 
 
-def sync_and_generate_inis(workspace, excel_filename, output_dir):
+def sync_and_generate_inis(workspace, excel_filename, output_dir, skip_tic_copy=False):
     """
     Scans the workspace for all *$(VAR) references:
     - Variables in DUTs / Instrument -> placed in Global.ini [Settings]
@@ -114,7 +117,7 @@ def sync_and_generate_inis(workspace, excel_filename, output_dir):
     # 4. Copy Test Item Code file into output_dir so the package is 100% self-contained
     sys_cfg = workspace.get("system_ini", {})
     desired_tic = sys_cfg.get("TestItemCodeFile", "Test Item Code V2.04_20260521.xlsx")
-    actual_tic_name = copy_test_item_code_to_output(output_dir, desired_tic)
+    actual_tic_name = desired_tic if skip_tic_copy else copy_test_item_code_to_output(output_dir, desired_tic)
 
     # 5. Check if source_file has an existing sibling System.ini we should preserve!
     source_file = workspace.get("source_file", "")
@@ -339,3 +342,199 @@ def prune_unused_global_ini(workspace, keep_settings=None, keep_scripts=None):
         if str(k).strip().lower() in ref_scripts
     }
     return workspace
+
+
+def _find_existing_ini_file(output_dir, source_file, filename):
+    """Locate an existing INI file in output_dir or next to source_file."""
+    cands = [os.path.join(output_dir, filename)]
+    if source_file and os.path.exists(source_file):
+        src_dir = os.path.dirname(os.path.abspath(source_file))
+        cands.extend([
+            os.path.join(src_dir, filename),
+            os.path.join(src_dir, "System", filename),
+        ])
+    for p in cands:
+        if p and os.path.isfile(p):
+            return p
+    return ""
+
+
+def capture_before_ini_texts(workspace, excel_filename, output_dir, orig_system_ini=None, orig_global_ini=None):
+    """
+    Capture the pre-save System.ini and Global.ini text from disk when present,
+    or render the standard template baseline when the Excel had no sibling INIs.
+    """
+    source_file = (workspace or {}).get("source_file", "")
+    existing_sys = _find_existing_ini_file(output_dir, source_file, "System.ini")
+    existing_glb = _find_existing_ini_file(output_dir, source_file, "Global.ini")
+
+    before_sys_text = ""
+    before_glb_text = ""
+    sys_from_tpl = not bool(existing_sys)
+    glb_from_tpl = not bool(existing_glb)
+
+    if existing_sys:
+        with open(existing_sys, "r", encoding="utf-8", errors="ignore") as f:
+            before_sys_text = f.read()
+    if existing_glb:
+        with open(existing_glb, "r", encoding="utf-8", errors="ignore") as f:
+            before_glb_text = f.read()
+
+    if sys_from_tpl or glb_from_tpl:
+        base_ws = copy.deepcopy(workspace or {})
+        base_ws["source_file"] = ""
+        if isinstance(orig_system_ini, dict) and orig_system_ini:
+            base_ws["system_ini"] = copy.deepcopy(orig_system_ini)
+        if isinstance(orig_global_ini, dict) and orig_global_ini:
+            base_ws["global_ini"] = copy.deepcopy(orig_global_ini)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_sys, tmp_glb = sync_and_generate_inis(base_ws, excel_filename, tmp_dir, skip_tic_copy=True)
+            if sys_from_tpl and os.path.isfile(tmp_sys):
+                with open(tmp_sys, "r", encoding="utf-8", errors="ignore") as f:
+                    before_sys_text = f.read()
+            if glb_from_tpl and os.path.isfile(tmp_glb):
+                with open(tmp_glb, "r", encoding="utf-8", errors="ignore") as f:
+                    before_glb_text = f.read()
+
+    return {
+        "before_system_text": before_sys_text,
+        "before_global_text": before_glb_text,
+        "system_created_from_template": sys_from_tpl,
+        "global_created_from_template": glb_from_tpl,
+        "existing_system_path": existing_sys,
+        "existing_global_path": existing_glb,
+    }
+
+
+def _line_sections(lines):
+    secs = []
+    cur = ""
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith("[") and s.endswith("]"):
+            cur = s[1:-1].strip()
+        secs.append(cur)
+    return secs
+
+
+def _extract_ini_key(line):
+    s = line.strip()
+    if not s or s.startswith("[") or s.startswith("//") or s.startswith(";"):
+        return ""
+    if "=" in s:
+        return s.split("=", 1)[0].strip()
+    return ""
+
+
+def build_ini_line_diff(before_text, after_text, user_changed_keys=None):
+    """
+    Build structured side-by-side line diff rows between before_text and after_text,
+    distinguishing user modifications ('user_red') from system auto-updates ('auto_blue').
+    """
+    b_lines = (before_text or "").splitlines()
+    a_lines = (after_text or "").splitlines()
+    b_secs = _line_sections(b_lines)
+    a_secs = _line_sections(a_lines)
+    user_keys = {str(k).strip().lower() for k in (user_changed_keys or []) if str(k).strip()}
+    auto_sys_keys = {"newformatscriptfile", "testitemcodefile"}
+
+    def _classify_tier(old_ln, new_ln, sec_name):
+        key = _extract_ini_key(new_ln) or _extract_ini_key(old_ln)
+        k_low = key.lower()
+        if k_low and k_low in user_keys:
+            return "user_red", key
+        if sec_name.lower() == "checksum" or k_low in auto_sys_keys or ".xlsx" in k_low:
+            return "auto_blue", key
+        return "user_red", key
+
+    sm = difflib.SequenceMatcher(None, b_lines, a_lines)
+    rows = []
+    user_diff_count = 0
+    auto_diff_count = 0
+
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            for k in range(i2 - i1):
+                bi = i1 + k
+                aj = j1 + k
+                rows.append({
+                    "op": "equal",
+                    "tier": "none",
+                    "old_no": bi + 1,
+                    "old_line": b_lines[bi],
+                    "new_no": aj + 1,
+                    "new_line": a_lines[aj],
+                    "section": a_secs[aj],
+                    "key": _extract_ini_key(a_lines[aj]),
+                })
+        elif tag == "replace":
+            span = max(i2 - i1, j2 - j1)
+            for k in range(span):
+                bi = i1 + k if (i1 + k) < i2 else None
+                aj = j1 + k if (j1 + k) < j2 else None
+                old_ln = b_lines[bi] if bi is not None else ""
+                new_ln = a_lines[aj] if aj is not None else ""
+                sec = (a_secs[aj] if aj is not None else "") or (b_secs[bi] if bi is not None else "")
+                tier, key = _classify_tier(old_ln, new_ln, sec)
+                if tier == "user_red":
+                    user_diff_count += 1
+                else:
+                    auto_diff_count += 1
+                op = "replace" if (bi is not None and aj is not None) else ("delete" if aj is None else "insert")
+                rows.append({
+                    "op": op,
+                    "tier": tier,
+                    "old_no": (bi + 1) if bi is not None else None,
+                    "old_line": old_ln,
+                    "new_no": (aj + 1) if aj is not None else None,
+                    "new_line": new_ln,
+                    "section": sec,
+                    "key": key,
+                })
+        elif tag == "delete":
+            for bi in range(i1, i2):
+                old_ln = b_lines[bi]
+                sec = b_secs[bi]
+                tier, key = _classify_tier(old_ln, "", sec)
+                if tier == "user_red":
+                    user_diff_count += 1
+                else:
+                    auto_diff_count += 1
+                rows.append({
+                    "op": "delete",
+                    "tier": tier,
+                    "old_no": bi + 1,
+                    "old_line": old_ln,
+                    "new_no": None,
+                    "new_line": "",
+                    "section": sec,
+                    "key": key,
+                })
+        elif tag == "insert":
+            for aj in range(j1, j2):
+                new_ln = a_lines[aj]
+                sec = a_secs[aj]
+                tier, key = _classify_tier("", new_ln, sec)
+                if tier == "user_red":
+                    user_diff_count += 1
+                else:
+                    auto_diff_count += 1
+                rows.append({
+                    "op": "insert",
+                    "tier": tier,
+                    "old_no": None,
+                    "old_line": "",
+                    "new_no": aj + 1,
+                    "new_line": new_ln,
+                    "section": sec,
+                    "key": key,
+                })
+
+    return {
+        "rows": rows,
+        "user_diff_count": user_diff_count,
+        "auto_diff_count": auto_diff_count,
+        "total_lines": max(len(b_lines), len(a_lines)),
+        "before_text": before_text or "",
+        "after_text": after_text or "",
+    }

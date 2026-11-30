@@ -3757,6 +3757,80 @@ def run_all_verifications():
                   "v0.8.095 Check Boot->OTFX131 / Check DUT reboot->ITIF005 / Check Version->FW/OS Version / Description優先與進度心跳通過",
                   f"boot={c95_boot}, reb={c95_reb}, wifi={c95_wifi}, ver={c95_ver}")
 
+            # [v0.8.096] INI 存檔後紅框前後比對（含無 INI 自動生範本對照、不彈記事本選項與一鍵還原）
+            with tempfile.TemporaryDirectory() as tmp_ini_dir:
+                from core.golden_data import get_golden_mother as _ggm_v96
+                from core.excel_engine import export_workspace_to_excel as _exp_v96
+                ws_no_ini = _ggm_v96("DEMO96", "MB")
+                no_ini_xlsx = os.path.join(tmp_ini_dir, "DEMO96_TestFlow_MB.xlsx")
+                _exp_v96(ws_no_ini, no_ini_xlsx, active_sheet="MB")
+                ws_no_ini["source_file"] = no_ini_xlsx
+                orig_sys_96 = json.loads(json.dumps(ws_no_ini.get("system_ini") or {}))
+                orig_glb_96 = json.loads(json.dumps(ws_no_ini.get("global_ini") or {}))
+                ws_no_ini["system_ini"]["SFIS_Enable"] = "1"
+                ws_no_ini["system_ini"]["iPLAS_Enable"] = "1"
+
+                launched_before_cnt = len(launched_inis)
+                res_tpl_96 = post_json("/api/save_and_open_ini", {
+                    "workspace": ws_no_ini,
+                    "open_target": "system",
+                    "open_notepad": False,
+                    "orig_system_ini": orig_sys_96,
+                    "orig_global_ini": orig_glb_96,
+                    "user_changed_system_keys": ["SFIS_Enable", "iPLAS_Enable"],
+                    "user_changed_global_keys": [],
+                })
+                sys_d96 = (res_tpl_96.get("ini_diffs") or {}).get("system") or {}
+                red_keys_96 = [r.get("key") for r in (sys_d96.get("rows") or []) if r.get("tier") == "user_red"]
+                check(res_tpl_96.get("status") == "ok"
+                      and len(launched_inis) == launched_before_cnt
+                      and sys_d96.get("created_from_template") is True
+                      and sys_d96.get("user_diff_count") == 2
+                      and set(red_keys_96) == {"SFIS_Enable", "iPLAS_Enable"}
+                      and os.path.isfile(res_tpl_96.get("system_ini_path", ""))
+                      and os.path.isfile(res_tpl_96.get("global_ini_path", "")),
+                      "v0.8.096 無 INI 獨立 Excel 自動產生範本並只紅框標出 2 處修改 + 支援取消彈出記事本通過",
+                      f"tpl={sys_d96.get('created_from_template')}, red={red_keys_96}")
+
+                # 第二階段：同目錄已有 INI 時再修改並存檔，驗證比對真實舊檔與 /api/restore_ini_text 一鍵還原
+                ws_no_ini["system_ini"]["RetryCount"] = "5"
+                ws_no_ini["global_ini"].setdefault("Settings", {})["DUT_UR1"] = "COM19"
+                res_exist_96 = post_json("/api/save_and_open_ini", {
+                    "workspace": ws_no_ini,
+                    "open_target": "both",
+                    "open_notepad": True,
+                    "orig_system_ini": orig_sys_96,
+                    "orig_global_ini": orig_glb_96,
+                    "user_changed_system_keys": ["RetryCount"],
+                    "user_changed_global_keys": ["DUT_UR1"],
+                })
+                sys_ex96 = (res_exist_96.get("ini_diffs") or {}).get("system") or {}
+                glb_ex96 = (res_exist_96.get("ini_diffs") or {}).get("global") or {}
+                red_sys_ex = [r.get("key") for r in (sys_ex96.get("rows") or []) if r.get("tier") == "user_red"]
+                red_glb_ex = [r.get("key") for r in (glb_ex96.get("rows") or []) if r.get("tier") == "user_red"]
+                check(res_exist_96.get("status") == "ok"
+                      and len(launched_inis) == launched_before_cnt + 1
+                      and sys_ex96.get("created_from_template") is False
+                      and "RetryCount" in red_sys_ex
+                      and "DUT_UR1" in red_glb_ex,
+                      "v0.8.096 既有 INI 存檔後回傳雙檔紅框差異對照通過",
+                      f"sys_red={red_sys_ex}, glb_red={red_glb_ex}")
+
+                rest_96 = post_json("/api/restore_ini_text", {
+                    "restores": [
+                        {"file_path": sys_ex96.get("file_path"), "content": sys_ex96.get("before_text")},
+                        {"file_path": glb_ex96.get("file_path"), "content": glb_ex96.get("before_text")},
+                    ]
+                })
+                restored_sys_txt = open(sys_ex96.get("file_path"), encoding="utf-8").read()
+                restored_glb_txt = open(glb_ex96.get("file_path"), encoding="utf-8").read()
+                ae_96_src = open(os.path.join(STUDIO_DIR, "web", "js", "audit_editors.js"), encoding="utf-8").read()
+                check(rest_96.get("status") == "ok"
+                      and restored_sys_txt == sys_ex96.get("before_text")
+                      and restored_glb_txt == glb_ex96.get("before_text")
+                      and all(fn in ae_96_src for fn in ("_renderIniPostSaveDiffHtml", "restoreIniBeforeSave", "toggleIniPostSaveFullView", "jumpNextIniRedDiff")),
+                      "v0.8.096 /api/restore_ini_text 逐字還原與前端紅框比對函式檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
