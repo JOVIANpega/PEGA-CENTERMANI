@@ -3828,8 +3828,13 @@ def run_all_verifications():
                 check(rest_96.get("status") == "ok"
                       and restored_sys_txt == sys_ex96.get("before_text")
                       and restored_glb_txt == glb_ex96.get("before_text")
-                      and all(fn in ae_96_src for fn in ("_renderIniPostSaveDiffHtml", "restoreIniBeforeSave", "toggleIniPostSaveFullView", "jumpNextIniRedDiff")),
-                      "v0.8.096 /api/restore_ini_text 逐字還原與前端紅框比對函式檢查通過")
+                      and "_renderIniPostSaveDiffHtml" in ae_96_src
+                      and "_renderSingleIniDiffBlockHtml" in ae_96_src
+                      and "r.tier === 'user_red'" in ae_96_src
+                      and "var(--app-font-size" in ae_96_src
+                      and "展開全文對照" not in ae_96_src
+                      and "跳至下一處紅框" not in ae_96_src,
+                      "v0.8.097 精簡紅框差異對照（僅顯示修改行、無多餘按鍵、字體連動 --app-font-size）與還原檢查通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

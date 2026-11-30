@@ -1228,50 +1228,60 @@ function _renderIniSaveBarHtml(targetMode) {
   const hasDiff = !!STATE.iniPostSaveDiffState;
   const diffHtml = hasDiff ? _renderIniPostSaveDiffHtml() : '';
   return `
-    <div id="iniSaveResultBanner" style="display:${hasDiff ? 'block' : 'none'}; margin-top:4px;">${diffHtml}</div>
+    <div id="iniSaveResultBanner" style="display:${hasDiff ? 'block' : 'none'}; margin-top:6px; font-size:var(--app-font-size, 15px);">${diffHtml}</div>
 
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-top:8px; border-top:1px solid #E2E8F0;">
-      <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer; font-size:0.86rem; font-weight:700; color:#334155; user-select:none;">
-        <input type="checkbox" ${autoOpen ? 'checked' : ''} onchange="STATE.iniAutoPopupNotepad=this.checked; renderGlobalEditorPanel();" style="width:16px; height:16px; accent-color:#16A34A; cursor:pointer;">
+      <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer; font-size:var(--app-font-size, 15px); font-weight:700; color:#334155; user-select:none;">
+        <input type="checkbox" ${autoOpen ? 'checked' : ''} onchange="STATE.iniAutoPopupNotepad=this.checked; renderGlobalEditorPanel();" style="width:1.1em; height:1.1em; accent-color:#16A34A; cursor:pointer;">
         <span>存檔後自動彈出 ${labelFile} 記事本 (Notepad)</span>
       </label>
-      <button onclick="saveAndOpenModifiedIni('${targetMode}')" class="btn btn-primary-green" style="padding:9px 24px; font-size:0.97rem; font-weight:900; box-shadow:0 3px 10px rgba(22,163,74,0.3);">
+      <button onclick="saveAndOpenModifiedIni('${targetMode}')" class="btn btn-primary-green" style="padding:9px 24px; font-size:calc(var(--app-font-size, 15px) * 1.05); font-weight:900; box-shadow:0 3px 10px rgba(22,163,74,0.3);">
         ${autoOpen ? `💾 存檔並直接彈出 ${labelFile} 記事本` : `💾 存檔 ${labelFile} 並顯示紅框比對`}
       </button>
     </div>
   `;
 }
 
-function _buildCompactDiffRows(rows) {
-  const n = rows.length;
-  const keep = new Array(n).fill(false);
-  rows.forEach((r, idx) => {
-    if (r.tier === 'user_red' || r.tier === 'auto_blue') {
-      for (let k = Math.max(0, idx - 1); k <= Math.min(n - 1, idx + 1); k++) keep[k] = true;
-      // Keep the nearest [Section] header above this change
-      for (let k = idx; k >= 0; k--) {
-        if ((rows[k].new_line || rows[k].old_line || '').trim().startsWith('[')) {
-          keep[k] = true;
-          break;
-        }
-      }
-    }
-  });
-  const out = [];
-  let skipCount = 0;
-  for (let i = 0; i < n; i++) {
-    if (keep[i]) {
-      if (skipCount > 0) {
-        out.push({ op: 'ellipsis', skipped: skipCount });
-        skipCount = 0;
-      }
-      out.push(rows[i]);
-    } else {
-      skipCount += 1;
-    }
-  }
-  if (skipCount > 0) out.push({ op: 'ellipsis', skipped: skipCount });
-  return out;
+function _renderSingleIniDiffBlockHtml(fileLabel, diffObj) {
+  const redRows = (diffObj.rows || []).filter(r => r.tier === 'user_red');
+  if (!redRows.length) return '';
+
+  const rowsHtml = redRows.map((r, rIdx) => {
+    const secTag = r.section ? `[${_escAttr(r.section)}] ` : '';
+    const lineNo = r.new_no || r.old_no || '';
+    const oldTxt = r.old_line ? _escAttr(r.old_line) : '<span style="color:#94A3B8; font-style:italic;">(原本無此行)</span>';
+    const newTxt = r.new_line ? _escAttr(r.new_line) : '<span style="color:#94A3B8; font-style:italic;">(已移除)</span>';
+    return `
+      <tr class="ini-red-diff-row" data-diff-idx="${rIdx}">
+        <td class="mono" style="width:50%; padding:8px 12px; font-size:var(--app-font-size, 15px); line-height:1.5; color:#991B1B; background:#FEF2F2; font-weight:700; word-break:break-all; border-top:2px solid #DC2626; border-bottom:2px solid #DC2626; border-left:2px solid #DC2626; border-right:1px solid #FCA5A5;">
+          <span style="display:inline-block; background:#FEE2E2; color:#991B1B; font-size:calc(var(--app-font-size, 15px) * 0.85); font-weight:900; padding:1px 7px; border-radius:4px; margin-right:6px;">原本 #${r.old_no || lineNo}</span>${secTag ? `<span style="color:#64748B; font-weight:700; margin-right:4px;">${secTag}</span>` : ''}${oldTxt}
+        </td>
+        <td class="mono" style="width:50%; padding:8px 12px; font-size:var(--app-font-size, 15px); line-height:1.5; color:#0F172A; background:#FFF1F2; font-weight:900; word-break:break-all; border-top:2px solid #DC2626; border-bottom:2px solid #DC2626; border-right:2px solid #DC2626;">
+          <span style="display:inline-block; background:#DC2626; color:#FFFFFF; font-size:calc(var(--app-font-size, 15px) * 0.85); font-weight:900; padding:1px 7px; border-radius:4px; margin-right:6px;">修改後 #${r.new_no || lineNo}</span>${secTag ? `<span style="color:#64748B; font-weight:700; margin-right:4px;">${secTag}</span>` : ''}${newTxt}
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  return `
+    <div style="margin-top:8px; border-radius:8px; overflow:hidden; border:1px solid #E2E8F0;">
+      <div style="background:#F8FAFC; padding:6px 12px; border-bottom:1px solid #E2E8F0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:calc(var(--app-font-size, 15px) * 0.92); color:#1E293B;">
+        <span><b>${_escAttr(fileLabel)}</b> <span class="mono" style="color:#475569;">(${_escAttr(diffObj.file_path || '')})</span></span>
+        ${diffObj.created_from_template ? '<span style="background:#DBEAFE; color:#1E40AF; border:1px solid #60A5FA; font-size:calc(var(--app-font-size, 15px) * 0.85); font-weight:800; padding:2px 9px; border-radius:999px;">🆕 原目錄無現成 INI，已依標準範本自動建立並對照修改處</span>' : ''}
+      </div>
+      <table style="width:100%; border-collapse:collapse; table-layout:fixed; background:#FFFFFF;">
+        <thead style="background:#1E293B; color:#F8FAFC; font-size:calc(var(--app-font-size, 15px) * 0.92);">
+          <tr>
+            <th style="width:50%; padding:7px 12px; text-align:left; border-right:1px solid #475569;">修改前（原始 ${fileLabel}）</th>
+            <th style="width:50%; padding:7px 12px; text-align:left;">修改後（已寫入硬碟之 ${fileLabel}）</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+    </div>
+  `;
 }
 
 function _renderIniPostSaveDiffHtml() {
@@ -1281,215 +1291,21 @@ function _renderIniPostSaveDiffHtml() {
   const activeKey = st.activeFile === 'global' ? 'global' : 'system';
   const sysDiff = data.ini_diffs.system || {};
   const glbDiff = data.ini_diffs.global || {};
-  const curDiff = activeKey === 'global' ? glbDiff : sysDiff;
-  const rowsAll = curDiff.rows || [];
-  const showFull = !!st.showFull;
-  const hasAnyDiff = (curDiff.user_diff_count || 0) > 0 || (curDiff.auto_diff_count || 0) > 0;
-  const visibleRows = (!showFull && hasAnyDiff) ? _buildCompactDiffRows(rowsAll) : (showFull ? rowsAll : rowsAll.slice(0, 12));
+  const order = activeKey === 'global'
+    ? [['Global.ini', glbDiff], ['System.ini', sysDiff]]
+    : [['System.ini', sysDiff], ['Global.ini', glbDiff]];
 
-  const sysCnt = sysDiff.user_diff_count || 0;
-  const glbCnt = glbDiff.user_diff_count || 0;
-  const fileLabel = activeKey === 'global' ? 'Global.ini' : 'System.ini';
-
-  const rowHtml = visibleRows.map((r, rIdx) => {
-    if (r.op === 'ellipsis') {
-      return `
-        <tr>
-          <td colspan="4" style="text-align:center; padding:5px 8px; background:#F8FAFC; color:#64748B; font-size:0.78rem; border-top:1px dashed #CBD5E1; border-bottom:1px dashed #CBD5E1;">
-            ⋯ 略過 ${r.skipped} 行未異動設定（點上方「展開全文對照」可檢視完整檔案） ⋯
-          </td>
-        </tr>
-      `;
-    }
-    const isRed = (r.tier === 'user_red');
-    const isBlue = (r.tier === 'auto_blue');
-    const rowCls = isRed ? 'ini-red-diff-row' : (isBlue ? 'ini-blue-diff-row' : '');
-    const oldBg = isRed ? '#FEF2F2' : (isBlue ? '#EFF6FF' : '#FFFFFF');
-    const newBg = isRed ? '#FFF1F2' : (isBlue ? '#EFF6FF' : '#FFFFFF');
-    const boxStyleL = isRed
-      ? 'border-top:2px solid #DC2626; border-bottom:2px solid #DC2626; border-left:2px solid #DC2626;'
-      : (isBlue ? 'border-top:1.5px solid #3B82F6; border-bottom:1.5px solid #3B82F6; border-left:1.5px solid #3B82F6;' : 'border-bottom:1px solid #F1F5F9;');
-    const boxStyleR = isRed
-      ? 'border-top:2px solid #DC2626; border-bottom:2px solid #DC2626; border-right:2px solid #DC2626;'
-      : (isBlue ? 'border-top:1.5px solid #3B82F6; border-bottom:1.5px solid #3B82F6; border-right:1.5px solid #3B82F6;' : 'border-bottom:1px solid #F1F5F9;');
-
-    const badgeL = isRed
-      ? `<span style="display:inline-block; background:#FEE2E2; color:#991B1B; font-size:0.72rem; font-weight:900; padding:0 5px; border-radius:4px; margin-right:5px;">原本</span>`
-      : (isBlue ? `<span style="display:inline-block; background:#DBEAFE; color:#1E40AF; font-size:0.72rem; font-weight:800; padding:0 5px; border-radius:4px; margin-right:5px;">原系統</span>` : '');
-    const badgeR = isRed
-      ? `<span style="display:inline-block; background:#DC2626; color:#FFFFFF; font-size:0.72rem; font-weight:900; padding:0 5px; border-radius:4px; margin-right:5px;">紅框修改</span>`
-      : (isBlue ? `<span style="display:inline-block; background:#2563EB; color:#FFFFFF; font-size:0.72rem; font-weight:800; padding:0 5px; border-radius:4px; margin-right:5px;">系統連動</span>` : '');
-
-    const oldTxtColor = isRed ? '#991B1B' : (isBlue ? '#1E3A8A' : '#64748B');
-    const newTxtColor = isRed ? '#0F172A' : (isBlue ? '#1E3A8A' : '#475569');
-    const oldWeight = isRed ? 'font-weight:700;' : '';
-    const newWeight = isRed ? 'font-weight:900;' : '';
-
-    return `
-      <tr class="${rowCls}" data-diff-idx="${rIdx}">
-        <td class="mono" style="width:38px; text-align:right; padding:4px 6px; font-size:0.76rem; color:#94A3B8; background:${oldBg}; ${boxStyleL}">${r.old_no || ''}</td>
-        <td class="mono" style="width:48%; padding:4px 8px; font-size:0.81rem; color:${oldTxtColor}; background:${oldBg}; ${oldWeight} word-break:break-all; border-right:1px solid #CBD5E1; ${isRed ? 'border-top:2px solid #DC2626; border-bottom:2px solid #DC2626;' : (isBlue ? 'border-top:1.5px solid #3B82F6; border-bottom:1.5px solid #3B82F6;' : 'border-bottom:1px solid #F1F5F9;')}">${badgeL}${r.old_line ? _escAttr(r.old_line) : '<span style="color:#94A3B8; font-style:italic;">(原本無此行)</span>'}</td>
-        <td class="mono" style="width:38px; text-align:right; padding:4px 6px; font-size:0.76rem; color:#94A3B8; background:${newBg}; border-bottom:1px solid #F1F5F9; ${isRed ? 'border-top:2px solid #DC2626; border-bottom:2px solid #DC2626;' : (isBlue ? 'border-top:1.5px solid #3B82F6; border-bottom:1.5px solid #3B82F6;' : '')}">${r.new_no || ''}</td>
-        <td class="mono" style="width:48%; padding:4px 8px; font-size:0.81rem; color:${newTxtColor}; background:${newBg}; ${newWeight} word-break:break-all; ${boxStyleR}">${badgeR}${r.new_line ? _escAttr(r.new_line) : '<span style="color:#94A3B8; font-style:italic;">(已移除)</span>'}</td>
-      </tr>
-    `;
-  }).join('');
+  const blocksHtml = order.map(([lbl, d]) => _renderSingleIniDiffBlockHtml(lbl, d)).filter(Boolean).join('');
+  const totalRed = (sysDiff.user_diff_count || 0) + (glbDiff.user_diff_count || 0);
 
   return `
-    <div style="background:#FFFFFF; border:2px solid #16A34A; border-radius:10px; overflow:hidden; box-shadow:0 4px 14px rgba(15,23,42,0.08);">
-      <div style="background:#DCFCE7; border-bottom:1.5px solid #86EFAC; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div>
-          <div style="font-weight:900; color:#14532D; font-size:0.94rem;">
-            ${data.open_notepad ? '✅ 已成功寫入硬碟並彈出記事本！以下為存檔前後紅框對照：' : '✅ 已成功寫入硬碟！以下為存檔前後紅框對照：'}
-          </div>
-          <div class="mono" style="font-size:0.78rem; color:#166534; margin-top:2px; word-break:break-all;">
-            目前檢視：<b>${fileLabel}</b> (${_escAttr(curDiff.file_path || '')})
-          </div>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-          ${curDiff.created_from_template ? '<span style="background:#DBEAFE; color:#1E40AF; border:1px solid #60A5FA; font-size:0.77rem; font-weight:800; padding:3px 9px; border-radius:999px;">🆕 原目錄無現成 INI，已依標準範本自動建立並對照修改處</span>' : ''}
-          <button type="button" class="btn" style="padding:4px 10px; font-size:0.8rem; font-weight:800; background:${activeKey === 'system' ? '#0F172A' : '#FFFFFF'}; color:${activeKey === 'system' ? '#FFFFFF' : '#334155'}; border:1px solid #94A3B8;" onclick="switchIniPostSaveFile('system')">
-            System.ini ${sysCnt > 0 ? `(${sysCnt} 處紅框)` : '(無手動異動)'}
-          </button>
-          <button type="button" class="btn" style="padding:4px 10px; font-size:0.8rem; font-weight:800; background:${activeKey === 'global' ? '#0F172A' : '#FFFFFF'}; color:${activeKey === 'global' ? '#FFFFFF' : '#334155'}; border:1px solid #94A3B8;" onclick="switchIniPostSaveFile('global')">
-            Global.ini ${glbCnt > 0 ? `(${glbCnt} 處紅框)` : '(無手動異動)'}
-          </button>
-        </div>
+    <div style="background:#FFFFFF; border:2px solid #16A34A; border-radius:10px; padding:10px 14px; box-shadow:0 4px 12px rgba(15,23,42,0.06); font-size:var(--app-font-size, 15px);">
+      <div style="font-weight:900; color:#14532D; font-size:var(--app-font-size, 15px);">
+        ${data.open_notepad ? '✅ 已成功寫入硬碟並彈出記事本！' : '✅ 已成功寫入硬碟！'}${totalRed > 0 ? ` 以下僅顯示本次修改部分（共 ${totalRed} 處紅框對照）：` : ' 本次與修改前內容一致，無變動項目。'}
       </div>
-
-      <div style="background:#F8FAFC; border-bottom:1px solid #E2E8F0; padding:7px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:0.8rem;">
-          <span style="display:inline-flex; align-items:center; gap:4px; background:#FEF2F2; color:#991B1B; border:1.5px solid #DC2626; padding:2px 8px; border-radius:5px; font-weight:900;">
-            紅框：手動修改 (${curDiff.user_diff_count || 0})
-          </span>
-          <span style="display:inline-flex; align-items:center; gap:4px; background:#EFF6FF; color:#1E40AF; border:1px solid #3B82F6; padding:2px 8px; border-radius:5px; font-weight:800;">
-            藍框：系統連動 / Checksum (${curDiff.auto_diff_count || 0})
-          </span>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          ${hasAnyDiff ? `
-            <button type="button" class="btn" style="padding:4px 10px; font-size:0.8rem; font-weight:800; background:#FFFFFF; border:1px solid #94A3B8; color:#0F172A;" onclick="toggleIniPostSaveFullView()">
-              ${showFull ? '🔍 只看紅框變更' : `📄 展開全文對照 (${curDiff.total_lines || rowsAll.length} 行)`}
-            </button>
-          ` : ''}
-          ${(curDiff.user_diff_count || 0) > 0 ? `
-            <button type="button" class="btn" style="padding:4px 10px; font-size:0.8rem; font-weight:800; background:#FEF2F2; border:1px solid #EF4444; color:#991B1B;" onclick="jumpNextIniRedDiff()">
-              ⬇ 跳至下一處紅框
-            </button>
-          ` : ''}
-          <button type="button" class="btn" style="padding:4px 10px; font-size:0.8rem; font-weight:800; background:#FFFFFF; border:1px solid #94A3B8; color:#334155;" onclick="reopenSavedIniNotepad('${activeKey}')">
-            📝 開啟記事本
-          </button>
-          ${(sysCnt > 0 || glbCnt > 0) ? `
-            <button type="button" class="btn" style="padding:4px 10px; font-size:0.8rem; font-weight:800; background:#FFFBEB; border:1px solid #F59E0B; color:#92400E;" onclick="restoreIniBeforeSave()">
-              ↩️ 還原修改前並重存
-            </button>
-          ` : ''}
-          <button type="button" class="btn" style="padding:4px 8px; font-size:0.8rem; background:#F1F5F9; border:1px solid #CBD5E1; color:#475569;" onclick="closeIniPostSaveDiff()" title="收合比對區">✕</button>
-        </div>
-      </div>
-
-      ${!hasAnyDiff ? `
-        <div style="padding:14px; text-align:center; font-size:0.88rem; font-weight:800; color:#15803D; background:#F0FDF4;">
-          ✅ 此份 ${fileLabel} 內容與修改前完全一致（0 處差異）
-        </div>
-      ` : `
-        <div id="iniPostSaveDiffScroll" style="max-height:360px; overflow:auto; background:#FFFFFF;">
-          <table style="width:100%; border-collapse:collapse; table-layout:fixed;">
-            <thead style="position:sticky; top:0; z-index:2; background:#1E293B; color:#F8FAFC; font-size:0.79rem;">
-              <tr>
-                <th style="width:38px; padding:6px 4px; text-align:right; color:#94A3B8;">#</th>
-                <th style="width:48%; padding:6px 8px; text-align:left; border-right:1px solid #475569;">📄 修改前（原始 ${fileLabel}）</th>
-                <th style="width:38px; padding:6px 4px; text-align:right; color:#94A3B8;">#</th>
-                <th style="width:48%; padding:6px 8px; text-align:left;">📄 修改後（已寫入硬碟之 ${fileLabel}）</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rowHtml}
-            </tbody>
-          </table>
-        </div>
-      `}
+      ${blocksHtml}
     </div>
   `;
-}
-
-function toggleIniPostSaveFullView() {
-  if (!STATE.iniPostSaveDiffState) return;
-  STATE.iniPostSaveDiffState.showFull = !STATE.iniPostSaveDiffState.showFull;
-  const banner = document.getElementById('iniSaveResultBanner');
-  if (banner) banner.innerHTML = _renderIniPostSaveDiffHtml();
-}
-
-function switchIniPostSaveFile(fileKey) {
-  if (!STATE.iniPostSaveDiffState) return;
-  STATE.iniPostSaveDiffState.activeFile = (fileKey === 'global' ? 'global' : 'system');
-  STATE.iniPostSaveDiffState.focusIdx = 0;
-  const banner = document.getElementById('iniSaveResultBanner');
-  if (banner) banner.innerHTML = _renderIniPostSaveDiffHtml();
-}
-
-function jumpNextIniRedDiff() {
-  if (!STATE.iniPostSaveDiffState) return;
-  const rows = Array.from(document.querySelectorAll('#iniPostSaveDiffScroll tr.ini-red-diff-row'));
-  if (!rows.length) return;
-  const idx = (STATE.iniPostSaveDiffState.focusIdx || 0) % rows.length;
-  rows[idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
-  STATE.iniPostSaveDiffState.focusIdx = (idx + 1) % rows.length;
-}
-
-function closeIniPostSaveDiff() {
-  STATE.iniPostSaveDiffState = null;
-  const banner = document.getElementById('iniSaveResultBanner');
-  if (banner) {
-    banner.style.display = 'none';
-    banner.innerHTML = '';
-  }
-}
-
-async function reopenSavedIniNotepad(fileKey) {
-  if (!STATE.workspace) return;
-  await fetch('/api/save_and_open_ini', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      file_path: STATE.selectedPath || '',
-      workspace: STATE.workspace,
-      open_target: fileKey === 'global' ? 'global' : 'system',
-      open_notepad: true
-    })
-  });
-}
-
-async function restoreIniBeforeSave() {
-  if (!STATE.iniPostSaveDiffState || !STATE.iniPostSaveDiffState.data || !STATE.iniPostSaveDiffState.data.ini_diffs) return;
-  const diffs = STATE.iniPostSaveDiffState.data.ini_diffs;
-  const restores = [];
-  if (diffs.system && diffs.system.file_path && diffs.system.before_text !== undefined) {
-    restores.push({ file_path: diffs.system.file_path, content: diffs.system.before_text });
-  }
-  if (diffs.global && diffs.global.file_path && diffs.global.before_text !== undefined) {
-    restores.push({ file_path: diffs.global.file_path, content: diffs.global.before_text });
-  }
-  if (!restores.length) return;
-
-  const res = await fetch('/api/restore_ini_text', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ restores })
-  });
-  const ret = await res.json();
-  if (ret.status !== 'ok') {
-    alert(ret.message || '還原 INI 失敗');
-    return;
-  }
-  revertAllIniChanges();
-  STATE.iniPostSaveDiffState = null;
-  const banner = document.getElementById('iniSaveResultBanner');
-  if (banner) {
-    banner.style.display = 'block';
-    banner.innerHTML = `<div style="background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:8px; padding:10px 14px; font-weight:800; color:#92400E;">↩️ 已將修改還原為原始設定並寫回硬碟！</div>`;
-  }
 }
 
 async function saveAndOpenModifiedIni(targetMode) {
