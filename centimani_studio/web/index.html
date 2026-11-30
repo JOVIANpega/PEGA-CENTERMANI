@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Centimani Studio V2.4 — 智慧腳本健檢修復與母體產生工作台</title>
-<link rel="stylesheet" href="/css/app.css?v=0.8.097">
+<link rel="stylesheet" href="/css/app.css?v=0.8.098">
 </head>
 <body>
 
@@ -12,7 +12,7 @@
 <div class="top-header">
   <div class="brand-group" style="flex-wrap:wrap; align-items:center; gap:10px;">
     <span class="brand-title">Centimani Studio V2.4</span>
-    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.097</span>
+    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.098</span>
     <div class="top-nav-pills">
       <button id="topNavHome" class="top-nav-pill active" onclick="switchTab('home')">🏠 首頁</button>
       <button id="topNavAudit" class="top-nav-pill" style="display:none;" onclick="switchTab('audit')">🔍 01 腳本健檢</button>
@@ -1232,25 +1232,20 @@
         <div id="pendingChangesBar" style="display:none; background:#EFF6FF; border:1.5px solid #3B82F6; border-radius:8px; padding:10px 14px; margin-bottom:12px;"></div>
 
         <!-- ⑤ 產出確認列（僅在腳本編修功能總覽顯示，統一由總覽匯出） -->
-        <div id="editorExportBar" style="background:#FFFFFF; border:1px solid #CBD5E1; border-radius:10px; padding:14px 16px; display:none; flex-direction:column; gap:10px;">
-          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; width:100%;">
-            <div style="display:flex; align-items:center; gap:8px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:8px; padding:6px 12px; font-size:0.84rem; color:#1E3A8A; font-weight:700;" data-pop-tip="決定匯出後寫入 System.ini [System] StationName 的開機預設站別；選「由作業員當場選擇」則寫入空白讓主程式執行時彈窗挑站">
-              <span>🎯 匯出後 System.ini 啟動站別 (StationName)：</span>
-              <select id="auditStationPromptSel" style="padding:4px 8px; border:1.5px solid #93C5FD; border-radius:5px; font-weight:800; color:#0F172A; background:#FFFFFF;">
-                <option value="ask">📋 執行時由使用者當場選站 (StationName 留空)</option>
-              </select>
-            </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-left:auto;">
-              <button id="btnEditorExportDry" class="btn btn-dry" style="padding:8px 16px; font-size:0.9rem;" onclick="applyFixAndExport(true)" data-pop-tip="產出無硬體試跑版 (*_DryRun.xlsx)：自動停用實機儀器掛載並切換單 DUT，方便無儀器電腦先行驗證流程">
-                🧪 匯出「無硬體試跑版」
-              </button>
-              <button id="btnEditorExportFixed" class="btn btn-primary-green" style="padding:8px 18px; font-size:0.9rem;" onclick="applyFixAndExport(false)">
-                💾 寫入並匯出 Excel (*_FIXED.xlsx)
-              </button>
-            </div>
+        <div id="editorExportBar" style="background:#FFFFFF; border:1px solid #CBD5E1; border-radius:10px; padding:10px 16px; display:none; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+          <div style="display:flex; align-items:center; gap:8px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:8px; padding:5px 12px; font-size:0.86rem; color:#1E3A8A; font-weight:700;" data-pop-tip="決定匯出後寫入 System.ini [System] StationName 的開機預設站別；選「由作業員當場選擇」則寫入空白讓主程式執行時彈窗挑站">
+            <span>🎯 啟動站別 (StationName)：</span>
+            <select id="auditStationPromptSel" style="padding:4px 8px; border:1.5px solid #93C5FD; border-radius:5px; font-weight:800; color:#0F172A; background:#FFFFFF;">
+              <option value="ask">📋 執行時由使用者當場選站 (StationName 留空)</option>
+            </select>
           </div>
-          <div style="font-size:0.83rem; color:#475569;" title="自動完成：格式修復、Phase 順編（保留既有 Phase 0）、安全收尾與 Checksum 簽章，並檢核實機 DLL">
-            ✅ 上方所有卡片的修改會先暫存於記憶體，由這裡統一執行格式修復、順編、Checksum 簽章與匯出（完成後開啟資料夾並詢問開啟 Excel）
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-left:auto;">
+            <button id="btnEditorExportDry" class="btn btn-dry" style="padding:8px 16px; font-size:0.9rem;" onclick="applyFixAndExport(true)" data-pop-tip="產出無硬體試跑版 (*_DryRun.xlsx)：自動停用實機儀器掛載並切換單 DUT，方便無儀器電腦先行驗證流程">
+              🧪 匯出「無硬體試跑版」
+            </button>
+            <button id="btnEditorExportFixed" class="btn btn-primary-green" style="padding:8px 18px; font-size:0.9rem;" onclick="applyFixAndExport(false)" data-pop-tip="將上方修改統一執行格式修復、順編（保留既有 Phase 0）、Checksum 簽章與實機 DLL 檢核後匯出">
+              💾 寫入並匯出 Excel (*_FIXED.xlsx)
+            </button>
           </div>
         </div>
       </div>
@@ -1975,14 +1970,14 @@
 </div>
 
 <div id="appGlobalBtnPop" class="app-btn-popup"></div>
-<script src="/js/inst_hmi.js?v=0.8.097"></script>
-<script src="/js/audit_editors.js?v=0.8.097"></script>
-<script src="/js/flow_guide.js?v=0.8.097"></script>
-<script src="/js/block_sorter.js?v=0.8.097"></script>
-<script src="/js/script_qa.js?v=0.8.097"></script>
-<script src="/js/sfis_hmi.js?v=0.8.097"></script>
-<script src="/js/template_sku_wizard.js?v=0.8.097"></script>
-<script src="/js/create_block_builder.js?v=0.8.097"></script>
+<script src="/js/inst_hmi.js?v=0.8.098"></script>
+<script src="/js/audit_editors.js?v=0.8.098"></script>
+<script src="/js/flow_guide.js?v=0.8.098"></script>
+<script src="/js/block_sorter.js?v=0.8.098"></script>
+<script src="/js/script_qa.js?v=0.8.098"></script>
+<script src="/js/sfis_hmi.js?v=0.8.098"></script>
+<script src="/js/template_sku_wizard.js?v=0.8.098"></script>
+<script src="/js/create_block_builder.js?v=0.8.098"></script>
 <script>
 // 全站按鍵滑鼠懸停說明 Popup（立即顯示該按鍵用途與操作方式，不延遲）
 (function initGlobalButtonPopup() {

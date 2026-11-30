@@ -470,142 +470,176 @@ function _renderGlobalHubAccordionHtml(ws, usedVars, usedInstRefs) {
   const matchedFactory = SFIS_FACTORY_PRESETS.find(fp => fp.weblink === String(sys.SFIS_WebLink || '').trim() || fp.alt_weblink === String(sys.SFIS_WebLink || '').trim());
   const factoryShort = matchedFactory ? matchedFactory.site : (sys.iPLAS_Site || 'DC');
 
-  const stationOptsHtml = stationKeys.map(n => `<option value="${_escAttr(n)}" ${n === curStation ? 'selected' : ''}>${_escAttr(n)}</option>`).join('');
+  const stationOptsHtml = stationKeys.map(n => {
+    const stLen = (ws.stations && ws.stations[n]) ? ws.stations[n].length : 0;
+    const phCnt = (ws.stations && ws.stations[n]) ? new Set(ws.stations[n].map(s => String(s.Phase || '').trim()).filter(Boolean)).size : 0;
+    return `<option value="${_escAttr(n)}" ${n === curStation ? 'selected' : ''}>${_escAttr(n)} (${phCnt} Phase / ${stLen} 步)</option>`;
+  }).join('');
   const canDiff = stationKeys.length >= 2;
   const dutPortShort = _escAttr(gSet.DUT_UR1 || gSet.PCUART_1 || 'COM4');
   const fixPortShort = _escAttr(gSet.PCUART_fixture_1 || gSet.PCUART_fixture || 'COM8');
 
   const totalIniMod = sModCount + gModCount;
   return `
-    <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-      <div>
-        <div style="font-weight:900; font-size:1.05rem; color:#0F172A;">🧭 腳本編修功能總覽（點選任一卡片進入修改）</div>
-        <div style="font-size:0.83rem; color:#64748B;">所有設定已整併為 6 張寬版功能卡；右側選擇要調整流程與跳轉的目標測試站。</div>
+    <!-- 區段 1：整份檔案共用設定（對全部測試站生效，不受站別下拉選單影響） -->
+    <div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; padding:12px 14px; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <span style="font-weight:900; font-size:0.95rem; color:#1E293B;">🌐 整份檔案共用設定（對全部測試站生效）</span>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span style="font-size:0.84rem; color:#64748B; font-weight:700;">修改後均自動連動 64 碼 Checksum</span>
+          <button type="button" onclick="openStationDiffModal()" ${canDiff ? '' : 'disabled'} class="btn"
+            data-pop-tip="${canDiff ? '並排比較同一份 Excel 內兩個測試站分頁（例如產線站 vs 台北除錯站，或不同版本站別），快速找出增減步驟與上下限差異' : '目前這份 Excel 只有 1 個測試站，需至少 2 個測試站分頁才能並排比對差異'}"
+            style="padding:5px 12px; font-size:0.84rem; background:#FFFFFF; color:${canDiff ? '#0F172A' : '#94A3B8'}; border:1px solid ${canDiff ? '#94A3B8' : '#E2E8F0'}; font-weight:800; cursor:${canDiff ? 'pointer' : 'not-allowed'};">
+            🔍 比對兩站差異
+          </button>
+        </div>
       </div>
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; padding:5px 10px;">
-        <span style="font-size:0.86rem; font-weight:800; color:#1E293B;">🔍 編輯／檢視站別：</span>
-        <select id="editorSheetSel" onchange="onEditorSheetChange()" style="padding:4px 9px; border:1.5px solid #94A3B8; border-radius:6px; font-size:0.88rem; font-weight:800; color:#0F172A; background:#FFFFFF;">${stationOptsHtml}</select>
-        <button type="button" onclick="openStationDiffModal()" ${canDiff ? '' : 'disabled'} class="btn"
-          data-pop-tip="${canDiff ? '並排比較同一份 Excel 內兩個測試站分頁（例如產線站 vs 台北除錯站，或不同版本站別），快速找出增減步驟與上下限差異' : '目前這份 Excel 只有 1 個測試站，需至少 2 個測試站分頁才能並排比對差異'}"
-          style="padding:4px 11px; font-size:0.83rem; background:#FFFFFF; color:${canDiff ? '#0F172A' : '#94A3B8'}; border:1px solid ${canDiff ? '#94A3B8' : '#E2E8F0'}; font-weight:800; cursor:${canDiff ? 'pointer' : 'not-allowed'};">
-          🔍 比對兩張站別差異
-        </button>
+
+      <div class="hub-grid-4col">
+        <!-- 01 INI 環境設定（合併 System.ini + Global.ini） -->
+        <div id="globalHubCard_system" class="hub-grid-card" data-theme="blue" onclick="switchGlobalEditorTab('system')">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+              <span class="mono" style="font-size:0.8rem; font-weight:900; color:#1E40AF;">01 / INI 環境</span>
+              ${totalIniMod > 0 ? `<span style="background:#FEF08A; color:#854D0E; padding:1px 8px; border-radius:999px; font-size:0.82rem; font-weight:800;">已改 ${totalIniMod} 項</span>` : `<span class="mono" style="font-size:0.8rem; font-weight:700; color:#1E3A8A; background:rgba(37,99,235,0.1); padding:1px 7px; border-radius:999px;">Debug=${_escAttr(sys.DebugMode || '1')} · ${dutPortShort}</span>`}
+            </div>
+            <div style="display:flex; align-items:center; gap:7px; margin-bottom:4px;">
+              <span style="font-size:1.25rem;">⚙️</span>
+              <span style="font-size:1.02rem; font-weight:900; color:#0F172A;">環境與埠號</span>
+            </div>
+            <div style="font-size:0.84rem; color:#475569; line-height:1.4;">
+              SFIS / 廠區 · DUT ${dutPortShort} / 治具 ${fixPortShort}
+            </div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" onclick="event.stopPropagation(); switchGlobalEditorTab('system');" class="btn" style="flex:1; padding:6px 8px; font-size:0.83rem; background:#334155; color:#FFFFFF; border:none; font-weight:800;">System.ini${sModCount > 0 ? ` (${sModCount})` : ''}</button>
+            <button type="button" onclick="event.stopPropagation(); switchGlobalEditorTab('global');" class="btn btn-primary-blue" style="flex:1; padding:6px 8px; font-size:0.83rem; font-weight:800;">Global.ini${gModCount > 0 ? ` (${gModCount})` : ''}</button>
+          </div>
+        </div>
+
+        <!-- 04 站別、條碼與儀器 -->
+        <div id="globalHubCard_station_isn" class="hub-grid-card" data-theme="green" onclick="switchGlobalEditorTab('station_isn')">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+              <span class="mono" style="font-size:0.8rem; font-weight:900; color:#15803D; white-space:nowrap;">04 / 站別儀器</span>
+              <span class="mono" style="font-size:0.8rem; font-weight:700; color:#166534; background:rgba(22,163,74,0.12); padding:1px 7px; border-radius:999px; white-space:nowrap;">${stationKeys.length}站 · ${_escAttr(curIsnBadge)} · ${activeInstCount}儀器</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:7px; margin-bottom:4px;">
+              <span style="font-size:1.25rem;">📋</span>
+              <span style="font-size:1.02rem; font-weight:900; color:#0F172A;">站別、條碼與儀器</span>
+            </div>
+            <div style="font-size:0.84rem; color:#475569; line-height:1.4;">
+              啟閉站別、ISN 碼數與外部儀器掛載
+            </div>
+          </div>
+          <button type="button" onclick="event.stopPropagation(); switchGlobalEditorTab('station_isn');" class="btn btn-primary-green" style="width:100%; padding:6px 10px; font-size:0.85rem; font-weight:800;">設定站別與儀器</button>
+        </div>
+
+        <!-- 05 跨檔案複製整張 Sheet -->
+        <div id="globalHubCard_copy_sheet" class="hub-grid-card" data-theme="gold" onclick="openCopySheetModal()">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+              <span class="mono" style="font-size:0.8rem; font-weight:900; color:#A16207;">05 / 跨檔複製</span>
+              <span class="mono" style="font-size:0.8rem; font-weight:700; color:#854D0E; background:rgba(234,179,8,0.18); padding:1px 7px; border-radius:999px;">目前共 ${stationKeys.length} 站</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:7px; margin-bottom:4px;">
+              <span style="font-size:1.25rem;">📄</span>
+              <span style="font-size:1.02rem; font-weight:900; color:#0F172A;">跨檔複製整張 Sheet</span>
+            </div>
+            <div style="font-size:0.84rem; color:#475569; line-height:1.4;">
+              保留原格式與欄寬，從他檔匯入測站
+            </div>
+          </div>
+          <button type="button" onclick="event.stopPropagation(); openCopySheetModal();" class="btn" style="width:100%; padding:6px 10px; font-size:0.85rem; background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B; font-weight:800;">進入跨檔複製</button>
+        </div>
+
+        <!-- 06 錯誤碼 / TestID -->
+        <div id="globalHubCard_tic" class="hub-grid-card" data-theme="purple" onclick="if(typeof openTicFromEdit==='function') openTicFromEdit();">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+              <span class="mono" style="font-size:0.8rem; font-weight:900; color:#7E22CE;">06 / ERROR CODE</span>
+              <span class="mono" style="font-size:0.8rem; font-weight:700; color:#6B21A8; background:rgba(168,85,247,0.12); padding:1px 7px; border-radius:999px;">V2.04 (5,253)</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:7px; margin-bottom:4px;">
+              <span style="font-size:1.25rem;">🏷️</span>
+              <span style="font-size:1.02rem; font-weight:900; color:#0F172A;">錯誤碼 / TestID</span>
+            </div>
+            <div style="font-size:0.84rem; color:#475569; line-height:1.4;">
+              逐行比對與批次補換 7 碼官方 TestID
+            </div>
+          </div>
+          <button type="button" onclick="event.stopPropagation(); if(typeof openTicFromEdit==='function') openTicFromEdit();" class="btn" style="width:100%; padding:6px 10px; font-size:0.85rem; background:#7C3AED; color:#FFFFFF; border:none; font-weight:800;">TestID 查詢與回填</button>
+        </div>
       </div>
     </div>
 
-    <div class="hub-grid-3x2">
-      <!-- 01 INI 環境設定（合併 System.ini + Global.ini） -->
-      <div id="globalHubCard_system" class="hub-grid-card" data-theme="blue" onclick="switchGlobalEditorTab('system')">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-            <span class="mono" style="font-size:0.78rem; font-weight:800; color:#1E40AF;">01 / INI 環境</span>
-            ${totalIniMod > 0 ? `<span style="background:#FEF08A; color:#854D0E; padding:1px 7px; border-radius:999px; font-size:0.83rem; font-weight:800;">已改 ${totalIniMod} 項</span>` : `<span class="mono" style="font-size:0.83rem; font-weight:700; color:#1E3A8A; background:rgba(37,99,235,0.1); padding:1px 7px; border-radius:999px;">Debug=${_escAttr(sys.DebugMode || '1')} · ${dutPortShort}</span>`}
-          </div>
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-            <span style="font-size:1.35rem;">⚙️</span>
-            <span style="font-size:1.05rem; font-weight:900; color:#0F172A;">環境與埠號 (INI 設定)</span>
-          </div>
-          <div style="font-size:0.83rem; color:#475569; line-height:1.45;">
-            Debug / SFIS / 廠區 · DUT ${dutPortShort} / 治具 ${fixPortShort}
-          </div>
+    <!-- 區段 2：單一測試站流程調整（明確與目標站別下拉選單連動） -->
+    <div style="background:#FFFFFF; border:1.5px solid #93C5FD; border-radius:10px; padding:12px 14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span style="font-weight:900; font-size:0.98rem; color:#0F172A;">🎯 單一測試站流程調整</span>
+          <span style="font-size:0.84rem; color:#475569;">以下 3 項操作將套用於右側所選測試站：</span>
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" onclick="event.stopPropagation(); switchGlobalEditorTab('system');" class="btn" style="flex:1; padding:6px 10px; font-size:0.82rem; background:#334155; color:#FFFFFF; border:none; font-weight:800;">🏭 修改 System.ini${sModCount > 0 ? ` (${sModCount})` : ''}</button>
-          <button type="button" onclick="event.stopPropagation(); switchGlobalEditorTab('global');" class="btn btn-primary-blue" style="flex:1; padding:6px 10px; font-size:0.82rem; font-weight:800;">🔌 修改 Global.ini${gModCount > 0 ? ` (${gModCount})` : ''}</button>
+        <div style="display:flex; align-items:center; gap:8px; background:#EFF6FF; border:1px solid #93C5FD; padding:4px 10px; border-radius:8px;">
+          <span style="font-size:0.86rem; font-weight:800; color:#1E40AF;">目標站別：</span>
+          <select id="editorSheetSel" onchange="onEditorSheetChange()" style="padding:4px 9px; border:1.5px solid #2563EB; border-radius:6px; font-size:0.88rem; font-weight:900; color:#0F172A; background:#FFFFFF;">${stationOptsHtml}</select>
         </div>
       </div>
 
-      <!-- 02 測項順序與停用 -->
-      <div id="globalHubCard_flow" class="hub-grid-card" data-theme="amber" onclick="openBlockSorterModal()">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-            <span class="mono" style="font-size:0.78rem; font-weight:800; color:#B45309;">02 / FLOW SORT</span>
-            <span class="mono" style="font-size:0.83rem; font-weight:700; color:#92400E; background:rgba(217,119,6,0.12); padding:1px 7px; border-radius:999px;">${_escAttr(curStation || '-')} · ${curPhases} Phase / ${curSteps.length} 步</span>
+      <div class="hub-grid-3x2">
+        <!-- 02 測項順序與停用 -->
+        <div id="globalHubCard_flow" class="hub-grid-card" data-theme="amber" onclick="openBlockSorterModal()">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+              <span class="mono" style="font-size:0.8rem; font-weight:900; color:#B45309;">02 / FLOW SORT</span>
+              <span class="mono" style="font-size:0.82rem; font-weight:700; color:#92400E; background:rgba(217,119,6,0.14); padding:1px 8px; border-radius:999px;">${curPhases} Phase · ${curSteps.length} 步</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:7px; margin-bottom:4px;">
+              <span style="font-size:1.25rem;">🧩</span>
+              <span style="font-size:1.02rem; font-weight:900; color:#0F172A;">測項順序與停用</span>
+            </div>
+            <div style="font-size:0.84rem; color:#475569; line-height:1.45;">
+              拖拉重排 Phase（自動保留 Phase 0）、順編或設 -1 暫停
+            </div>
           </div>
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-            <span style="font-size:1.35rem;">🧩</span>
-            <span style="font-size:1.05rem; font-weight:900; color:#0F172A;">測項順序與停用</span>
-          </div>
-          <div style="font-size:0.83rem; color:#475569; line-height:1.45;">
-            拖拉重排 Phase（保留 Phase 0）、順編或設 -1 暫停
-          </div>
+          <button type="button" onclick="event.stopPropagation(); openBlockSorterModal();" class="btn btn-jump" style="width:100%; padding:7px 12px; font-size:0.86rem; font-weight:800;">進入順序編排</button>
         </div>
-        <button type="button" onclick="event.stopPropagation(); openBlockSorterModal();" class="btn btn-jump" style="width:100%; padding:6px 12px; font-size:0.85rem; font-weight:800;">🧩 進入順序編排</button>
-      </div>
 
-      <!-- 03 跳轉、重試與多 SKU 分流 -->
-      <div id="globalHubCard_jump" class="hub-grid-card" data-theme="indigo" onclick="openJumpEditorModal()">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-            <span class="mono" style="font-size:0.78rem; font-weight:800; color:#4338CA;">03 / JUMP &amp; SKU</span>
-            <span class="mono" style="font-size:0.83rem; font-weight:700; color:#3730A3; background:rgba(99,102,241,0.12); padding:1px 7px; border-radius:999px;">${_escAttr(curStation || '-')} · 4:P,F / SKU</span>
+        <!-- 03-A 失敗重試與跳轉規則 -->
+        <div id="globalHubCard_jump" class="hub-grid-card" data-theme="indigo" onclick="openJumpEditorModal()">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+              <span class="mono" style="font-size:0.8rem; font-weight:900; color:#4338CA;">03-A / JUMP &amp; RETRY</span>
+              <span class="mono" style="font-size:0.82rem; font-weight:700; color:#3730A3; background:rgba(99,102,241,0.12); padding:1px 8px; border-radius:999px;">2:XX / 4:P,F</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:7px; margin-bottom:4px;">
+              <span style="font-size:1.25rem;">🔀</span>
+              <span style="font-size:1.02rem; font-weight:900; color:#0F172A;">失敗重試與跳轉規則</span>
+            </div>
+            <div style="font-size:0.84rem; color:#475569; line-height:1.45;">
+              設定失敗重試點 (2:XX) 與條件分支跳轉 (4:Pass,Fail)
+            </div>
           </div>
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-            <span style="font-size:1.35rem;">🔀</span>
-            <span style="font-size:1.05rem; font-weight:900; color:#0F172A;">跳轉與多 SKU 分流</span>
-          </div>
-          <div style="font-size:0.83rem; color:#475569; line-height:1.45;">
-            設定失敗重試 (2:XX)、分支跳轉或整站多 SKU 上下限分流
-          </div>
+          <button type="button" onclick="event.stopPropagation(); openJumpEditorModal();" class="btn" style="width:100%; padding:7px 12px; font-size:0.86rem; background:#6D28D9; color:#FFFFFF; border:none; font-weight:800;">進入跳轉規則</button>
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" onclick="event.stopPropagation(); openJumpEditorModal();" class="btn" style="flex:1; padding:6px 10px; font-size:0.82rem; background:#6D28D9; color:#FFFFFF; border:none; font-weight:800;">🔀 進入跳轉規則</button>
-          <button id="btnEditorTplSkuWizard" type="button" onclick="event.stopPropagation(); openTemplateSkuWizard('edit');" class="btn" data-pop-tip="設定多 SKU 分支條件、上下限與共用指令" style="flex:1; padding:6px 10px; font-size:0.82rem; background:#FFFFFF; color:#3730A3; border:1.5px solid #818CF8; font-weight:800;">🎯 進入多 SKU 分流</button>
-        </div>
-      </div>
 
-      <!-- 04 站別、條碼與儀器 -->
-      <div id="globalHubCard_station_isn" class="hub-grid-card" data-theme="green" onclick="switchGlobalEditorTab('station_isn')">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-            <span class="mono" style="font-size:0.78rem; font-weight:800; color:#15803D;">04 / STATION &amp; INST</span>
-            <span class="mono" style="font-size:0.83rem; font-weight:700; color:#166534; background:rgba(22,163,74,0.12); padding:1px 7px; border-radius:999px;">${stationKeys.length} 站 · ${_escAttr(curIsnBadge)} · ${activeInstCount} 儀器</span>
+        <!-- 03-B 多 SKU 品種分流 -->
+        <div id="globalHubCard_sku" class="hub-grid-card" data-theme="indigo" onclick="openTemplateSkuWizard('edit')">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+              <span class="mono" style="font-size:0.8rem; font-weight:900; color:#4338CA;">03-B / MULTI-SKU</span>
+              <span class="mono" style="font-size:0.82rem; font-weight:700; color:#3730A3; background:rgba(99,102,241,0.12); padding:1px 8px; border-radius:999px;">SKU 品種分流</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:7px; margin-bottom:4px;">
+              <span style="font-size:1.25rem;">🎯</span>
+              <span style="font-size:1.02rem; font-weight:900; color:#0F172A;">多 SKU 品種分流</span>
+            </div>
+            <div style="font-size:0.84rem; color:#475569; line-height:1.45;">
+              設定不同機種 SKU 之上下限與條件略過門檻
+            </div>
           </div>
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-            <span style="font-size:1.35rem;">📋</span>
-            <span style="font-size:1.05rem; font-weight:900; color:#0F172A;">站別、條碼與儀器</span>
-          </div>
-          <div style="font-size:0.83rem; color:#475569; line-height:1.45;">
-            啟閉測試站、調整 ISN 條碼位數與掛載外部儀器
-          </div>
+          <button id="btnEditorTplSkuWizard" type="button" onclick="event.stopPropagation(); openTemplateSkuWizard('edit');" class="btn" data-pop-tip="設定多 SKU 分支條件、上下限與共用指令" style="width:100%; padding:7px 12px; font-size:0.86rem; background:#FFFFFF; color:#3730A3; border:1.5px solid #818CF8; font-weight:800;">進入多 SKU 分流</button>
         </div>
-        <button type="button" onclick="event.stopPropagation(); switchGlobalEditorTab('station_isn');" class="btn btn-primary-green" style="width:100%; padding:6px 12px; font-size:0.85rem; font-weight:800;">📋 設定站別與儀器</button>
-      </div>
-
-      <!-- 05 跨檔案複製整張 Sheet -->
-      <div id="globalHubCard_copy_sheet" class="hub-grid-card" data-theme="gold" onclick="openCopySheetModal()">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-            <span class="mono" style="font-size:0.78rem; font-weight:800; color:#A16207;">05 / COPY SHEET</span>
-            <span class="mono" style="font-size:0.83rem; font-weight:700; color:#854D0E; background:rgba(234,179,8,0.18); padding:1px 7px; border-radius:999px;">目前共 ${stationKeys.length} 站</span>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-            <span style="font-size:1.35rem;">📋</span>
-            <span style="font-size:1.05rem; font-weight:900; color:#0F172A;">跨檔案複製整張 Sheet</span>
-          </div>
-          <div style="font-size:0.83rem; color:#475569; line-height:1.45;">
-            保留原格式欄寬與 Marco 子表，從其他 Excel 複製測站到此檔
-          </div>
-        </div>
-        <button type="button" onclick="event.stopPropagation(); openCopySheetModal();" class="btn" style="width:100%; padding:6px 12px; font-size:0.85rem; background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B; font-weight:800;">📋 進入跨檔複製</button>
-      </div>
-
-      <!-- 06 錯誤碼 / TestID -->
-      <div id="globalHubCard_tic" class="hub-grid-card" data-theme="purple" onclick="if(typeof openTicFromEdit==='function') openTicFromEdit();">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-            <span class="mono" style="font-size:0.78rem; font-weight:800; color:#7E22CE;">06 / ERROR CODE</span>
-            <span class="mono" style="font-size:0.83rem; font-weight:700; color:#6B21A8; background:rgba(168,85,247,0.12); padding:1px 7px; border-radius:999px;">Test Item Code V2.04</span>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-            <span style="font-size:1.35rem;">🏷️</span>
-            <span style="font-size:1.05rem; font-weight:900; color:#0F172A;">錯誤碼 / TestID</span>
-          </div>
-          <div style="font-size:0.83rem; color:#475569; line-height:1.45;">
-            搜尋官方 7 碼代碼，批次檢查並回填缺漏 TestID
-          </div>
-        </div>
-        <button type="button" onclick="event.stopPropagation(); if(typeof openTicFromEdit==='function') openTicFromEdit();" class="btn" style="width:100%; padding:6px 12px; font-size:0.85rem; background:#7C3AED; color:#FFFFFF; border:none; font-weight:800;">🏷️ 進入 TestID 查詢與回填</button>
       </div>
     </div>
   `;
@@ -1235,8 +1269,8 @@ function _renderIniSaveBarHtml(targetMode) {
         <input type="checkbox" ${autoOpen ? 'checked' : ''} onchange="STATE.iniAutoPopupNotepad=this.checked; renderGlobalEditorPanel();" style="width:1.1em; height:1.1em; accent-color:#16A34A; cursor:pointer;">
         <span>存檔後自動彈出 ${labelFile} 記事本 (Notepad)</span>
       </label>
-      <button onclick="saveAndOpenModifiedIni('${targetMode}')" class="btn btn-primary-green" style="padding:9px 24px; font-size:calc(var(--app-font-size, 15px) * 1.05); font-weight:900; box-shadow:0 3px 10px rgba(22,163,74,0.3);">
-        ${autoOpen ? `💾 存檔並直接彈出 ${labelFile} 記事本` : `💾 存檔 ${labelFile} 並顯示紅框比對`}
+      <button onclick="saveAndOpenModifiedIni('${targetMode}')" class="btn btn-primary-green" style="padding:9px 26px; font-size:calc(var(--app-font-size, 15px) * 1.05); font-weight:900; box-shadow:0 3px 10px rgba(22,163,74,0.3);">
+        💾 存檔
       </button>
     </div>
   `;
@@ -1530,11 +1564,13 @@ function renderGlobalEditorPanel() {
     innerHtml = _renderGlobalHubAccordionHtml(ws, usedVars, usedInstRefs);
   }
 
-  box.innerHTML = `
-    <div style="background:#FFFFFF; border:1.5px solid #3B82F6; border-radius:10px; padding:14px 16px; margin-bottom:12px; box-shadow:0 4px 14px rgba(15,23,42,0.06);">
-      ${innerHtml}
-    </div>
-  `;
+  box.innerHTML = (AUDIT_GLOBAL_TAB === 'hub')
+    ? innerHtml
+    : `
+      <div style="background:#FFFFFF; border:1.5px solid #3B82F6; border-radius:10px; padding:14px 16px; margin-bottom:12px; box-shadow:0 4px 14px rgba(15,23,42,0.06);">
+        ${innerHtml}
+      </div>
+    `;
 
   const fBar = document.getElementById('editorFileBar');
   if (fBar && STATE && STATE.workspace && Object.keys(STATE.workspace.stations || {}).length > 0) {

@@ -2668,7 +2668,18 @@ button:not(:disabled):hover {
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.38);
   pointer-events: none;
 }
-/* ======================== 1->N Editor 3x2 Spacious Card Grid ======================== */
+/* ======================== 1->N Editor Option-A Layered Grids ======================== */
+.hub-grid-4col {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 1180px) {
+  .hub-grid-4col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .hub-grid-4col { grid-template-columns: 1fr; }
+}
 .hub-grid-3x2 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

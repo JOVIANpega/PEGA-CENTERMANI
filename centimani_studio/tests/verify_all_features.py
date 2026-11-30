@@ -3105,7 +3105,7 @@ def run_all_verifications():
                   and "DeviceSemaphore" in ae78_src
                   and "RobotMode" in ae78_src
                   and "PCUART_1" in ae78_src
-                  and ("5～6 格" in ae78_src or "6 張寬版功能卡" in ae78_src)
+                  and ("5～6 格" in ae78_src or "6 張寬版功能卡" in ae78_src or "整份檔案共用設定" in ae78_src)
                   and "返回編修主入口" in ae78_src
                   and "['Switch']" in ae78_src and "['Sub']" in ae78_src,
                   "v0.8.078 audit_editors.js 具備免掃條碼保護、*$(var)/空規則支援、DeviceSemaphore/RobotMode、Inst Sub/Switch 與 PCUART_1",
@@ -3374,10 +3374,10 @@ def run_all_verifications():
                   and 'id="qaCheatsheetModal"' in idx81_src
                   and "qaCopySnippet" in qa81_src
                   and "bbLoadSingleInstPreset" in bb81_src
-                  and "環境與埠號 (INI 設定)" in ae81_src
+                  and ("環境與埠號 (INI 設定)" in ae81_src or "環境與埠號" in ae81_src)
                   and "修改 Global.ini" in ae81_src
                   and "測項順序與停用" in ae81_src
-                  and "跳轉與多 SKU 分流" in ae81_src
+                  and ("跳轉與多 SKU 分流" in ae81_src or ("失敗重試與跳轉規則" in ae81_src and "多 SKU 品種分流" in ae81_src))
                   and 'id="editorSheetSel"' in ae81_src
                   and "IS_FROZEN" in open(os.path.join(STUDIO_DIR, "app_server.py"), "r", encoding="utf-8").read()
                   and "('IMAGES', 'IMAGES')" in spec81_src,
@@ -3835,6 +3835,17 @@ def run_all_verifications():
                       and "展開全文對照" not in ae_96_src
                       and "跳至下一處紅框" not in ae_96_src,
                       "v0.8.097 精簡紅框差異對照（僅顯示修改行、無多餘按鍵、字體連動 --app-font-size）與還原檢查通過")
+
+                # [v0.8.098] 方案 A 分層聚焦 (整份檔案共用設定 + 單一測試站流程調整) 與精簡「💾 存檔」按鈕檢查
+                css_98_src = open(os.path.join(STUDIO_DIR, "web", "css", "app.css"), encoding="utf-8").read()
+                check('class="hub-grid-4col"' in ae_96_src
+                      and '.hub-grid-4col' in css_98_src
+                      and '整份檔案共用設定' in ae_96_src
+                      and '單一測試站流程調整' in ae_96_src
+                      and 'globalHubCard_sku' in ae_96_src
+                      and '💾 存檔' in ae_96_src
+                      and '存檔並直接彈出' not in ae_96_src,
+                      "v0.8.098 方案 A 分層聚焦版面 (整份共用4欄 + 單站3欄) 與精簡「💾 存檔」按鈕檢查通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
