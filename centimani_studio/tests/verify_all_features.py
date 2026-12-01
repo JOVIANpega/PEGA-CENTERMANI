@@ -4171,6 +4171,10 @@ def run_all_verifications():
                           and "Math.round(268 * appScaleCur) + 54" in cb_107,
                           "v0.8.107 chkRoute右欄固定 + 左欄預設3欄與常用/進階書籤切換 + SFIS不整併檢查通過")
 
+                    # [v0.8.108] 移除「呼叫 SFIS 流程積木編輯頁」按鈕橫幅
+                    check("呼叫 SFIS 流程積木編輯頁" not in cb_107,
+                          "v0.8.108 已移除 SFIS 頁面冗餘之呼叫流程積木編輯頁橫幅通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

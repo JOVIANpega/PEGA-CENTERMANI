@@ -2639,15 +2639,6 @@
         ).join('');
         return `
           <div style="display:flex; flex-direction:column; gap:12px;">
-            <div style="background:linear-gradient(90deg,#EFF6FF 0%,#EEF2FF 100%); border:1.5px solid #60A5FA; border-radius:9px; padding:9px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-              <div>
-                <div style="font-weight:900; color:#1E3A8A; font-size:0.9rem;">🛡️ SFIS 開局過站 / 實機模擬與完整動畫測試頁</div>
-                <div style="font-size:0.90rem; color:#475569;">可在此直接快選廠區並實測連通性，或呼叫完整「SFIS 流程積木編輯頁」多步驟動畫驗證！</div>
-              </div>
-              <button type="button" class="btn btn-primary-blue" style="padding:7px 14px; font-weight:900; font-size:0.85rem;" onclick="bbOpenFullSfisWorkspace(${idx})">
-                🛡️ 呼叫 SFIS 流程積木編輯頁 ▶
-              </button>
-            </div>
             ${hasBundle ? `
               <div style="background:#EEF2FF; border:1.5px solid #818CF8; border-radius:8px; padding:10px 12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
@@ -3739,15 +3730,6 @@
         const hasBundle = !!(hb && Array.isArray(hb.items) && hb.items.length);
         return `
           <div style="display:flex; flex-direction:column; gap:10px;">
-            <div style="background:linear-gradient(90deg,#EFF6FF 0%,#EEF2FF 100%); border:1.5px solid #60A5FA; border-radius:9px; padding:9px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-              <div>
-                <div style="font-weight:900; color:#1E3A8A; font-size:0.89rem;">🛡️ 需要多種 SFIS 讀寫組合或實測 GET / WRITE 回傳字串？</div>
-                <div style="font-size:0.85rem; color:#475569;">可呼叫完整「SFIS 流程積木編輯頁」一次串好並實測帶回！</div>
-              </div>
-              <button type="button" class="btn btn-primary-blue" style="padding:6px 13px; font-weight:900; font-size:0.93rem;" onclick="bbOpenFullSfisWorkspace(${idx})">
-                🛡️ 呼叫 SFIS 流程積木編輯頁 ▶
-              </button>
-            </div>
             ${hasBundle ? `
               <div style="background:#EEF2FF; border:1.5px solid #818CF8; border-radius:8px; padding:10px 12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
