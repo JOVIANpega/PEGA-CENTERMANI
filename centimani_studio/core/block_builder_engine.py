@@ -372,6 +372,10 @@ def build_workspace_from_sequence(
             # Applies System.ini switches and builds Phase 0 CheckRoute (or synced SFIS HMI bundle)
             use_ph0 = bool(cfg.get("use_phase0", True))
             req_uart = bool(cfg.get("require_uart", True))
+            enable_chk = bool(cfg.get("enable_chkroute", True))
+            chk_title = str(cfg.get("chkroute_title") or "0,CheckRoute").strip() or "0,CheckRoute"
+            chk_em = str(cfg.get("chkroute_exec_mode") or "8").strip() or "8"
+            chk_wait = str(cfg.get("chkroute_waiting") or "2000").strip() or "2000"
             hmi_bundle = cfg.get("sfis_hmi_bundle")
             if isinstance(hmi_bundle, dict) and (hmi_bundle.get("items") or []):
                 if _apply_sfis_hmi_bundle(hmi_bundle, cfg, is_route=use_ph0):
@@ -397,7 +401,7 @@ def build_workspace_from_sequence(
                     sys_ini["SFIS_GetDateISN"] = str(cfg["date_isn"]).strip()
                 route_ph = "0" if use_ph0 else _alloc_phase()
                 steps.append(_step(
-                    phase=route_ph, title="0,CheckRoute", send=':ShowISN,"*(ISN)"', reply="0", exec_mode="1",
+                    phase=route_ph, title=chk_title, send=':ShowISN,"*(ISN)"', reply="0", exec_mode="1",
                     description="PC#-#Display ISN", test_id="B7PL025",
                 ))
                 if req_uart:
@@ -408,10 +412,11 @@ def build_workspace_from_sequence(
                         send=':Disconnect,"UART"', reply="0", exec_mode="3",
                         description="PC#-#Ensure UART Closed Before Route", test_id="OTFX082",
                     ))
-                steps.append(_step(
-                    send=":SfCheckRoute", reply="0", waiting="2000", exec_mode="8",
-                    description="SFIS#-#Check Station Route", test_id="OTFX085",
-                ))
+                if enable_chk:
+                    steps.append(_step(
+                        send=":SfCheckRoute", reply="0", waiting=chk_wait, exec_mode=chk_em,
+                        description="SFIS#-#Check Station Route", test_id="OTFX085",
+                    ))
                 if use_ph0:
                     has_phase0 = True
 

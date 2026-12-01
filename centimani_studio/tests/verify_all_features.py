@@ -4175,6 +4175,88 @@ def run_all_verifications():
                     check("呼叫 SFIS 流程積木編輯頁" not in cb_107,
                           "v0.8.108 已移除 SFIS 頁面冗餘之呼叫流程積木編輯頁橫幅通過")
 
+                    # [v0.8.109] chkRoute 方案 B 步驟式 1-2-3 單頁卡 + 💾 儲存網址 + :SfCheckRoute 設定與摺疊技術細項
+                    check("bb-chk-step-card" in cb_107
+                          and "bb-plant-pill" in cb_107
+                          and "bbSaveSfisPlantUrl" in cb_107
+                          and "enable_chkroute" in cb_107
+                          and "chkroute_exec_mode" in cb_107
+                          and "chkroute_title" in cb_107
+                          and ":SfCheckRoute" in cb_107
+                          and "bb-tech-details" in cb_107
+                          and "_loadSfisProfilesOnce" in cb_107,
+                          "v0.8.109 chkRoute 方案 B 步驟式單頁卡 + 💾 儲存網址 + :SfCheckRoute 設定與摺疊細項前端結構通過")
+
+                    # Verify sfis_route engine supports enable_chkroute / chkroute_title / chkroute_exec_mode
+                    from core.block_builder_engine import build_workspace_from_sequence
+                    ws_chk_on, _ = build_workspace_from_sequence(
+                        {"stations": {"MB": []}, "duts": {}, "system_ini": {}, "global_settings": {}},
+                        "MB",
+                        [
+                            {"kind": "start", "config": {"project": "PEGA_NEW", "station": "MB", "dut_count": 1}},
+                            {"kind": "isn", "config": {"enable_scan": True, "barcode_name": "ISN"}},
+                            {"kind": "sfis_route", "config": {
+                                "sfis_mode": "online", "use_phase0": True, "require_uart": True,
+                                "tsp": "ATLAS,2", "weblink": "http://pxd-sftsp-n3.sfis.pegatroncorp.com/SFISWebService/SFISTSPWebService.asmx",
+                                "enable_chkroute": True, "chkroute_title": "0,CustomChkRoute", "chkroute_exec_mode": "0"
+                            }},
+                            {"kind": "end", "config": {}}
+                        ],
+                        {},
+                        lambda *a, **k: []
+                    )
+                    steps_chk_on = ws_chk_on.get("stations", {}).get("MB", [])
+                    has_custom_chk = any(s.get("Send") == ":SfCheckRoute" and s.get("ExecMode") == "0" for s in steps_chk_on)
+                    has_custom_title = any(s.get("Title") == "0,CustomChkRoute" for s in steps_chk_on)
+
+                    ws_chk_off, _ = build_workspace_from_sequence(
+                        {"stations": {"MB": []}, "duts": {}, "system_ini": {}, "global_settings": {}},
+                        "MB",
+                        [
+                            {"kind": "start", "config": {"project": "PEGA_NEW", "station": "MB", "dut_count": 1}},
+                            {"kind": "isn", "config": {"enable_scan": True, "barcode_name": "ISN"}},
+                            {"kind": "sfis_route", "config": {
+                                "sfis_mode": "offline", "enable_chkroute": False
+                            }},
+                            {"kind": "end", "config": {}}
+                        ],
+                        {},
+                        lambda *a, **k: []
+                    )
+                    has_chk_when_off = any(s.get("Send") == ":SfCheckRoute" for s in ws_chk_off.get("stations", {}).get("MB", []))
+                    check(has_custom_chk and has_custom_title and (not has_chk_when_off),
+                          "v0.8.109 :SfCheckRoute 標題/ExecMode/開關後端引擎編譯檢查通過",
+                          f"on_chk={has_custom_chk}, on_title={has_custom_title}, off_chk={has_chk_when_off}")
+
+                    # Verify /api/sfis_hmi_profiles GET/POST roundtrip & cleanly restore original file
+                    prof_file_109 = os.path.join(
+                        app_server.EXE_DIR if app_server.IS_FROZEN else app_server.BASE_DIR,
+                        "sfis_hmi_profiles.json"
+                    )
+                    had_prof_109 = os.path.exists(prof_file_109)
+                    orig_prof_bytes_109 = open(prof_file_109, "rb").read() if had_prof_109 else None
+                    try:
+                        prof_g1 = get_json("/api/sfis_hmi_profiles")
+                        test_plants_109 = list(prof_g1.get("plants") or [])
+                        test_plants_109.append({
+                            "id": "_VERIFY_TMP_",
+                            "label": "Tmp Plant",
+                            "url": "http://127.0.0.1/SFISWebService/SFISTSPWebService.asmx",
+                            "defaultDevice": "710001",
+                            "defaultTsp": "PEGA,2"
+                        })
+                        prof_p1 = post_json("/api/sfis_hmi_profiles", {"plants": test_plants_109})
+                        prof_g2 = get_json("/api/sfis_hmi_profiles")
+                        check(prof_g1.get("status") == "ok" and prof_p1.get("status") == "ok" and prof_g2.get("status") == "ok"
+                              and any(p.get("id") == "_VERIFY_TMP_" for p in (prof_g2.get("plants") or [])),
+                              "v0.8.109 /api/sfis_hmi_profiles 廠區自訂網址持久化 GET/POST 往返檢查通過")
+                    finally:
+                        if had_prof_109 and orig_prof_bytes_109 is not None:
+                            with open(prof_file_109, "wb") as pf_w:
+                                pf_w.write(orig_prof_bytes_109)
+                        elif os.path.exists(prof_file_109):
+                            os.remove(prof_file_109)
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

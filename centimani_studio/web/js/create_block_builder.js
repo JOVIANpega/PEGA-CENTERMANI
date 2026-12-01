@@ -449,7 +449,20 @@
       case 'isn':
         return { enable_scan: true, barcode_name: 'ISN', isn_len: 3, isn_pattern: '[0-9A-Z]' };
       case 'sfis_route':
-        return Object.assign({}, base, { sfis_mode: 'offline', use_phase0: true, require_uart: true, tsp: 'PEGA,2', weblink: 'http://pxd-sftsp-n3.sfis.pegatroncorp.com/SFISWebService/SFISTSPWebService.asmx', login_id: '', date_isn: '111111111111111' });
+        return Object.assign({}, base, {
+          sfis_mode: 'offline',
+          use_phase0: true,
+          require_uart: true,
+          plant_id: 'TY3_PROD',
+          tsp: 'PEGA,2',
+          weblink: 'http://pxd-sftsp-n3.sfis.pegatroncorp.com/SFISWebService/SFISTSPWebService.asmx',
+          login_id: '',
+          date_isn: '111111111111111',
+          enable_chkroute: true,
+          chkroute_title: '0,CheckRoute',
+          chkroute_exec_mode: '8',
+          chkroute_waiting: '2000'
+        });
       case 'comm_cmd':
         return Object.assign({}, base, {
           protocol: 'uart', title: 'Check UART & FW Version', port: 'COM4', ssh_user: 'root', ssh_pass: '', dut_ip: '192.168.11.143',
@@ -589,6 +602,8 @@
     showAdvanced: false,
     englishMode: false,
     qaShowAdv: false,
+    chkRouteTechOpen: false,
+    sfisProfilesLoaded: false,
     fullscreen: false,
     splitLeftPx: 320,
     userResizedSplit: false,
@@ -775,6 +790,26 @@
         .bb-hmi-btn { cursor:pointer; border-radius:8px; padding:7px 12px; font-size:0.92rem; font-weight:800; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#0F172A; transition:all 0.12s ease; }
         .bb-hmi-btn:hover { background:#E0F2FE; border-color:#38BDF8; }
         .bb-hmi-btn.active { background:#2563EB; border-color:#1D4ED8; color:#FFFFFF; }
+        .bb-chk-step-card { background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:10px; padding:11px 14px; display:flex; flex-direction:column; gap:8px; }
+        .bb-chk-step-hdr { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+        .bb-chk-step-title { display:inline-flex; align-items:center; gap:8px; font-weight:900; font-size:0.98rem; color:#0F172A; }
+        .bb-chk-step-num { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:999px; background:#2563EB; color:#FFFFFF; font-family:Consolas, monospace; font-size:0.88rem; font-weight:900; flex-shrink:0; }
+        .bb-mode-pill { flex:1; min-width:220px; cursor:pointer; padding:10px 14px; border-radius:8px; border:1.5px solid #CBD5E1; background:#F8FAFC; font-weight:800; color:#1E293B; transition:all 0.14s ease; display:flex; align-items:center; gap:8px; }
+        .bb-mode-pill:hover { background:#E0F2FE !important; border-color:#38BDF8 !important; }
+        .bb-mode-pill.is-offline { background:#EFF6FF; border-color:#2563EB; color:#1E3A8A; }
+        .bb-mode-pill.is-online { background:#F0FDF4; border-color:#16A34A; color:#14532D; }
+        .bb-mode-pill.is-online:hover { background:#DCFCE7 !important; border-color:#22C55E !important; }
+        .bb-plant-pill { cursor:pointer; padding:6px 11px; border-radius:8px; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#1E293B; font-size:0.92rem; font-weight:800; transition:all 0.13s ease; text-align:left; }
+        .bb-plant-pill:hover { background:#E0F2FE; border-color:#38BDF8; color:#0369A1; }
+        .bb-plant-pill.active { background:#EFF6FF; border-color:#2563EB; color:#1D4ED8; box-shadow:0 2px 6px rgba(37,99,235,0.14); }
+        .bb-sfis-btn { cursor:pointer; padding:7px 13px; border-radius:8px; font-weight:800; font-size:0.93rem; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#0F172A; transition:all 0.13s ease; white-space:nowrap; }
+        .bb-sfis-btn.blue { background:#EFF6FF; border-color:#38BDF8; color:#0369A1; }
+        .bb-sfis-btn.blue:hover { background:#BAE6FD; border-color:#0284C7; color:#0C4A6E; }
+        .bb-sfis-btn.green { background:#F0FDF4; border-color:#4ADE80; color:#166534; }
+        .bb-sfis-btn.green:hover { background:#BBF7D0; border-color:#16A34A; color:#14532D; }
+        .bb-tech-details { background:#F8FAFC; border:1.5px solid #CBD5E1; border-radius:9px; padding:8px 12px; }
+        .bb-tech-details summary { cursor:pointer; font-weight:800; font-size:0.93rem; color:#334155; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:2px 0; }
+        .bb-tech-details summary:hover { color:#0369A1; }
         #createBlockBuilderRoot label, #createBlockBuilderRoot input, #createBlockBuilderRoot select { font-size:0.95rem; }
       `;
       document.head.appendChild(st);
@@ -849,6 +884,12 @@
   };
 
   async function _ensureCatalogLoaded() {
+    if (typeof window._loadSfisProfilesOnce === 'function' && !BB_STATE.sfisProfilesLoaded) {
+      BB_STATE.sfisProfilesLoaded = true;
+      window._loadSfisProfilesOnce().then(() => {
+        if (BB_STATE.view === 'qa') bbRender();
+      }).catch(() => {});
+    }
     if (BB_STATE.catalogInsts) return;
     try {
       const res = await fetch('/api/instrument_catalog');
@@ -1617,8 +1658,13 @@
       case 'sfis_route':
         out.push(`System.ini [System]: SFIS_Enable=${c.sfis_mode === 'online' ? '1' : '0'}`);
         out.push(`Phase 位置: ${c.use_phase0 === false ? 'NormalTest (Phase 1+ 計入 CT)' : 'PrepareTest (Phase 0 Pretest 不計 CT/失敗重掃)'}`);
+        if (c.enable_chkroute !== false) {
+          out.push(`Station Sheet: ${c.chkroute_title || '0,CheckRoute'} ➔ :SfCheckRoute (ExecMode=${c.chkroute_exec_mode || '8'}, Waiting=${c.chkroute_waiting || '2000'})`);
+        } else {
+          out.push('Station Sheet: 已關閉 :SfCheckRoute（僅顯示條碼）');
+        }
         if (c.sfis_mode === 'online') {
-          out.push(`System.ini [SFIS]: SFIS_TSP=${c.tsp || 'PEGA,2'}, SFIS_WebLink=${(c.weblink || '').slice(0, 46)}`);
+          out.push(`System.ini [SFIS]: SFIS_TSP=${c.tsp || 'PEGA,2'}, SFIS_WebLink=${(c.weblink || '').slice(0, 56)}`);
           if (c.login_id) out.push(`System.ini [SFIS]: SFIS_LoginID=${c.login_id}, SFIS_AutoLogin=1`);
         }
         if (c.require_uart !== false) out.push('DUTs Sheet: 確保存在 UART 連線與 *$(DUT_UR1)');
@@ -1896,16 +1942,111 @@
     if (rerender) bbRender();
   };
 
+  function _bbGetSfisUnsavedFlag(c) {
+    if (!c || typeof SFIS_PLANT_PRESETS === 'undefined' || !Array.isArray(SFIS_PLANT_PRESETS)) return false;
+    const url = String(c.weblink || '').trim();
+    if (!url) return false;
+    const pid = String(c.plant_id || '').trim();
+    const matched = pid
+      ? SFIS_PLANT_PRESETS.find(p => p.id === pid)
+      : SFIS_PLANT_PRESETS.find(p => {
+          const eff = (typeof _getEffectivePlantUrl === 'function') ? _getEffectivePlantUrl(p.id) : p.url;
+          return String(eff || p.url || '').trim().toLowerCase() === url.toLowerCase();
+        });
+    if (!matched) return true;
+    const savedUrl = String((typeof _getEffectivePlantUrl === 'function' ? _getEffectivePlantUrl(matched.id) : matched.url) || matched.url || '').trim();
+    return savedUrl.toLowerCase() !== url.toLowerCase();
+  }
+
+  window.bbOnSfisWeblinkInput = function (idx, val) {
+    bbUpdateField(idx, 'weblink', val, false);
+    const it = window.bbGetBlockByNavIdx(idx);
+    const hint = document.getElementById(`bbSfisUnsavedHint_${idx}`);
+    if (hint && it) {
+      const dirty = _bbGetSfisUnsavedFlag(it.config);
+      hint.style.display = dirty ? 'inline-block' : 'none';
+    }
+  };
+
   window.bbApplySfisPlantPreset = function (idx, plantId) {
     const it = window.bbGetBlockByNavIdx(idx);
     if (!it || typeof SFIS_PLANT_PRESETS === 'undefined') return;
     const found = SFIS_PLANT_PRESETS.find(p => p.id === plantId);
     if (!found) return;
+    const effUrl = (typeof _getEffectivePlantUrl === 'function') ? (_getEffectivePlantUrl(found.id) || found.url) : found.url;
     it.config.plant_id = found.id;
-    it.config.weblink = found.url;
+    it.config.weblink = effUrl;
     it.config.tsp = found.defaultTsp || 'ATLAS,2';
     it.config.sfis_mode = 'online';
+    it.configured = true;
     bbRender();
+  };
+
+  window.bbSaveSfisPlantUrl = async function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const url = String(it.config.weblink || '').trim();
+    const tsp = String(it.config.tsp || 'PEGA,2').trim() || 'PEGA,2';
+    const box = document.getElementById(`bbSfisLinkResult_${idx}`);
+    if (!url || !/^https?:\/\//i.test(url)) {
+      if (box) {
+        box.style.display = 'block';
+        box.style.background = '#FEE2E2';
+        box.style.borderColor = '#EF4444';
+        box.style.color = '#991B1B';
+        box.textContent = '⚠️ 請先輸入有效的 http:// 或 https:// WebLink 網址再儲存。';
+      }
+      return;
+    }
+    let targetLabel = '';
+    if (typeof SFIS_PLANT_PRESETS !== 'undefined' && Array.isArray(SFIS_PLANT_PRESETS)) {
+      const pid = String(it.config.plant_id || '').trim();
+      let preset = pid ? SFIS_PLANT_PRESETS.find(p => p.id === pid) : null;
+      if (!preset) {
+        preset = SFIS_PLANT_PRESETS.find(p => String(p.url || '').trim().toLowerCase() === url.toLowerCase());
+      }
+      if (!preset) {
+        let hostTag = '自訂廠區';
+        try { hostTag = new URL(url).hostname || '自訂廠區'; } catch (_e) {}
+        preset = SFIS_PLANT_PRESETS.find(p => p.id === 'CUSTOM_SAVED');
+        if (preset) {
+          preset.url = url;
+          preset.defaultTsp = tsp;
+          preset.label = `自訂儲存 (${hostTag})`;
+        } else {
+          preset = {
+            id: 'CUSTOM_SAVED',
+            label: `自訂儲存 (${hostTag})`,
+            url,
+            defaultDevice: '710001',
+            defaultTsp: tsp
+          };
+          SFIS_PLANT_PRESETS.push(preset);
+        }
+      } else {
+        preset.url = url;
+        preset.defaultTsp = tsp;
+      }
+      it.config.plant_id = preset.id;
+      it.configured = true;
+      targetLabel = preset.label;
+      if (typeof _saveCustomPlantUrl === 'function') {
+        _saveCustomPlantUrl(preset.id, url);
+      }
+      if (typeof _saveSfisProfilesToBackend === 'function') {
+        await _saveSfisProfilesToBackend({ plants: SFIS_PLANT_PRESETS });
+      }
+    }
+    bbRender();
+    const afterBox = document.getElementById(`bbSfisLinkResult_${idx}`);
+    if (afterBox) {
+      afterBox.style.display = 'block';
+      afterBox.style.background = '#DCFCE7';
+      afterBox.style.borderColor = '#4ADE80';
+      afterBox.style.color = '#14532D';
+      afterBox.textContent = `✓ 已儲存至「${targetLabel || '廠區設定'}」並寫入本機與設定檔`;
+    }
   };
 
   window.bbTestSfisLink = async function (idx) {
@@ -2634,18 +2775,31 @@
       case 'sfis_route': {
         const hb = c.sfis_hmi_bundle;
         const hasBundle = !!(hb && Array.isArray(hb.items) && hb.items.length);
-        const plantOpts = (typeof SFIS_PLANT_PRESETS !== 'undefined' ? SFIS_PLANT_PRESETS : []).map(p =>
-          `<option value="${_esc(p.id)}" ${c.plant_id === p.id ? 'selected' : ''}>${_esc(p.label)}</option>`
-        ).join('');
+        const presets = (typeof SFIS_PLANT_PRESETS !== 'undefined' && Array.isArray(SFIS_PLANT_PRESETS)) ? SFIS_PLANT_PRESETS : [];
+        const activePlantId = c.plant_id || (() => {
+          const curUrl = String(c.weblink || '').trim().toLowerCase();
+          const m = presets.find(p => {
+            const eff = (typeof _getEffectivePlantUrl === 'function') ? _getEffectivePlantUrl(p.id) : p.url;
+            return String(eff || p.url || '').trim().toLowerCase() === curUrl;
+          });
+          return m ? m.id : '';
+        })();
+        const isUnsaved = _bbGetSfisUnsavedFlag(c);
+        const plantBtns = presets.map(p => {
+          const isAct = activePlantId === p.id;
+          return `<button type="button" class="bb-plant-pill ${isAct ? 'active' : ''}" data-pop-tip="${_esc(p.url || '')}" onclick="bbApplySfisPlantPreset(${idx}, '${_esc(p.id)}')">${isAct ? '✓ ' : ''}${_esc(p.label)}</button>`;
+        }).join('');
+        const chkEnabled = c.enable_chkroute !== false;
+        const techSummary = `${c.use_phase0 !== false ? 'Phase 0 預檢' : 'Phase 1+'} · ${c.require_uart !== false ? '自動 :Disconnect UART' : '不自動斷線 UART'} · LoginID: ${c.login_id ? _esc(c.login_id) : '現場輸入'}`;
         return `
-          <div style="display:flex; flex-direction:column; gap:12px;">
+          <div style="display:flex; flex-direction:column; gap:11px;">
             ${hasBundle ? `
               <div style="background:#EEF2FF; border:1.5px solid #818CF8; border-radius:8px; padding:10px 12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
                   <span style="font-weight:900; color:#312E81;">✅ 已從 SFIS 堆疊頁帶入 ${hb.items.length} 個步驟（廠區 TSP：<code>${_esc((hb.config && hb.config.tsp) || c.tsp || 'ATLAS,2')}</code>）</span>
                   <div style="display:flex; gap:6px;">
                     <button type="button" class="btn" style="padding:3px 9px; font-size:0.90rem; font-weight:800; background:#FFFFFF; border:1px solid #818CF8; color:#3730A3;" onclick="bbOpenFullSfisWorkspace(${idx})">✏️ 回堆疊頁修改</button>
-                    <button type="button" class="btn" style="padding:3px 9px; font-size:0.90rem; background:#FFF; border:1px solid #FCA5A5; color:#B91C1C;" onclick="bbClearSfisBundle(${idx})">🧹 改回下方簡易選項</button>
+                    <button type="button" class="btn" style="padding:3px 9px; font-size:0.90rem; background:#FFF; border:1px solid #FCA5A5; color:#B91C1C;" onclick="bbClearSfisBundle(${idx})">🧹 改回下方步驟卡</button>
                   </div>
                 </div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -2653,47 +2807,110 @@
                 </div>
               </div>
             ` : `
-              <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                <label style="flex:1; min-width:220px; cursor:pointer; padding:10px 14px; border-radius:8px; border:1.5px solid ${c.sfis_mode !== 'online' ? '#2563EB' : '#CBD5E1'}; background:${c.sfis_mode !== 'online' ? '#EFF6FF' : '#F8FAFC'}; font-weight:800;">
-                  <input type="radio" name="bbSfisMode_${idx}" ${c.sfis_mode !== 'online' ? 'checked' : ''} onchange="bbUpdateField(${idx},'sfis_mode','offline',true)"> 🛠️ 工程調試離線模式 (SFIS_Enable=0 / DebugMode=1)
-                </label>
-                <label style="flex:1; min-width:220px; cursor:pointer; padding:10px 14px; border-radius:8px; border:1.5px solid ${c.sfis_mode === 'online' ? '#16A34A' : '#CBD5E1'}; background:${c.sfis_mode === 'online' ? '#F0FDF4' : '#F8FAFC'}; font-weight:800;">
-                  <input type="radio" name="bbSfisMode_${idx}" ${c.sfis_mode === 'online' ? 'checked' : ''} onchange="bbUpdateField(${idx},'sfis_mode','online',true)"> 🌐 產線正式過站模式 (SFIS_Enable=1)
-                </label>
-              </div>
-              <div style="display:flex; gap:12px; flex-wrap:wrap; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; padding:7px 11px;">
-                <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.93rem; font-weight:800; color:#1E293B; cursor:pointer;">
-                  <input type="checkbox" ${c.use_phase0 !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_phase0',this.checked,true)">
-                  <span>放進 Phase 0 Pretest（不計 Cycle Time、失敗退回重掃條碼；取消則為 NormalTest Phase 1+）</span>
-                </label>
-                <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.93rem; font-weight:800; color:#1E293B; cursor:pointer;">
-                  <input type="checkbox" ${c.require_uart !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'require_uart',this.checked,true)">
-                  <span>自動確保並先 :Disconnect UART 埠</span>
-                </label>
-              </div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; align-items:end;">
-                ${plantOpts ? `
-                  <label style="font-weight:700; font-size:0.93rem;">🏭 廠區環境快選 (自動帶入網址)
-                    <select onchange="bbApplySfisPlantPreset(${idx}, this.value)" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px;">
-                      <option value="">-- 選擇廠區快速帶入 --</option>
-                      ${plantOpts}
-                    </select>
+              <!-- 步驟 1｜切換是否連線 SFIS -->
+              <div class="bb-chk-step-card">
+                <div class="bb-chk-step-hdr">
+                  <span class="bb-chk-step-title"><span class="bb-chk-step-num">1</span>切換 SFIS 執行模式</span>
+                  <span style="font-size:0.88rem; color:#475569;">決定 System.ini 內 <code>SFIS_Enable</code> 與 <code>DebugMode</code> 開關</span>
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  <label class="bb-mode-pill ${c.sfis_mode !== 'online' ? 'is-offline' : ''}">
+                    <input type="radio" name="bbSfisMode_${idx}" ${c.sfis_mode !== 'online' ? 'checked' : ''} onchange="bbUpdateField(${idx},'sfis_mode','offline',true)">
+                    <span>🛠️ 工程調試離線模式 (SFIS_Enable=0 / DebugMode=1)</span>
                   </label>
+                  <label class="bb-mode-pill ${c.sfis_mode === 'online' ? 'is-online' : ''}">
+                    <input type="radio" name="bbSfisMode_${idx}" ${c.sfis_mode === 'online' ? 'checked' : ''} onchange="bbUpdateField(${idx},'sfis_mode','online',true)">
+                    <span>🌐 產線正式過站模式 (SFIS_Enable=1)</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- 步驟 2｜選擇廠區自動帶入參數 -->
+              <div class="bb-chk-step-card">
+                <div class="bb-chk-step-hdr">
+                  <span class="bb-chk-step-title"><span class="bb-chk-step-num">2</span>點選廠區環境帶入 WebLink 與 TSP</span>
+                  <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; font-size:0.92rem; color:#1E293B;">
+                    <span>SFIS_TSP 路由代碼</span>
+                    <input value="${_esc(c.tsp || 'PEGA,2')}" oninput="bbUpdateField(${idx},'tsp',this.value)" class="mono" style="width:128px; padding:4px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                </div>
+                ${plantBtns ? `
+                  <div style="display:flex; flex-wrap:wrap; gap:7px;">
+                    ${plantBtns}
+                  </div>
                 ` : ''}
-                <label style="font-weight:700; font-size:0.93rem;">SFIS_TSP 路由代碼
-                  <input value="${_esc(c.tsp || 'PEGA,2')}" oninput="bbUpdateField(${idx},'tsp',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700; font-size:0.93rem;">作業員 / 預設工號 (LoginID)
-                  <input value="${_esc(c.login_id || '')}" placeholder="例 S09166390 (選填)" oninput="bbUpdateField(${idx},'login_id',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
               </div>
-              <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
-                <label style="flex:1; min-width:240px; font-weight:700; font-size:0.93rem;">SFIS_WebLink 網址 (.asmx)
-                  <input value="${_esc(c.weblink || '')}" oninput="bbUpdateField(${idx},'weblink',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <button type="button" class="btn" style="padding:6px 12px; font-weight:800; background:#E0F2FE; border:1px solid #38BDF8; color:#0369A1;" onclick="bbTestSfisLink(${idx})">🔍 即時測 SFIS 連通性</button>
+
+              <!-- 步驟 3｜:SfCheckRoute 檢核設定與 WebLink 實測/儲存 -->
+              <div class="bb-chk-step-card">
+                <div class="bb-chk-step-hdr">
+                  <span class="bb-chk-step-title"><span class="bb-chk-step-num">3</span><code>:SfCheckRoute</code> 過站設定與網址實測</span>
+                  <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; font-size:0.92rem; color:${chkEnabled ? '#1E40AF' : '#64748B'}; cursor:pointer;">
+                    <input type="checkbox" ${chkEnabled ? 'checked' : ''} onchange="bbUpdateField(${idx},'enable_chkroute',this.checked,true)">
+                    <span>寫入 <code>:SfCheckRoute</code> 途程檢核列</span>
+                  </label>
+                </div>
+
+                <div style="background:${chkEnabled ? '#F8FAFC' : '#F1F5F9'}; border:1px solid ${chkEnabled ? '#CBD5E1' : '#E2E8F0'}; border-radius:8px; padding:8px 11px; display:flex; flex-direction:column; gap:6px;">
+                  ${chkEnabled ? `
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                      <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.91rem; font-weight:800; color:#334155;">Title:
+                        <input value="${_esc(c.chkroute_title || '0,CheckRoute')}" oninput="bbUpdateField(${idx},'chkroute_title',this.value)" class="mono" style="width:136px; padding:4px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                      </label>
+                      <span style="font-size:0.91rem; font-weight:800; color:#334155;">Send:
+                        <code style="background:#EFF6FF; border:1px solid #93C5FD; color:#1D4ED8; padding:3px 8px; border-radius:5px; font-weight:900;">:SfCheckRoute</code>
+                      </span>
+                      <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.91rem; font-weight:800; color:#334155;">ExecMode:
+                        <select onchange="bbUpdateField(${idx},'chkroute_exec_mode',this.value,true)" class="mono" style="padding:4px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                          <option value="8" ${(c.chkroute_exec_mode || '8') === '8' ? 'selected' : ''}>8 (過站失敗退回重掃)</option>
+                          <option value="0" ${c.chkroute_exec_mode === '0' ? 'selected' : ''}>0 (一般同步執行)</option>
+                        </select>
+                      </label>
+                      <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.91rem; font-weight:800; color:#334155;">Waiting:
+                        <input value="${_esc(c.chkroute_waiting || '2000')}" oninput="bbUpdateField(${idx},'chkroute_waiting',this.value)" class="mono" style="width:72px; padding:4px 7px; border:1px solid #94A3B8; border-radius:5px;"> ms
+                      </label>
+                    </div>
+                  ` : `
+                    <div style="font-size:0.92rem; color:#64748B; font-weight:700;">已停用 <code>:SfCheckRoute</code>（僅保留開局條碼顯示與 UART 斷線保護）。</div>
+                  `}
+                  <div style="font-size:0.89rem; color:#475569;">ℹ️ 開局 <code>:SfCheckRoute</code> 已由本積木自動寫入 Excel，無須另拉 <code>getSFIS</code>（<code>getSFIS</code> 僅於測試中需額外讀取 MAC1 / SNA / SSN 等欄位時使用）。</div>
+                </div>
+
+                <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
+                  <label style="flex:1; min-width:260px; font-weight:800; font-size:0.93rem; color:#0F172A;">
+                    <span>SFIS_WebLink 網址 (.asmx)</span>
+                    <span id="bbSfisUnsavedHint_${idx}" style="display:${isUnsaved ? 'inline-block' : 'none'}; margin-left:8px; font-size:0.85rem; color:#B45309; background:#FEF3C7; border:1px solid #F59E0B; padding:1px 7px; border-radius:999px;">已手動修改（按右側 💾 可永久寫入廠區設定）</span>
+                    <input value="${_esc(c.weblink || '')}" oninput="bbOnSfisWeblinkInput(${idx}, this.value)" class="mono" style="width:100%; margin-top:4px; padding:7px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <button type="button" class="bb-sfis-btn blue" data-pop-tip="向該 .asmx 網址發送測試連線，確認本機網路與廠區通道" onclick="bbTestSfisLink(${idx})">🔍 測連線</button>
+                  <button type="button" class="bb-sfis-btn green" data-pop-tip="將目前 WebLink 與 TSP 永久儲存到所選廠區設定（或建立自訂廠區），重新開啟程式後仍保留" onclick="bbSaveSfisPlantUrl(${idx})">💾 儲存網址</button>
+                </div>
+                <div id="bbSfisLinkResult_${idx}" style="display:none; padding:7px 11px; border-radius:7px; border:1px solid #CBD5E1; font-size:0.93rem; font-weight:800;"></div>
               </div>
-              <div id="bbSfisLinkResult_${idx}" style="display:none; padding:6px 10px; border-radius:7px; border:1px solid #CBD5E1; font-size:0.93rem; font-weight:800;"></div>
+
+              <!-- 底部可摺疊技術細項 -->
+              <details class="bb-tech-details" ${BB_STATE.chkRouteTechOpen ? 'open' : ''} ontoggle="BB_STATE.chkRouteTechOpen=this.open">
+                <summary>
+                  <span>⚙️ 進階技術細項（Phase 0 / UART 斷線 / LoginID / INI 連動預覽）</span>
+                  <span style="font-size:0.88rem; color:#475569; font-weight:700;">${techSummary}</span>
+                </summary>
+                <div style="margin-top:10px; display:flex; flex-direction:column; gap:10px; border-top:1px dashed #CBD5E1; padding-top:10px;">
+                  <div style="display:flex; gap:14px; flex-wrap:wrap;">
+                    <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.93rem; font-weight:800; color:#1E293B; cursor:pointer;">
+                      <input type="checkbox" ${c.use_phase0 !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_phase0',this.checked,true)">
+                      <span>放進 Phase 0 Pretest（不計 Cycle Time、失敗退回重掃條碼；取消則為 NormalTest Phase 1+）</span>
+                    </label>
+                    <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.93rem; font-weight:800; color:#1E293B; cursor:pointer;">
+                      <input type="checkbox" ${c.require_uart !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'require_uart',this.checked,true)">
+                      <span>自動確保並先 :Disconnect UART 埠</span>
+                    </label>
+                  </div>
+                  <label style="max-width:300px; font-weight:800; font-size:0.93rem; color:#1E293B;">作業員 / 預設工號 (LoginID)
+                    <input value="${_esc(c.login_id || '')}" placeholder="例 S09166390 (選填)" oninput="bbUpdateField(${idx},'login_id',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <div id="bbLinkedIniBadgeBox">${_renderLinkedIniBadge(item, idx)}</div>
+                </div>
+              </details>
             `}
           </div>
         `;
@@ -4237,7 +4454,7 @@
           ${_renderQaBody(item, navIdx)}
           ${_renderTestIdAdvPicker(item, navIdx)}
           ${_renderExecModeAdvPicker(item, navIdx)}
-          <div id="bbLinkedIniBadgeBox">${_renderLinkedIniBadge(item, navIdx)}</div>
+          ${item.kind === 'sfis_route' ? '' : `<div id="bbLinkedIniBadgeBox">${_renderLinkedIniBadge(item, navIdx)}</div>`}
           ${_renderPostDelayBar(item, navIdx)}
         </div>
 
