@@ -4050,7 +4050,7 @@ def run_all_verifications():
                             {"kind": "teardown", "config": {"teardown_mode": "97_only"}},
                         ],
                     })
-                    check("codeTag: 'CMD/AT'" in cb_100_src
+                    check("codeTag: 'CMD'" in cb_100_src
                           and "kind: 'psu_ps2005'" in cb_100_src
                           and "kind: 'telnet_login'" in cb_100_src
                           and "kind: 'feasa_led'" in cb_100_src
@@ -4067,6 +4067,18 @@ def run_all_verifications():
                           and res_102.get("status") == "ok"
                           and (res_102.get("audit_report") or {}).get("error_count") == 0,
                           "v0.8.102 中文積木代碼/3塊新積木/進階紫色區/小抄折疊全螢幕/全站字體22px連動通過")
+
+                    # [v0.8.103] 精簡 2~4 碼英文代碼 + 進階飽和淺紫底 #DDD6FE + 方案 2 同行併寫卡片排版
+                    check("codeTag: 'DEV'" in cb_100_src
+                          and "codeTag: 'PSU'" in cb_100_src
+                          and "codeTag: 'TCP'" in cb_100_src
+                          and "codeTag: 'LED'" in cb_100_src
+                          and "codeTag: 'MATH'" in cb_100_src
+                          and "background:#DDD6FE" in cb_100_src
+                          and "bb-code-inline" in cb_100_src
+                          and "bb-card-summary" in cb_100_src
+                          and "bb-adv-corner" in cb_100_src,
+                          "v0.8.103 精簡 2~4 碼積木代碼 + 飽和淺紫底 #DDD6FE + 方案 2 卡片排版檢查通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

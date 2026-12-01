@@ -1,4 +1,4 @@
-﻿=== MyCustom_Zebra_TestFlow_FIXED.xlsx 操作說明 (Build v0.8.102) ===
+﻿=== MyCustom_Zebra_TestFlow_FIXED.xlsx 操作說明 (Build v0.8.103) ===
 1. 怎麼執行：打開同資料夾旁的 CentimaniSystem.exe 即可開始測試。
 2. 測試站別：ET5X_FA5（已固定，打開主程式就直接跑這站）
 3. 目前模式：除錯試跑模式 (DebugMode=1) ｜ 已連線 SFIS (SFIS_Enable=1)

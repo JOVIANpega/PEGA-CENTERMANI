@@ -5,7 +5,7 @@
   "auto_open_folder": true,
   "auto_checksum": true,
   "tic_generic_only": false,
-  "intro_font_size": 19,
+  "intro_font_size": 22,
   "skip_guides": {
     "audit": true,
     "gen": true,
@@ -63,7 +63,7 @@
       "EditorScriptTool.exe": true
     },
     "confirmed": true,
-    "scanned_at": "2026-12-01 10:40:06"
+    "scanned_at": "2026-12-01 11:10:04"
   },
   "centimani_profile_confirmed": true
 }

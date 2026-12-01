@@ -2,13 +2,13 @@
 // Centimani Studio - 0 -> 1 Visual Poker-Card Block Builder + Q&A Stepper
 // =========================================================================
 (function () {
-  // 所有積木皆為極簡「圖示 + 2 字中文 + 簡短英文/代碼副標」（原本已是英文者維持原樣）
+  // 所有積木皆為極簡「圖示 + 2 字中文 + 2~4 碼簡短英文」（原本已是英文者維持原樣）
   const BUILDER_CATALOG = [
     {
       kind: 'group',
       icon: '📦',
       shortName: '群組',
-      codeTag: 'GROUP',
+      codeTag: 'GRP',
       name: '📦 群組',
       tier: 'common',
       exclusivePage: false,
@@ -22,7 +22,7 @@
       kind: 'comm_cmd',
       icon: '💬',
       shortName: '指令',
-      codeTag: 'CMD/AT',
+      codeTag: 'CMD',
       name: '💬 指令',
       tier: 'common',
       exclusivePage: false,
@@ -36,7 +36,7 @@
       kind: 'delay',
       icon: '⏳',
       shortName: '等待',
-      codeTag: ':Delay',
+      codeTag: 'DLY',
       name: '⏳ 等待',
       tier: 'common',
       exclusivePage: false,
@@ -50,7 +50,7 @@
       kind: 'tbd_stub',
       icon: '🔖',
       shortName: '佔位',
-      codeTag: 'TBD:-1',
+      codeTag: 'TBD',
       name: '🔖 佔位',
       tier: 'common',
       exclusivePage: false,
@@ -64,7 +64,7 @@
       kind: 'inst',
       icon: '🧪',
       shortName: '儀器',
-      codeTag: 'Device',
+      codeTag: 'DEV',
       name: '🧪 儀器',
       tier: 'common',
       exclusivePage: true,
@@ -78,7 +78,7 @@
       kind: 'acoustic_rst',
       icon: '🔊',
       shortName: '聲學',
-      codeTag: 'RST.dll',
+      codeTag: 'RST',
       name: '🔊 聲學',
       tier: 'common',
       exclusivePage: false,
@@ -92,7 +92,7 @@
       kind: 'psu_ps2005',
       icon: '⚡',
       shortName: '供電',
-      codeTag: 'PS2005',
+      codeTag: 'PSU',
       name: '⚡ 供電',
       tier: 'common',
       exclusivePage: false,
@@ -119,7 +119,7 @@
       kind: 'var_check',
       icon: '🔍',
       shortName: '比對',
-      codeTag: 'ChkLim',
+      codeTag: 'LIM',
       name: '🔍 比對',
       tier: 'common',
       exclusivePage: false,
@@ -133,7 +133,7 @@
       kind: 'prompt_box',
       icon: '🙋',
       shortName: '提示',
-      codeTag: 'MsgBox',
+      codeTag: 'MSG',
       name: '🙋 提示',
       tier: 'common',
       exclusivePage: false,
@@ -147,7 +147,7 @@
       kind: 'fixture',
       icon: '🤖',
       shortName: '治具',
-      codeTag: 'Fixture',
+      codeTag: 'FIX',
       name: '🤖 治具',
       tier: 'common',
       exclusivePage: false,
@@ -214,7 +214,7 @@
       kind: 'set_val',
       icon: '📝',
       shortName: '設值',
-      codeTag: ':SetVal',
+      codeTag: 'SET',
       name: '📝 設值',
       tier: 'common',
       exclusivePage: false,
@@ -228,7 +228,7 @@
       kind: 'ext_file',
       icon: '📄',
       shortName: '讀檔',
-      codeTag: 'Rini/Txt',
+      codeTag: 'INI',
       name: '📄 讀檔',
       tier: 'common',
       exclusivePage: false,
@@ -255,7 +255,7 @@
       kind: 'teardown',
       icon: '🧹',
       shortName: '清理',
-      codeTag: 'P97:End',
+      codeTag: 'P97',
       name: '🧹 清理',
       tier: 'common',
       exclusivePage: false,
@@ -269,7 +269,7 @@
       kind: 'python',
       icon: '🐍',
       shortName: '腳本',
-      codeTag: 'Python',
+      codeTag: 'PY',
       name: '🐍 腳本',
       tier: 'common',
       exclusivePage: false,
@@ -297,11 +297,11 @@
       kind: 'telnet_login',
       icon: '🔌',
       shortName: '登入',
-      codeTag: 'Telnet',
+      codeTag: 'TCP',
       name: '🔌 登入',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F5F3FF',
+      theme: '#DDD6FE',
       border: '#7C3AED',
       popTitle: 'Ziris TCP / Telnet 三步安全登入 (Port 23)',
       popDesc: '自動於 DUTs 建立 TCP ("TCP1") 連線，並依序生成 :Connect,"TCP1" ➔ :Delay,"500" ➔ 空行確認 @Ziris login: ➔ 送 root 確認 @#。',
@@ -311,11 +311,11 @@
       kind: 'feasa_led',
       icon: '💡',
       shortName: '色光',
-      codeTag: 'Feasa',
+      codeTag: 'LED',
       name: '💡 色光',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F5F3FF',
+      theme: '#DDD6FE',
       border: '#7C3AED',
       popTitle: 'Feasa LED 光學主波長與亮度檢測 (DevUart / LED_analyser)',
       popDesc: '支援 DevUart :sDev.Send 與 LED_analyser 兩種體系，內建禁用 getallwavelength 防呆，穩定讀取單通道波長 (nm) 與 Intensity。',
@@ -325,11 +325,11 @@
       kind: 'usb_fw',
       icon: '🧷',
       shortName: '抓埠',
-      codeTag: 'GetCOM',
+      codeTag: 'COM',
       name: '🧷 抓埠',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F5F3FF',
+      theme: '#DDD6FE',
       border: '#7C3AED',
       popTitle: 'USB 燒錄與動態抓 COM Port',
       popDesc: '使用 Utility.CMD 搭配 GetChainCOM 自動抓動態分配的 COM Port。',
@@ -339,11 +339,11 @@
       kind: 'subdev_finalgo',
       icon: '🔗',
       shortName: '同步',
-      codeTag: 'FinalGo',
+      codeTag: 'SYNC',
       name: '🔗 同步',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F5F3FF',
+      theme: '#DDD6FE',
       border: '#7C3AED',
       popTitle: '多槽共用治具 FinalGo 同步',
       popDesc: '1 拖 4 站別使用 :ObtainSubDevice("DevUart") + FinalGo 同步四槽。',
@@ -353,11 +353,11 @@
       kind: 'sfis_bypass',
       icon: '🔀',
       shortName: '旁路',
-      codeTag: 'SfEn:4',
+      codeTag: 'BYP',
       name: '🔀 旁路',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F5F3FF',
+      theme: '#DDD6FE',
       border: '#7C3AED',
       popTitle: ':SfEnabled 雙路線自動旁路',
       popDesc: '產線連線跑 SFIS 取值，實驗室離線時自動改用預設值不擋測。',
@@ -367,11 +367,11 @@
       kind: 'stream_flash',
       icon: '📡',
       shortName: '燒錄',
-      codeTag: 'Flash!',
+      codeTag: 'ROM',
       name: '📡 燒錄',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F5F3FF',
+      theme: '#DDD6FE',
       border: '#7C3AED',
       popTitle: '長輸出串流燒錄 (Prompt="!")',
       popDesc: '針對會不斷吐出進度字元的長耗時燒錄指令，防止超時誤判。',
@@ -381,11 +381,11 @@
       kind: 'add_attr',
       icon: '🏷️',
       shortName: '屬性',
-      codeTag: 'AddAttr',
+      codeTag: 'ATTR',
       name: '🏷️ 屬性',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F5F3FF',
+      theme: '#DDD6FE',
       border: '#7C3AED',
       popTitle: '動態綁定連線／裝置屬性 (:AddAttribute)',
       popDesc: '執行時期透過 :AddAttribute 修改連線（例如將偵測到的 COM Port 動態綁定給 UART）。',
@@ -395,11 +395,11 @@
       kind: 'math_opr',
       icon: '🧮',
       shortName: '運算',
-      codeTag: 'Math/H2D',
+      codeTag: 'MATH',
       name: '🧮 運算',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F5F3FF',
+      theme: '#DDD6FE',
       border: '#7C3AED',
       popTitle: '進階變數運算與進制轉換 (:SetOprVal / :SetCdtiVal / :Utility.ConVersion)',
       popDesc: '支援 Hex/Dec/Asc 進制轉換 (ConVersion H2D)、公式運算 (SetOprVal A-B)、條件賦值 (SetCdtiVal) 與四則運算 (Utility.MATH)，並可直接掛載 Validation 門檻檢查。',
@@ -412,7 +412,7 @@
       kind: 'start',
       icon: '🟢',
       shortName: '開始',
-      codeTag: 'Start',
+      codeTag: 'TOP',
       name: '🟢 開始',
       fixed: true,
       exclusivePage: false,
@@ -425,7 +425,7 @@
       kind: 'end',
       icon: '🏁',
       shortName: '結束',
-      codeTag: 'Export',
+      codeTag: 'OUT',
       name: '🏁 結束',
       fixed: true,
       exclusivePage: false,
@@ -738,15 +738,19 @@
         .bb-poker-card:hover { background:#E0F2FE; border-color:#38BDF8; transform:translateY(-2px); box-shadow:0 4px 10px rgba(14,165,233,0.18); }
         .bb-poker-card.is-red { background:#FEF2F2; border-color:#EF4444; border-top-color:#DC2626; }
         .bb-poker-card.is-red:hover { background:#FEE2E2; border-color:#DC2626; box-shadow:0 4px 12px rgba(220,38,38,0.22); }
-        .bb-poker-card.is-adv { background:#FAF5FF; border-color:#A78BFA; border-top-color:#7C3AED; }
-        .bb-poker-card.is-adv:hover { background:#EDE9FE; border-color:#7C3AED; box-shadow:0 4px 12px rgba(124,58,237,0.22); }
-        .bb-poker-card.is-adv .bb-poker-plus { background:#FFFFFF; border-color:#C4B5FD; color:#5B21B6; }
-        .bb-poker-card.is-adv .bb-poker-plus:hover { background:#7C3AED; border-color:#5B21B6; color:#FFFFFF; }
-        .bb-adv-zone { margin-top:12px; padding:10px; border-radius:10px; border:2px solid #8B5CF6; background:linear-gradient(135deg, #F5F3FF 0%, #EEF2FF 100%); }
+        .bb-poker-card.is-adv { background:#DDD6FE; border-color:#7C3AED; border-top-color:#6D28D9; }
+        .bb-poker-card.is-adv:hover { background:#C4B5FD; border-color:#5B21B6; box-shadow:0 4px 12px rgba(109,40,217,0.26); }
+        .bb-poker-card.is-adv .bb-poker-plus { background:#FFFFFF; border-color:#8B5CF6; color:#4C1D95; }
+        .bb-poker-card.is-adv .bb-poker-plus:hover { background:#6D28D9; border-color:#4C1D95; color:#FFFFFF; }
+        .bb-adv-zone { margin-top:12px; padding:10px; border-radius:10px; border:2px solid #7C3AED; background:#EDE9FE; }
         .bb-adv-zone-hdr { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; }
-        .bb-code-tag { font-family:Consolas, monospace; font-size:0.72rem; font-weight:800; color:#475569; background:#F1F5F9; border:1px solid #E2E8F0; border-radius:4px; padding:0 4px; line-height:1.25; white-space:nowrap; max-width:96%; overflow:hidden; text-overflow:ellipsis; }
-        .bb-poker-card.is-red .bb-code-tag { background:#FEE2E2; border-color:#FECACA; color:#991B1B; }
-        .bb-poker-card.is-adv .bb-code-tag { background:#EDE9FE; border-color:#DDD6FE; color:#5B21B6; }
+        .bb-card-title-row { display:inline-flex; align-items:center; justify-content:center; gap:3px; max-width:100%; white-space:nowrap; }
+        .bb-code-inline { font-family:Consolas, monospace; font-size:0.72rem; font-weight:800; color:#475569; background:#F1F5F9; border:1px solid #CBD5E1; border-radius:4px; padding:0 3px; line-height:1.25; white-space:nowrap; }
+        .bb-poker-card.is-red .bb-code-inline { background:#FEE2E2; border-color:#FECACA; color:#991B1B; }
+        .bb-poker-card.is-adv .bb-code-inline { background:#F5F3FF; border-color:#A78BFA; color:#4C1D95; }
+        .bb-adv-corner { position:absolute; top:3px; right:4px; font-family:Consolas, monospace; font-size:0.70rem; font-weight:900; color:#FFFFFF; background:#6D28D9; padding:0 4px; border-radius:4px; line-height:1.25; }
+        .bb-card-summary { font-family:Consolas, "Microsoft JhengHei UI", monospace; font-size:0.72rem; color:#475569; max-width:96%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.2; }
+        .bb-poker-card.is-adv .bb-card-summary { color:#4C1D95; }
         .bb-poker-card.is-fixed { filter:grayscale(100%); background:#E2E8F0 !important; border:1.5px dashed #94A3B8 !important; border-top:4px solid #64748B !important; opacity:0.86; }
         .bb-poker-card.is-fixed:hover { filter:grayscale(25%); background:#F1F5F9 !important; opacity:1; }
         .bb-poker-card.drag-over-card { outline:2.5px dashed #2563EB; background:#DBEAFE !important; transform:scale(1.04); }
@@ -2136,15 +2140,18 @@
           onclick="bbJumpQa(${idx})"
           title="${readonly ? _esc(_summarizeBlock(item) + '（點擊修改）') : ''}">
           <div style="width:100%; display:flex; justify-content:space-between; align-items:center;" onclick="event.stopPropagation();">
-            <span style="display:inline-flex; align-items:center; gap:2px;"><span class="mono" style="font-weight:900; font-size:0.78rem; padding:1px 4px; border-radius:4px; background:${isGrp ? '#FDE68A' : (isRed ? '#FEE2E2' : (meta.tier === 'advanced' ? '#EDE9FE' : '#E2E8F0'))}; color:${isGrp ? '#92400E' : (isRed ? '#991B1B' : (meta.tier === 'advanced' ? '#5B21B6' : '#334155'))};">#${idx + 1}</span>${badgeTag}</span>
+            <span style="display:inline-flex; align-items:center; gap:2px;"><span class="mono" style="font-weight:900; font-size:0.76rem; padding:1px 4px; border-radius:4px; background:${isGrp ? '#FDE68A' : (isRed ? '#FEE2E2' : (meta.tier === 'advanced' ? '#C4B5FD' : '#E2E8F0'))}; color:${isGrp ? '#92400E' : (isRed ? '#991B1B' : (meta.tier === 'advanced' ? '#4C1D95' : '#334155'))};">#${idx + 1}</span>${badgeTag}</span>
             ${!readonly && !isFixed
               ? `<button type="button" style="border:none; background:transparent; color:#DC2626; font-weight:900; font-size:0.84rem; cursor:pointer; padding:0 2px;" title="移除" onclick="bbRemoveStackIdx(${idx})">✕</button>`
               : `<span style="font-size:0.74rem; color:#475569; font-weight:800;">${isFixed ? '固定' : (item.configured ? '✓' : '待')}</span>`}
           </div>
-          <div style="display:flex; flex-direction:column; align-items:center; gap:1px;">
-            <span style="font-size:1.1rem; line-height:1;">${meta.icon || '🧩'}</span>
-            <span style="font-weight:900; font-size:${fSize}; color:${isGrp ? '#92400E' : (isRed ? '#991B1B' : (meta.tier === 'advanced' ? '#4C1D95' : '#0F172A'))}; white-space:nowrap;">${_esc(sn)}</span>
-            ${meta.codeTag ? `<span class="bb-code-tag">${_esc(meta.codeTag)}</span>` : ''}
+          <div style="display:flex; flex-direction:column; align-items:center; gap:2px; width:100%;">
+            <span style="font-size:1.3rem; line-height:1.05;">${meta.icon || '🧩'}</span>
+            <span class="bb-card-title-row">
+              <span style="font-weight:900; font-size:${fSize}; color:${isGrp ? '#92400E' : (isRed ? '#991B1B' : (meta.tier === 'advanced' ? '#3B0764' : '#0F172A'))};">${_esc(sn)}</span>
+              ${meta.codeTag ? `<span class="bb-code-inline">${_esc(meta.codeTag)}</span>` : ''}
+            </span>
+            <span class="bb-card-summary">${_esc(_summarizeBlock(item))}</span>
           </div>
           <div style="width:100%; display:flex; justify-content:center; align-items:center; gap:3px;" onclick="event.stopPropagation();">
             ${bottomRow}
@@ -2191,10 +2198,13 @@
                 ? `<button type="button" style="border:none; background:transparent; color:#DC2626; font-weight:900; font-size:0.84rem; cursor:pointer; padding:0 2px;" title="從群組移除" onclick="bbGroupRemoveChild(${gIdx}, ${cIdx})">✕</button>`
                 : `<span style="font-size:0.74rem; font-weight:900; color:${ch.configured ? '#15803D' : '#B45309'};">${ch.configured ? '✓' : '待'}</span>`}
             </div>
-            <div style="display:flex; flex-direction:column; align-items:center; gap:1px;">
-              <span style="font-size:1.08rem; line-height:1;">${cm.icon || '🧩'}</span>
-              <span style="font-weight:900; font-size:${cfSize}; color:${cRed ? '#991B1B' : (cm.tier === 'advanced' ? '#4C1D95' : '#0F172A')}; white-space:nowrap;">${_esc(cSn)}</span>
-              ${cm.codeTag ? `<span class="bb-code-tag">${_esc(cm.codeTag)}</span>` : ''}
+            <div style="display:flex; flex-direction:column; align-items:center; gap:2px; width:100%;">
+              <span style="font-size:1.25rem; line-height:1.05;">${cm.icon || '🧩'}</span>
+              <span class="bb-card-title-row">
+                <span style="font-weight:900; font-size:${cfSize}; color:${cRed ? '#991B1B' : (cm.tier === 'advanced' ? '#3B0764' : '#0F172A')};">${_esc(cSn)}</span>
+                ${cm.codeTag ? `<span class="bb-code-inline">${_esc(cm.codeTag)}</span>` : ''}
+              </span>
+              <span class="bb-card-summary">${_esc(_summarizeBlock(ch))}</span>
             </div>
             <div style="width:100%; display:flex; justify-content:center; align-items:center; gap:3px;" onclick="event.stopPropagation();">
               ${!readonly ? `
@@ -2351,12 +2361,12 @@
     const commonCards = BUILDER_CATALOG.filter(b => b.tier === 'common');
     const advCards = BUILDER_CATALOG.filter(b => b.tier === 'advanced');
 
-    // 直立積木方格（88x108px），簡潔 Icon + 中文/代碼 + 下方 [+]
+    // 方案 2｜中央大 Icon ＋ 下方「中文 · 代碼」同行併寫（嚴格維持 88x108px，進階為飽和淺紫底 #DDD6FE）
     const mkPaletteCard = (b) => {
       const sn = String(b.shortName || '');
-      const fSize = sn.length >= 5 ? '0.76rem' : '0.88rem';
+      const fSize = sn.length >= 5 ? '0.76rem' : '0.86rem';
       const isAdv = (b.tier === 'advanced');
-      const titleColor = b.exclusivePage ? '#991B1B' : (isAdv ? '#4C1D95' : '#0F172A');
+      const titleColor = b.exclusivePage ? '#991B1B' : (isAdv ? '#3B0764' : '#0F172A');
       return `
         <div class="bb-poker-card palette-card ${b.exclusivePage ? 'is-red' : ''} ${isAdv ? 'is-adv' : ''}"
           style="border-top-color:${b.border || '#3B82F6'};"
@@ -2366,10 +2376,11 @@
           ondragend="bbHidePop()"
           onmousemove="bbShowPop(event, '${b.kind}')"
           onmouseleave="bbHidePop()">
-          <div style="font-size:1.18rem; line-height:1.1; margin-top:1px;">${b.icon}</div>
-          <div style="display:flex; flex-direction:column; align-items:center; gap:1px; width:100%;">
-            <div style="font-weight:900; font-size:${fSize}; color:${titleColor}; letter-spacing:${sn.length >= 5 ? '0' : '0.4px'}; white-space:nowrap;">${_esc(sn)}</div>
-            ${b.codeTag ? `<span class="bb-code-tag">${_esc(b.codeTag)}</span>` : ''}
+          ${isAdv ? '<span class="bb-adv-corner">ADV</span>' : ''}
+          <div style="font-size:1.38rem; line-height:1.1; margin-top:${isAdv ? '6px' : '2px'};">${b.icon}</div>
+          <div class="bb-card-title-row">
+            <span style="font-weight:900; font-size:${fSize}; color:${titleColor};">${_esc(sn)}</span>
+            ${b.codeTag ? `<span class="bb-code-inline">${_esc(b.codeTag)}</span>` : ''}
           </div>
           <button type="button" class="bb-poker-plus" title="加入 ${_esc(sn)}" onclick="event.stopPropagation(); bbAddBlock('${b.kind}');">+</button>
         </div>
