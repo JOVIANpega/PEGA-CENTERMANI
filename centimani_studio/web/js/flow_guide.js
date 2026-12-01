@@ -18,7 +18,7 @@ try {
 (function _bootApplyCachedFontSize() {
   try {
     const fs = parseInt(APP_SETTINGS.intro_font_size, 10);
-    if ([13, 15, 17, 19].includes(fs)) {
+    if ([13, 15, 17, 19, 22].includes(fs)) {
       document.documentElement.style.fontSize = fs + 'px';
       document.documentElement.style.setProperty('--app-font-size', fs + 'px');
       document.documentElement.style.setProperty('--app-scale', (fs / 15).toFixed(4));
@@ -280,7 +280,7 @@ function applyLoadedSettings(s) {
   document.documentElement.style.fontSize = fs + 'px';
   document.body.style.fontSize = fs + 'px';
 
-  // 根據字型層級動態調整標題與各層級比例 (最高 19px 內文，標題相應縮放)
+  // 根據字型層級動態調整標題與各層級比例 (最高 22px 超大內文，標題相應縮放)
   let h1Size = '22px';
   let h2Size = '19px';
   let h3Size = '17px';
@@ -292,14 +292,19 @@ function applyLoadedSettings(s) {
     subSize = '12px';
   } else if (fs === 17) {
     h1Size = '24px';
-    h2Size = '20px';
-    h3Size = '18px';
-    subSize = '15px';
+    h2Size = '21px';
+    h3Size = '18.5px';
+    subSize = '15.5px';
   } else if (fs === 19) {
-    h1Size = '26px';
-    h2Size = '22px';
-    h3Size = '20px';
-    subSize = '16.5px';
+    h1Size = '27px';
+    h2Size = '23px';
+    h3Size = '20.5px';
+    subSize = '17.5px';
+  } else if (fs === 22) {
+    h1Size = '30px';
+    h2Size = '26px';
+    h3Size = '23px';
+    subSize = '20px';
   }
   document.documentElement.style.setProperty('--app-font-size', fs + 'px');
   document.documentElement.style.setProperty('--app-scale', (fs / 15).toFixed(4));
@@ -605,11 +610,12 @@ function renderSettingsPanel() {
             <div style="font-weight:700; color:#0F172A; font-size:0.97rem;">全站介面與教學說明預設字體大小</div>
             <div style="font-size:0.85rem; color:#64748B;">切換後立即等比放大 / 縮小全站文字、功能說明、流程教學與儀器介紹頁</div>
           </div>
-          <div style="display:inline-flex; gap:6px;">
-            <button onclick="saveAppSettings({intro_font_size:13}); applyLoadedSettings({intro_font_size:13}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.85rem; ${fs===13?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">小 (13px)</button>
-            <button onclick="saveAppSettings({intro_font_size:15}); applyLoadedSettings({intro_font_size:15}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.85rem; ${fs===15?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">中 (15px)</button>
-            <button onclick="saveAppSettings({intro_font_size:17}); applyLoadedSettings({intro_font_size:17}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.85rem; ${fs===17?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">大 (17px)</button>
-            <button onclick="saveAppSettings({intro_font_size:19}); applyLoadedSettings({intro_font_size:19}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.85rem; ${fs===19?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">特大 (19px)</button>
+          <div style="display:inline-flex; gap:6px; flex-wrap:wrap;">
+            <button onclick="saveAppSettings({intro_font_size:13}); applyLoadedSettings({intro_font_size:13}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===13?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">小 (13px)</button>
+            <button onclick="saveAppSettings({intro_font_size:15}); applyLoadedSettings({intro_font_size:15}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===15?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">中 (15px)</button>
+            <button onclick="saveAppSettings({intro_font_size:17}); applyLoadedSettings({intro_font_size:17}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===17?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">大 (17px)</button>
+            <button onclick="saveAppSettings({intro_font_size:19}); applyLoadedSettings({intro_font_size:19}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===19?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">特大 (19px)</button>
+            <button onclick="saveAppSettings({intro_font_size:22}); applyLoadedSettings({intro_font_size:22}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===22?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">超大 (22px)</button>
           </div>
         </div>
 

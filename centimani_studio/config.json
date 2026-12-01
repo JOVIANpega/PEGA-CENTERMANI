@@ -1,17 +1,34 @@
 {
   "auto_fullscreen": true,
   "show_flow_guide": true,
+  "show_top_refresh": true,
   "auto_open_folder": true,
   "auto_checksum": true,
   "tic_generic_only": false,
-  "intro_font_size": 17,
+  "intro_font_size": 19,
   "skip_guides": {
-    "audit": true
+    "audit": true,
+    "gen": true,
+    "tic": true
   },
-  "centimani_dir": "D:\\PYTHON\\自動化編寫EXCEL\\Centmimani_Altas_TRY",
-  "last_dir": "D:\\PYTHON\\自動化編寫EXCEL\\TEMP_SCRIPT",
+  "centimani_dir": "D:/PYTHON/自動化編寫EXCEL/Centmimani_Altas_TRY",
+  "recent_opened_files": [
+    "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS\\DS_C3PO_TestFlow-0707_jackson.xlsx",
+    "D:\\PYTHON\\自動化編寫EXCEL\\Centmimani_Altas_TRY\\System\\MyCustom_Zebra_TestFlow_FIXED.xlsx",
+    "D:\\PYTHON\\自動化編寫EXCEL\\Centmimani_Altas_TRY\\System\\MyCustom_Zebra_TestFlow.XLSX",
+    "D:\\PYTHON\\自動化編寫EXCEL\\Centmimani_Altas_TRY\\System\\PEGA_NEW_TestFlow_MB.xlsx",
+    "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS\\DS_C3PO_TestFlow-0707_jackson_Fixed_errorcode.xlsx",
+    "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS\\GWTalk_TestFlow.xlsx",
+    "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS\\MiniBox08051001_TestFlow_Kingsight - sfis.xlsx",
+    "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS\\DS_C3PO_TestFlow-0707_jackson_DryRun.xlsx",
+    "D:\\PYTHON\\自動化編寫EXCEL\\Centmimani_Altas_TRY\\System\\PEGA_NEW444_TestFlow_FUNCTION.xlsx",
+    "D:\\PYTHON\\自動化編寫EXCEL\\centimani_studio\\output_system\\MyCustom_Zebra_TestFlow_Uploaded\\System\\MyCustom_Zebra_TestFlow_FIXED.xlsx",
+    "D:\\PYTHON\\自動化編寫EXCEL\\centimani_studio\\output_system\\MyCustom_Zebra_TestFlow_Uploaded\\System\\MyCustom_Zebra_TestFlow.XLSX"
+  ],
+  "last_opened_file": "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS\\DS_C3PO_TestFlow-0707_jackson.xlsx",
+  "last_dir": "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS",
   "centimani_profile": {
-    "centimani_dir": "D:\\PYTHON\\自動化編寫EXCEL\\Centmimani_Altas_TRY",
+    "centimani_dir": "D:/PYTHON/自動化編寫EXCEL/Centmimani_Altas_TRY",
     "dir_name": "Centmimani_Altas_TRY",
     "exists": true,
     "exe_version": "1.2.1.2",
@@ -39,13 +56,14 @@
       "u2004a.dll",
       "virtualtransmitter.dll"
     ],
+    "ni_daqmx_installed": false,
     "tools": {
       "CentimaniSFISTest.exe": true,
       "DLLtest.exe": true,
       "EditorScriptTool.exe": true
     },
     "confirmed": true,
-    "scanned_at": "2026-11-24 11:30:30"
+    "scanned_at": "2026-12-01 10:40:06"
   },
   "centimani_profile_confirmed": true
 }

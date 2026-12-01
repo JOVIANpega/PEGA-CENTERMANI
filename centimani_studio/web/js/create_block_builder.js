@@ -2,12 +2,13 @@
 // Centimani Studio - 0 -> 1 Visual Poker-Card Block Builder + Q&A Stepper
 // =========================================================================
 (function () {
-  // 所有積木皆為極簡「圖示 + 最多 2 字中文」，詳細用途於滑鼠移入 Pop 視窗顯示
+  // 所有積木皆為極簡「圖示 + 2 字中文 + 簡短英文/代碼副標」（原本已是英文者維持原樣）
   const BUILDER_CATALOG = [
     {
       kind: 'group',
       icon: '📦',
       shortName: '群組',
+      codeTag: 'GROUP',
       name: '📦 群組',
       tier: 'common',
       exclusivePage: false,
@@ -21,6 +22,7 @@
       kind: 'comm_cmd',
       icon: '💬',
       shortName: '指令',
+      codeTag: 'CMD/AT',
       name: '💬 指令',
       tier: 'common',
       exclusivePage: false,
@@ -34,6 +36,7 @@
       kind: 'delay',
       icon: '⏳',
       shortName: '等待',
+      codeTag: ':Delay',
       name: '⏳ 等待',
       tier: 'common',
       exclusivePage: false,
@@ -47,6 +50,7 @@
       kind: 'tbd_stub',
       icon: '🔖',
       shortName: '佔位',
+      codeTag: 'TBD:-1',
       name: '🔖 佔位',
       tier: 'common',
       exclusivePage: false,
@@ -60,6 +64,7 @@
       kind: 'inst',
       icon: '🧪',
       shortName: '儀器',
+      codeTag: 'Device',
       name: '🧪 儀器',
       tier: 'common',
       exclusivePage: true,
@@ -73,6 +78,7 @@
       kind: 'acoustic_rst',
       icon: '🔊',
       shortName: '聲學',
+      codeTag: 'RST.dll',
       name: '🔊 聲學',
       tier: 'common',
       exclusivePage: false,
@@ -81,6 +87,20 @@
       popTitle: 'Acoustic TrustSystem 聲學分析積木 (RST.dll)',
       popDesc: '透過 Sub=1 RST.dll 四段式指令 (:ObtainSubDevice "RST" ➔ :sDev.Goto ➔ :sDev.TSCommand ➔ :sDev.TSEnd ➔ ReturnData.txt 解析) 驅動 TrustSystem 13.0，並自動於 Phase 97 前釋放。',
       popExample: '例：RECMIC,2000 ➔ TSCommand "Start,5000" ➔ 解析 SPL (50~105 dBSPL)'
+    },
+    {
+      kind: 'psu_ps2005',
+      icon: '⚡',
+      shortName: '供電',
+      codeTag: 'PS2005',
+      name: '⚡ 供電',
+      tier: 'common',
+      exclusivePage: false,
+      theme: '#FFFBEB',
+      border: '#D97706',
+      popTitle: 'PSU 程控電源上電與電流量測 (PSS2005.dll)',
+      popDesc: '掛載 Sub=1 PS2005 程控電源，自動生成 :ObtainSubDevice ➔ :sDev.SetON,"V","A" ➔ :Delay ➔ 選配 :sDev.MSCurr 量測開機電流 ➔ :ReleaseSubDevice。',
+      popExample: '例：5V / 4A 上電穩定 1000ms + 量測 bootCurr'
     },
     {
       kind: 'multi_sku',
@@ -99,6 +119,7 @@
       kind: 'var_check',
       icon: '🔍',
       shortName: '比對',
+      codeTag: 'ChkLim',
       name: '🔍 比對',
       tier: 'common',
       exclusivePage: false,
@@ -112,6 +133,7 @@
       kind: 'prompt_box',
       icon: '🙋',
       shortName: '提示',
+      codeTag: 'MsgBox',
       name: '🙋 提示',
       tier: 'common',
       exclusivePage: false,
@@ -125,6 +147,7 @@
       kind: 'fixture',
       icon: '🤖',
       shortName: '治具',
+      codeTag: 'Fixture',
       name: '🤖 治具',
       tier: 'common',
       exclusivePage: false,
@@ -138,6 +161,7 @@
       kind: 'isn',
       icon: '🔢',
       shortName: '條碼',
+      codeTag: 'ISN',
       name: '🔢 條碼',
       tier: 'common',
       exclusivePage: false,
@@ -146,6 +170,19 @@
       popTitle: 'ISN 條碼掃描規格（幾 Byte / 規則）',
       popDesc: '設定掃碼位數（幾 Byte）與字元規則；若站別不需要掃條碼（例如由指令讀取序號）可關閉掃碼或移除此卡。',
       popExample: '例：{ISN,15,[0-9A-F]}'
+    },
+    {
+      kind: 'sfis_route',
+      icon: '🛡️',
+      shortName: 'chkRoute',
+      name: '🛡️ chkRoute',
+      tier: 'common',
+      exclusivePage: false,
+      theme: '#FDF2F8',
+      border: '#DB2777',
+      popTitle: '開局條碼顯示與 SFIS CheckRoute (Phase 0)',
+      popDesc: '顯示掃入的 ISN、清空殘留 COM Port 並執行 :SfCheckRoute 確認路由（一般測試包僅放一次即可，可在右欄拖曳調整位置）。',
+      popExample: '例：:ShowISN,"*(ISN)" ➔ :SfCheckRoute'
     },
     {
       kind: 'sfis_rw',
@@ -174,9 +211,51 @@
       popExample: '例：:SfSaveLinkData,"SN1","*(gIMEI)"'
     },
     {
+      kind: 'set_val',
+      icon: '📝',
+      shortName: '設值',
+      codeTag: ':SetVal',
+      name: '📝 設值',
+      tier: 'common',
+      exclusivePage: false,
+      theme: '#F8FAFC',
+      border: '#64748B',
+      popTitle: '組裝／指定全域變數 (:SetVal)',
+      popDesc: '用 :SetVal 設定或組合 $變數 值（例：將 $(MAC1)_$(SKU) 組成報告標籤，或設定預設值）。',
+      popExample: '例：:SetVal,"$gFullTag","*(MAC1)_*(SKU)"'
+    },
+    {
+      kind: 'ext_file',
+      icon: '📄',
+      shortName: '讀檔',
+      codeTag: 'Rini/Txt',
+      name: '📄 讀檔',
+      tier: 'common',
+      exclusivePage: false,
+      theme: '#F8FAFC',
+      border: '#64748B',
+      popTitle: '讀取外部 INI / TXT (:Utility.Rini / Rtxt)',
+      popDesc: '從外部設定檔或對照表讀取數值到變數中。',
+      popExample: '例：:Utility.Rini,".\\System\\config.ini","Scripts","Key"'
+    },
+    {
+      kind: 'dll_call',
+      icon: '🔌',
+      shortName: 'DLL',
+      name: '🔌 DLL',
+      tier: 'common',
+      exclusivePage: false,
+      theme: '#F8FAFC',
+      border: '#475569',
+      popTitle: '外部 DLL 掛載 / Ver1.65 Utility 工具呼叫',
+      popDesc: '可掛載 AutLabs / 相機 / 治具 DLL（支援 Validation %SELF），或直接產出 Utility.GenDT / GetCOM / CFile / fChkSum / IMEIAPI / sChkSum CRC16 / 2Float / GetDevID。',
+      popExample: '例：:CamPEGA.SFR / :autLabs.Upload / :Utility.IMEIAPI'
+    },
+    {
       kind: 'teardown',
       icon: '🧹',
       shortName: '清理',
+      codeTag: 'P97:End',
       name: '🧹 清理',
       tier: 'common',
       exclusivePage: false,
@@ -190,6 +269,7 @@
       kind: 'python',
       icon: '🐍',
       shortName: '腳本',
+      codeTag: 'Python',
       name: '🐍 腳本',
       tier: 'common',
       exclusivePage: false,
@@ -212,29 +292,45 @@
       popDesc: '呼叫 :Utility.Ping 指定待測物 IP (DUTIP) 與電腦網卡 IP (PCIP) 驗證網路通暢。',
       popExample: '例：:Utility.Ping,"192.168.11.143","5000","192.168.11.3"'
     },
-    // Advanced blocks
+    // Advanced blocks (專用紫色視覺區分，與常用積木明確隔離)
     {
-      kind: 'ext_file',
-      icon: '📄',
-      shortName: '讀檔',
-      name: '📄 讀檔',
+      kind: 'telnet_login',
+      icon: '🔌',
+      shortName: '登入',
+      codeTag: 'Telnet',
+      name: '🔌 登入',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F8FAFC',
-      border: '#64748B',
-      popTitle: '讀取外部 INI / TXT (:Utility.Rini / Rtxt)',
-      popDesc: '從外部設定檔或對照表讀取數值到變數中。',
-      popExample: '例：:Utility.Rini,".\\System\\config.ini","Scripts","Key"'
+      theme: '#F5F3FF',
+      border: '#7C3AED',
+      popTitle: 'Ziris TCP / Telnet 三步安全登入 (Port 23)',
+      popDesc: '自動於 DUTs 建立 TCP ("TCP1") 連線，並依序生成 :Connect,"TCP1" ➔ :Delay,"500" ➔ 空行確認 @Ziris login: ➔ 送 root 確認 @#。',
+      popExample: '例：無 SSH daemon 機台專屬 Telnet 登入序列'
+    },
+    {
+      kind: 'feasa_led',
+      icon: '💡',
+      shortName: '色光',
+      codeTag: 'Feasa',
+      name: '💡 色光',
+      tier: 'advanced',
+      exclusivePage: false,
+      theme: '#F5F3FF',
+      border: '#7C3AED',
+      popTitle: 'Feasa LED 光學主波長與亮度檢測 (DevUart / LED_analyser)',
+      popDesc: '支援 DevUart :sDev.Send 與 LED_analyser 兩種體系，內建禁用 getallwavelength 防呆，穩定讀取單通道波長 (nm) 與 Intensity。',
+      popExample: '例：capture2 ➔ 1500ms ➔ getwavelength01 (515~545nm)'
     },
     {
       kind: 'usb_fw',
-      icon: '🔌',
+      icon: '🧷',
       shortName: '抓埠',
-      name: '🔌 抓埠',
+      codeTag: 'GetCOM',
+      name: '🧷 抓埠',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F8FAFC',
-      border: '#64748B',
+      theme: '#F5F3FF',
+      border: '#7C3AED',
       popTitle: 'USB 燒錄與動態抓 COM Port',
       popDesc: '使用 Utility.CMD 搭配 GetChainCOM 自動抓動態分配的 COM Port。',
       popExample: '例：Download 站 USB 燒錄自動偵測 Port'
@@ -243,11 +339,12 @@
       kind: 'subdev_finalgo',
       icon: '🔗',
       shortName: '同步',
+      codeTag: 'FinalGo',
       name: '🔗 同步',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F8FAFC',
-      border: '#64748B',
+      theme: '#F5F3FF',
+      border: '#7C3AED',
       popTitle: '多槽共用治具 FinalGo 同步',
       popDesc: '1 拖 4 站別使用 :ObtainSubDevice("DevUart") + FinalGo 同步四槽。',
       popExample: '例：四槽同步觸發共享治具繼電器'
@@ -256,11 +353,12 @@
       kind: 'sfis_bypass',
       icon: '🔀',
       shortName: '旁路',
+      codeTag: 'SfEn:4',
       name: '🔀 旁路',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F8FAFC',
-      border: '#64748B',
+      theme: '#F5F3FF',
+      border: '#7C3AED',
       popTitle: ':SfEnabled 雙路線自動旁路',
       popDesc: '產線連線跑 SFIS 取值，實驗室離線時自動改用預設值不擋測。',
       popExample: '例：:SfEnabled (Reply=1, EM=4:1,3)'
@@ -269,76 +367,40 @@
       kind: 'stream_flash',
       icon: '📡',
       shortName: '燒錄',
+      codeTag: 'Flash!',
       name: '📡 燒錄',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F8FAFC',
-      border: '#64748B',
+      theme: '#F5F3FF',
+      border: '#7C3AED',
       popTitle: '長輸出串流燒錄 (Prompt="!")',
       popDesc: '針對會不斷吐出進度字元的長耗時燒錄指令，防止超時誤判。',
       popExample: '例：大檔韌體燒錄長輸出監控'
     },
     {
-      kind: 'set_val',
-      icon: '📝',
-      shortName: '設值',
-      name: '📝 設值',
-      tier: 'advanced',
-      exclusivePage: false,
-      theme: '#F8FAFC',
-      border: '#64748B',
-      popTitle: '組裝／指定全域變數 (:SetVal)',
-      popDesc: '用 :SetVal 設定或組合 $變數 值（例：將 $(MAC1)_$(SKU) 組成報告標籤，或設定預設值）。',
-      popExample: '例：:SetVal,"$gFullTag","*(MAC1)_*(SKU)"'
-    },
-    {
       kind: 'add_attr',
       icon: '🏷️',
       shortName: '屬性',
+      codeTag: 'AddAttr',
       name: '🏷️ 屬性',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F8FAFC',
-      border: '#64748B',
+      theme: '#F5F3FF',
+      border: '#7C3AED',
       popTitle: '動態綁定連線／裝置屬性 (:AddAttribute)',
       popDesc: '執行時期透過 :AddAttribute 修改連線（例如將偵測到的 COM Port 動態綁定給 UART）。',
       popExample: '例：:AddAttribute,"UART","COM","*(comPort)"'
     },
     {
-      kind: 'sfis_route',
-      icon: '🛡️',
-      shortName: 'chkRoute',
-      name: '🛡️ chkRoute',
-      tier: 'advanced',
-      exclusivePage: false,
-      theme: '#FDF2F8',
-      border: '#DB2777',
-      popTitle: '開局條碼顯示與 SFIS CheckRoute (Phase 0)',
-      popDesc: '顯示掃入的 ISN、清空殘留 COM Port 並執行 :SfCheckRoute 確認路由（一般測試包僅放一次即可，可在右欄拖曳調整位置）。',
-      popExample: '例：:ShowISN,"*(ISN)" ➔ :SfCheckRoute'
-    },
-    {
-      kind: 'dll_call',
-      icon: '🔌',
-      shortName: 'DLL',
-      name: '🔌 DLL',
-      tier: 'advanced',
-      exclusivePage: false,
-      theme: '#F8FAFC',
-      border: '#475569',
-      popTitle: '外部 DLL 掛載 / Utility 系統工具呼叫',
-      popDesc: '進階擴充積木：可掛載 AutLabs / 相機 / 治具 DLL 並呼叫方法（支援 Validation %SELF），或直接產出 Utility.GenDT / GetCOM / CFile / fChkSum / ChkLEN。',
-      popExample: '例：:CamPEGA.SFR / :autLabs.Upload / :Utility.GenDT'
-    },
-    {
       kind: 'math_opr',
       icon: '🧮',
       shortName: '運算',
+      codeTag: 'Math/H2D',
       name: '🧮 運算',
       tier: 'advanced',
       exclusivePage: false,
-      theme: '#F0FDF4',
-      border: '#15803D',
+      theme: '#F5F3FF',
+      border: '#7C3AED',
       popTitle: '進階變數運算與進制轉換 (:SetOprVal / :SetCdtiVal / :Utility.ConVersion)',
       popDesc: '支援 Hex/Dec/Asc 進制轉換 (ConVersion H2D)、公式運算 (SetOprVal A-B)、條件賦值 (SetCdtiVal) 與四則運算 (Utility.MATH)，並可直接掛載 Validation 門檻檢查。',
       popExample: '例：:Utility.ConVersion,"H2D","*(Hex)" ➔ :SetOprVal,"DIFF","*(P1)-*(P2)"'
@@ -350,6 +412,7 @@
       kind: 'start',
       icon: '🟢',
       shortName: '開始',
+      codeTag: 'Start',
       name: '🟢 開始',
       fixed: true,
       exclusivePage: false,
@@ -362,6 +425,7 @@
       kind: 'end',
       icon: '🏁',
       shortName: '結束',
+      codeTag: 'Export',
       name: '🏁 結束',
       fixed: true,
       exclusivePage: false,
@@ -453,6 +517,46 @@
           dl: '50.0',
           ul: '105.0',
           test_id: 'IOSP126'
+        });
+      case 'psu_ps2005':
+        return Object.assign({}, base, {
+          title: 'PS2005 Power On',
+          inst_name: 'PS2005-1',
+          gpib_addr: 'GPIB0::4::INSTR',
+          voltage: '5',
+          current: '4',
+          delay_ms: '1000',
+          measure_curr: true,
+          curr_var: 'bootCurr',
+          curr_dl: '0.05',
+          curr_ul: '2.5'
+        });
+      case 'telnet_login':
+        return Object.assign({}, base, {
+          title: 'Telnet Login',
+          conn_name: 'TCP1',
+          pc_ip: '192.168.11.3',
+          dut_ip: '192.168.11.143',
+          port: '23',
+          delay_ms: '500',
+          login_prompt: '@Ziris login:',
+          login_user: 'root',
+          shell_prompt: '@#'
+        });
+      case 'feasa_led':
+        return Object.assign({}, base, {
+          title: 'Feasa LED Color',
+          driver_mode: 'devuart',
+          inst_name: 'DevUart',
+          channel: '01',
+          capture_level: '2',
+          wait_ms: '1500',
+          wave_var: 'LED_Wave',
+          wave_dl: '515',
+          wave_ul: '545',
+          int_var: 'LED_Int',
+          int_dl: '500',
+          int_ul: '99999'
         });
       case 'sfis_rw':
         return Object.assign({}, base, { rw_mode: 'get_version', title: 'SFIS Get MAC', table_name: 'ISN_BASEINFO', field_name: 'MAC1', var_name: 'sfMAC', label_len: '12', save_value: '*(sfMAC)' });
@@ -572,6 +676,12 @@
         return (c.fixture_type === 'none' ? '無治具' : `${c.delay_ms}ms`) + dNote;
       case 'acoustic_rst':
         return `${c.ts_phase || 'RECMIC'} (${c.dl || '50'}~${c.ul || '105'})${dNote}`;
+      case 'psu_ps2005':
+        return `${c.voltage || '5'}V/${c.current || '4'}A${c.measure_curr ? ` (${c.curr_var || 'bootCurr'})` : ''}${dNote}`;
+      case 'telnet_login':
+        return `${c.conn_name || 'TCP1'}:${c.port || '23'} (${c.login_user || 'root'})${dNote}`;
+      case 'feasa_led':
+        return `Ch${c.channel || '01'} (${c.wave_dl || '515'}~${c.wave_ul || '545'}nm)${dNote}`;
       case 'sfis_rw':
         if (c.sfis_hmi_bundle && Array.isArray(c.sfis_hmi_bundle.items) && c.sfis_hmi_bundle.items.length) {
           return `SFIS堆疊(${c.sfis_hmi_bundle.items.length}步)${dNote}`;
@@ -621,13 +731,22 @@
         .bb-splitter-bar { width:3px; height:44px; border-radius:999px; background:#94A3B8; }
         .bb-right-pane { flex:1 1 0%; min-width:260px; background:#FAF5FF; border:1.5px dashed #C084FC; border-radius:10px; padding:12px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; height:100%; overflow-y:auto; }
         /* 直立積木方格（左欄 3 列網格 & 右欄橫向串接共用完全相同尺寸，隨 --app-scale 等比縮放） */
-        .bb-poker-grid { display:grid; grid-template-columns:repeat(auto-fill, calc(84px * var(--app-scale, 1))); gap:7px; justify-content:start; }
+        .bb-poker-grid { display:grid; grid-template-columns:repeat(auto-fill, calc(88px * var(--app-scale, 1))); gap:7px; justify-content:start; }
         .bb-poker-track { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
-        .bb-poker-card { width:calc(84px * var(--app-scale, 1)); height:calc(98px * var(--app-scale, 1)); min-width:calc(84px * var(--app-scale, 1)); min-height:calc(98px * var(--app-scale, 1)); box-sizing:border-box; border-radius:9px; padding:6px 6px 5px 6px; border:1.5px solid #CBD5E1; border-top:4px solid #3B82F6; background:#FFFFFF; display:flex; flex-direction:column; align-items:center; justify-content:space-between; text-align:center; transition:all 0.14s ease; user-select:none; position:relative; }
+        .bb-poker-card { width:calc(88px * var(--app-scale, 1)); height:calc(108px * var(--app-scale, 1)); min-width:calc(88px * var(--app-scale, 1)); min-height:calc(108px * var(--app-scale, 1)); box-sizing:border-box; border-radius:9px; padding:5px 5px 5px 5px; border:1.5px solid #CBD5E1; border-top:4px solid #3B82F6; background:#FFFFFF; display:flex; flex-direction:column; align-items:center; justify-content:space-between; text-align:center; transition:all 0.14s ease; user-select:none; position:relative; }
         .bb-poker-card.palette-card { cursor:grab; }
         .bb-poker-card:hover { background:#E0F2FE; border-color:#38BDF8; transform:translateY(-2px); box-shadow:0 4px 10px rgba(14,165,233,0.18); }
         .bb-poker-card.is-red { background:#FEF2F2; border-color:#EF4444; border-top-color:#DC2626; }
         .bb-poker-card.is-red:hover { background:#FEE2E2; border-color:#DC2626; box-shadow:0 4px 12px rgba(220,38,38,0.22); }
+        .bb-poker-card.is-adv { background:#FAF5FF; border-color:#A78BFA; border-top-color:#7C3AED; }
+        .bb-poker-card.is-adv:hover { background:#EDE9FE; border-color:#7C3AED; box-shadow:0 4px 12px rgba(124,58,237,0.22); }
+        .bb-poker-card.is-adv .bb-poker-plus { background:#FFFFFF; border-color:#C4B5FD; color:#5B21B6; }
+        .bb-poker-card.is-adv .bb-poker-plus:hover { background:#7C3AED; border-color:#5B21B6; color:#FFFFFF; }
+        .bb-adv-zone { margin-top:12px; padding:10px; border-radius:10px; border:2px solid #8B5CF6; background:linear-gradient(135deg, #F5F3FF 0%, #EEF2FF 100%); }
+        .bb-adv-zone-hdr { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; }
+        .bb-code-tag { font-family:Consolas, monospace; font-size:0.72rem; font-weight:800; color:#475569; background:#F1F5F9; border:1px solid #E2E8F0; border-radius:4px; padding:0 4px; line-height:1.25; white-space:nowrap; max-width:96%; overflow:hidden; text-overflow:ellipsis; }
+        .bb-poker-card.is-red .bb-code-tag { background:#FEE2E2; border-color:#FECACA; color:#991B1B; }
+        .bb-poker-card.is-adv .bb-code-tag { background:#EDE9FE; border-color:#DDD6FE; color:#5B21B6; }
         .bb-poker-card.is-fixed { filter:grayscale(100%); background:#E2E8F0 !important; border:1.5px dashed #94A3B8 !important; border-top:4px solid #64748B !important; opacity:0.86; }
         .bb-poker-card.is-fixed:hover { filter:grayscale(25%); background:#F1F5F9 !important; opacity:1; }
         .bb-poker-card.drag-over-card { outline:2.5px dashed #2563EB; background:#DBEAFE !important; transform:scale(1.04); }
@@ -635,11 +754,11 @@
         .bb-poker-plus:hover { background:#2563EB; border-color:#1D4ED8; color:#FFFFFF; }
         .bb-poker-card.is-red .bb-poker-plus { background:#FFFFFF; border-color:#FCA5A5; color:#991B1B; }
         .bb-poker-card.is-red .bb-poker-plus:hover { background:#DC2626; border-color:#991B1B; color:#FFFFFF; }
-        .bb-drop-slot-v { width:20px; height:calc(88px * var(--app-scale, 1)); border-radius:6px; display:flex; align-items:center; justify-content:center; color:#7C3AED; font-weight:900; font-size:0.95rem; border:1.5px dashed transparent; transition:all 0.14s ease; flex-shrink:0; }
+        .bb-drop-slot-v { width:20px; height:calc(96px * var(--app-scale, 1)); border-radius:6px; display:flex; align-items:center; justify-content:center; color:#7C3AED; font-weight:900; font-size:0.95rem; border:1.5px dashed transparent; transition:all 0.14s ease; flex-shrink:0; }
         .bb-drop-slot-v.drag-over { width:34px; background:#DBEAFE; border-color:#2563EB; color:#1D4ED8; }
         .bb-snake-wrap { display:flex; flex-direction:column; gap:2px; align-items:flex-start; }
         .bb-snake-grid-row { display:grid; align-items:center; gap:4px; }
-        .bb-drop-slot-turn { width:calc(84px * var(--app-scale, 1)); height:24px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:#7C3AED; font-weight:900; font-size:1rem; border:1.5px dashed transparent; transition:all 0.14s ease; }
+        .bb-drop-slot-turn { width:calc(88px * var(--app-scale, 1)); height:24px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:#7C3AED; font-weight:900; font-size:1rem; border:1.5px dashed transparent; transition:all 0.14s ease; }
         .bb-drop-slot-turn.drag-over { height:32px; background:#DBEAFE; border-color:#2563EB; color:#1D4ED8; }
         .bb-group-collapsed-card { box-shadow:3px 3px 0 #FDE68A, 5px 5px 0 #D97706 !important; background:#FFFBEB !important; border-color:#D97706 !important; }
         .bb-group-box { width:100%; box-sizing:border-box; border:2px dashed #D97706; background:rgba(254, 243, 199, 0.42); border-radius:11px; padding:9px 11px; margin:4px 0; transition:all 0.15s ease; }
@@ -1332,6 +1451,7 @@
     if (k === 'multi_sku') return 30;
     if (k === 'fixture') return 40;
     if (['ext_file', 'set_val', 'add_attr', 'sfis_bypass', 'subdev_finalgo', 'usb_fw', 'stream_flash'].includes(k)) return 45;
+    if (k === 'psu_ps2005') return 48;
     if (k === 'inst') {
       const nm = String(c.inst_name || '').toLowerCase();
       // 電源與量測電壓/電錶先於開機與通訊 (確認供電無異常)；RF/FeasaLED 放開機指令之後
@@ -1339,6 +1459,7 @@
       return 50;
     }
     if (k === 'delay') return 55;
+    if (k === 'telnet_login') return 58;
     if (k === 'tbd_stub') return 62;
     if (k === 'ping') return 60;
     if (k === 'comm_cmd') return 70;
@@ -1346,6 +1467,7 @@
     if (k === 'var_check') return 75;
     if (k === 'python') return 80;
     if (k === 'acoustic_rst') return 82;
+    if (k === 'feasa_led') return 84;
     if (k === 'prompt_box') return 88;
     if (k === 'sfis_upload') return 92;
     if (k === 'teardown') return 950;
@@ -2005,7 +2127,7 @@
           ` : `<span style="font-size:0.8rem; font-weight:900; color:#475569;">${item.configured ? '✓ 已設' : '點擊設'}</span>`);
 
       return `
-        <div class="bb-poker-card ${isRed ? 'is-red' : ''} ${isFixed ? 'is-fixed' : ''} ${isGrp ? 'bb-group-collapsed-card' : ''}"
+        <div class="bb-poker-card ${isRed ? 'is-red' : ''} ${meta.tier === 'advanced' ? 'is-adv' : ''} ${isFixed ? 'is-fixed' : ''} ${isGrp ? 'bb-group-collapsed-card' : ''}"
           style="cursor:pointer; border-top-color:${meta.border || '#3B82F6'};"
           data-bb-pop="${item.kind}"
           ${dragAttrs}
@@ -2014,14 +2136,15 @@
           onclick="bbJumpQa(${idx})"
           title="${readonly ? _esc(_summarizeBlock(item) + '（點擊修改）') : ''}">
           <div style="width:100%; display:flex; justify-content:space-between; align-items:center;" onclick="event.stopPropagation();">
-            <span style="display:inline-flex; align-items:center; gap:2px;"><span class="mono" style="font-weight:900; font-size:0.78rem; padding:1px 4px; border-radius:4px; background:${isGrp ? '#FDE68A' : (isRed ? '#FEE2E2' : '#E2E8F0')}; color:${isGrp ? '#92400E' : (isRed ? '#991B1B' : '#334155')};">#${idx + 1}</span>${badgeTag}</span>
+            <span style="display:inline-flex; align-items:center; gap:2px;"><span class="mono" style="font-weight:900; font-size:0.78rem; padding:1px 4px; border-radius:4px; background:${isGrp ? '#FDE68A' : (isRed ? '#FEE2E2' : (meta.tier === 'advanced' ? '#EDE9FE' : '#E2E8F0'))}; color:${isGrp ? '#92400E' : (isRed ? '#991B1B' : (meta.tier === 'advanced' ? '#5B21B6' : '#334155'))};">#${idx + 1}</span>${badgeTag}</span>
             ${!readonly && !isFixed
               ? `<button type="button" style="border:none; background:transparent; color:#DC2626; font-weight:900; font-size:0.84rem; cursor:pointer; padding:0 2px;" title="移除" onclick="bbRemoveStackIdx(${idx})">✕</button>`
               : `<span style="font-size:0.74rem; color:#475569; font-weight:800;">${isFixed ? '固定' : (item.configured ? '✓' : '待')}</span>`}
           </div>
-          <div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
-            <span style="font-size:1.15rem; line-height:1;">${meta.icon || '🧩'}</span>
-            <span style="font-weight:900; font-size:${fSize}; color:${isGrp ? '#92400E' : (isRed ? '#991B1B' : '#0F172A')}; white-space:nowrap;">${_esc(sn)}</span>
+          <div style="display:flex; flex-direction:column; align-items:center; gap:1px;">
+            <span style="font-size:1.1rem; line-height:1;">${meta.icon || '🧩'}</span>
+            <span style="font-weight:900; font-size:${fSize}; color:${isGrp ? '#92400E' : (isRed ? '#991B1B' : (meta.tier === 'advanced' ? '#4C1D95' : '#0F172A'))}; white-space:nowrap;">${_esc(sn)}</span>
+            ${meta.codeTag ? `<span class="bb-code-tag">${_esc(meta.codeTag)}</span>` : ''}
           </div>
           <div style="width:100%; display:flex; justify-content:center; align-items:center; gap:3px;" onclick="event.stopPropagation();">
             ${bottomRow}
@@ -2054,7 +2177,7 @@
                 ondragover="event.preventDefault(); event.stopPropagation(); this.classList.add('drag-over');"
                 ondragleave="this.classList.remove('drag-over');"
                 ondrop="bbDropInGroup(event, ${gIdx}, ${cIdx})">${cIdx === 0 ? '▸' : '➔'}</div>`}
-          <div class="bb-poker-card ${cRed ? 'is-red' : ''}"
+          <div class="bb-poker-card ${cRed ? 'is-red' : ''} ${cm.tier === 'advanced' ? 'is-adv' : ''}"
             style="cursor:pointer; border-top-color:${cm.border || '#D97706'};"
             data-bb-pop="${ch.kind}"
             ${cDrag}
@@ -2068,9 +2191,10 @@
                 ? `<button type="button" style="border:none; background:transparent; color:#DC2626; font-weight:900; font-size:0.84rem; cursor:pointer; padding:0 2px;" title="從群組移除" onclick="bbGroupRemoveChild(${gIdx}, ${cIdx})">✕</button>`
                 : `<span style="font-size:0.74rem; font-weight:900; color:${ch.configured ? '#15803D' : '#B45309'};">${ch.configured ? '✓' : '待'}</span>`}
             </div>
-            <div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
-              <span style="font-size:1.1rem; line-height:1;">${cm.icon || '🧩'}</span>
-              <span style="font-weight:900; font-size:${cfSize}; color:${cRed ? '#991B1B' : '#0F172A'}; white-space:nowrap;">${_esc(cSn)}</span>
+            <div style="display:flex; flex-direction:column; align-items:center; gap:1px;">
+              <span style="font-size:1.08rem; line-height:1;">${cm.icon || '🧩'}</span>
+              <span style="font-weight:900; font-size:${cfSize}; color:${cRed ? '#991B1B' : (cm.tier === 'advanced' ? '#4C1D95' : '#0F172A')}; white-space:nowrap;">${_esc(cSn)}</span>
+              ${cm.codeTag ? `<span class="bb-code-tag">${_esc(cm.codeTag)}</span>` : ''}
             </div>
             <div style="width:100%; display:flex; justify-content:center; align-items:center; gap:3px;" onclick="event.stopPropagation();">
               ${!readonly ? `
@@ -2139,8 +2263,8 @@
         ? Math.max(420, (window.innerWidth || 1200) - (BB_STATE.splitLeftPx || 300) - 95)
         : Math.max(420, (paneEl ? paneEl.clientWidth : ((window.innerWidth || 1200) - (BB_STATE.splitLeftPx || 300) - 130)));
     }
-    const cols = Math.max(3, Math.min(readonly ? 9 : 7, Math.floor((availW - 18) / 106)));
-    const gridTemplate = Array.from({ length: cols * 2 - 1 }, (_, k) => (k % 2 === 0 ? '82px' : '20px')).join(' ');
+    const cols = Math.max(3, Math.min(readonly ? 9 : 7, Math.floor((availW - 18) / 110)));
+    const gridTemplate = Array.from({ length: cols * 2 - 1 }, (_, k) => (k % 2 === 0 ? 'calc(88px * var(--app-scale, 1))' : '20px')).join(' ');
 
     const segments = [];
     let curRun = [];
@@ -2227,12 +2351,14 @@
     const commonCards = BUILDER_CATALOG.filter(b => b.tier === 'common');
     const advCards = BUILDER_CATALOG.filter(b => b.tier === 'advanced');
 
-    // 直立積木方格（82x96px），簡潔 Icon + 名稱 + 下方 [+]
+    // 直立積木方格（88x108px），簡潔 Icon + 中文/代碼 + 下方 [+]
     const mkPaletteCard = (b) => {
       const sn = String(b.shortName || '');
       const fSize = sn.length >= 5 ? '0.76rem' : '0.88rem';
+      const isAdv = (b.tier === 'advanced');
+      const titleColor = b.exclusivePage ? '#991B1B' : (isAdv ? '#4C1D95' : '#0F172A');
       return `
-        <div class="bb-poker-card palette-card ${b.exclusivePage ? 'is-red' : ''}"
+        <div class="bb-poker-card palette-card ${b.exclusivePage ? 'is-red' : ''} ${isAdv ? 'is-adv' : ''}"
           style="border-top-color:${b.border || '#3B82F6'};"
           data-bb-pop="${b.kind}"
           draggable="true"
@@ -2240,8 +2366,11 @@
           ondragend="bbHidePop()"
           onmousemove="bbShowPop(event, '${b.kind}')"
           onmouseleave="bbHidePop()">
-          <div style="font-size:1.25rem; line-height:1.1; margin-top:2px;">${b.icon}</div>
-          <div style="font-weight:900; font-size:${fSize}; color:${b.exclusivePage ? '#991B1B' : '#0F172A'}; letter-spacing:${sn.length >= 5 ? '0' : '0.4px'}; white-space:nowrap;">${_esc(sn)}</div>
+          <div style="font-size:1.18rem; line-height:1.1; margin-top:1px;">${b.icon}</div>
+          <div style="display:flex; flex-direction:column; align-items:center; gap:1px; width:100%;">
+            <div style="font-weight:900; font-size:${fSize}; color:${titleColor}; letter-spacing:${sn.length >= 5 ? '0' : '0.4px'}; white-space:nowrap;">${_esc(sn)}</div>
+            ${b.codeTag ? `<span class="bb-code-tag">${_esc(b.codeTag)}</span>` : ''}
+          </div>
           <button type="button" class="bb-poker-plus" title="加入 ${_esc(sn)}" onclick="event.stopPropagation(); bbAddBlock('${b.kind}');">+</button>
         </div>
       `;
@@ -2261,18 +2390,21 @@
         <!-- 左欄：可用積木庫 -->
         <div id="bbLeftPane" class="bb-left-pane" style="width:${Number(BB_STATE.splitLeftPx || 300)}px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
-            <span style="font-weight:900; font-size:0.86rem; color:#0F172A;">🧱 積木庫</span>
-            <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:0.85rem; font-weight:700; color:#334155;">
+            <span style="font-weight:900; font-size:0.86rem; color:#0F172A;">🧱 常用積木庫 (${commonCards.length})</span>
+            <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:0.84rem; font-weight:800; color:${BB_STATE.showAdvanced ? '#6D28D9' : '#334155'}; background:${BB_STATE.showAdvanced ? '#EDE9FE' : '#F1F5F9'}; border:1px solid ${BB_STATE.showAdvanced ? '#A78BFA' : '#CBD5E1'}; padding:2px 8px; border-radius:999px;">
               <input type="checkbox" ${BB_STATE.showAdvanced ? 'checked' : ''} onchange="bbToggleAdvanced(this.checked)" style="cursor:pointer;">
-              <span>進階 (${advCards.length})</span>
+              <span>🔮 進階 (${advCards.length})</span>
             </label>
           </div>
           <div class="bb-poker-grid">
             ${commonCards.map(mkPaletteCard).join('')}
           </div>
           ${BB_STATE.showAdvanced ? `
-            <div style="margin-top:10px; padding-top:8px; border-top:1px dashed #CBD5E1;">
-              <div style="font-size:0.84rem; font-weight:800; color:#64748B; margin-bottom:6px;">進階積木</div>
+            <div class="bb-adv-zone">
+              <div class="bb-adv-zone-hdr">
+                <span style="font-size:0.84rem; font-weight:900; color:#5B21B6;">🔮 進階專用積木區</span>
+                <span style="font-size:0.74rem; font-weight:800; background:#7C3AED; color:#FFFFFF; padding:1px 7px; border-radius:999px;">進階專用</span>
+              </div>
               <div class="bb-poker-grid">
                 ${advCards.map(mkPaletteCard).join('')}
               </div>
@@ -3198,6 +3330,110 @@
             </div>
             <div style="font-size:0.82rem; color:#115E59; background:#CCFBF1; border-radius:6px; padding:6px 10px;">
               自動產出序列：<code>:ObtainSubDevice,"RST"</code> ➔ <code>:Utility.DFile,"ReturnData.txt"</code> ➔ <code>:sDev.Goto,"*$(TS_Phase),2000"</code> ➔ <code>:sDev.TSCommand,"Start,5000"</code> ➔ <code>:sDev.TSEnd,"10000"</code> ➔ <code>:Utility.CMD</code> ➔ <code>:ReleaseSubDevice</code>（ExecMode=3）
+            </div>
+          </div>
+        `;
+
+      case 'psu_ps2005':
+        return `
+          <div style="background:#FFFBEB; border:1.5px solid #D97706; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+            <div style="font-weight:900; color:#92400E; font-size:0.93rem;">⚡ PSU 程控電源上電與電流量測 (PS2005 / PSS2005.dll)</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px;">
+              <label style="font-size:0.83rem; font-weight:700;">測項標題 (Title)
+                <input value="${_esc(c.title || 'PS2005 Power On')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">輸出電壓 (V)
+                <input value="${_esc(c.voltage ?? '5')}" oninput="bbUpdateField(${idx},'voltage',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">限流保護 (A)
+                <input value="${_esc(c.current ?? '4')}" oninput="bbUpdateField(${idx},'current',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">穩壓延遲 (ms)
+                <input type="number" value="${_esc(c.delay_ms ?? '1000')}" oninput="bbUpdateField(${idx},'delay_ms',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">GPIB 位址 (GPIB2005)
+                <input value="${_esc(c.gpib_addr || 'GPIB0::4::INSTR')}" oninput="bbUpdateField(${idx},'gpib_addr',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.86rem; font-weight:800; color:#78350F;">
+              <input type="checkbox" ${c.measure_curr !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'measure_curr',this.checked,true)">
+              <span>順便量測開機電流 (:sDev.MSCurr) 並驗證上下限</span>
+            </label>
+            ${c.measure_curr !== false ? `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                <label style="font-size:0.83rem; font-weight:700;">電流變數名
+                  <input value="${_esc(c.curr_var || 'bootCurr')}" oninput="bbUpdateField(${idx},'curr_var',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.83rem; font-weight:700;">下限 DL (A)
+                  <input value="${_esc(c.curr_dl ?? '0.05')}" oninput="bbUpdateField(${idx},'curr_dl',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.83rem; font-weight:700;">上限 UL (A)
+                  <input value="${_esc(c.curr_ul ?? '2.5')}" oninput="bbUpdateField(${idx},'curr_ul',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+              </div>
+            ` : ''}
+          </div>
+        `;
+
+      case 'telnet_login':
+        return `
+          <div style="background:#F5F3FF; border:1.5px solid #7C3AED; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+            <div style="font-weight:900; color:#5B21B6; font-size:0.93rem;">🔌 Ziris TCP / Telnet 三步登入序列 (Port 23 · 無 SSH 機台專用)</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px;">
+              <label style="font-size:0.83rem; font-weight:700;">測項標題 (Title)
+                <input value="${_esc(c.title || 'Telnet Login')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">DUTs 連線別名 (TCP)
+                <input value="${_esc(c.conn_name || 'TCP1')}" oninput="bbUpdateField(${idx},'conn_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">待測物 IP (DUTIP_1)
+                <input value="${_esc(c.dut_ip || '192.168.11.143')}" oninput="bbUpdateField(${idx},'dut_ip',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">PC 端網卡 IP (PCIP_1)
+                <input value="${_esc(c.pc_ip || '192.168.11.3')}" oninput="bbUpdateField(${idx},'pc_ip',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">Login Prompt 等待
+                <input value="${_esc(c.login_prompt || '@Ziris login:')}" oninput="bbUpdateField(${idx},'login_prompt',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">登入帳號 / Shell 提示符
+                <div style="display:flex; gap:4px; margin-top:3px;">
+                  <input value="${_esc(c.login_user || 'root')}" oninput="bbUpdateField(${idx},'login_user',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
+                  <input value="${_esc(c.shell_prompt || '@#')}" oninput="bbUpdateField(${idx},'shell_prompt',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
+                </div>
+              </label>
+            </div>
+            <div style="font-size:0.82rem; color:#4C1D95; background:#EDE9FE; border-radius:6px; padding:6px 10px;">
+              自動產生：<code>:Connect,"TCP1"</code> ➔ <code>:Delay,"500"</code> ➔ <code>TCP1@\r\n</code> ➔ <code>TCP1@root\r\n</code>（並自動註冊 DUTs Port 23）
+            </div>
+          </div>
+        `;
+
+      case 'feasa_led':
+        return `
+          <div style="background:#F5F3FF; border:1.5px solid #7C3AED; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+            <div style="font-weight:900; color:#5B21B6; font-size:0.93rem;">💡 Feasa LED 光學主波長與亮度檢測（禁用 getallwavelength 防卡死）</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px;">
+              <label style="font-size:0.83rem; font-weight:700;">控制驅動體系
+                <select onchange="bbUpdateField(${idx},'driver_mode',this.value,true)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
+                  <option value="devuart" ${c.driver_mode !== 'analyser' ? 'selected' : ''}>DevUart.dll (:sDev.Send)</option>
+                  <option value="analyser" ${c.driver_mode === 'analyser' ? 'selected' : ''}>LED_analyser.dll (:Dev.CaptureAndRead)</option>
+                </select>
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">光纖通道編號 (01~20)
+                <input value="${_esc(c.channel || '01')}" oninput="bbUpdateField(${idx},'channel',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">波長下限 / 上限 (nm)
+                <div style="display:flex; gap:4px; margin-top:3px;">
+                  <input value="${_esc(c.wave_dl ?? '515')}" oninput="bbUpdateField(${idx},'wave_dl',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
+                  <input value="${_esc(c.wave_ul ?? '545')}" oninput="bbUpdateField(${idx},'wave_ul',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
+                </div>
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">亮度下限 / 上限 (Intensity)
+                <div style="display:flex; gap:4px; margin-top:3px;">
+                  <input value="${_esc(c.int_dl ?? '500')}" oninput="bbUpdateField(${idx},'int_dl',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
+                  <input value="${_esc(c.int_ul ?? '99999')}" oninput="bbUpdateField(${idx},'int_ul',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
+                </div>
+              </label>
             </div>
           </div>
         `;

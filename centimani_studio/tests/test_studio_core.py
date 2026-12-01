@@ -412,6 +412,52 @@ class TestCentimaniStudioCore(unittest.TestCase):
         self.assertIn(':Utility.sChkSum,"CRC16MBHL","*(rawData)"', sends_r)
         self.assertEqual(ws_rst_b["global_ini"]["Scripts"].get("TS_Phase"), "RECMIC1K")
 
+        # 5. [v0.8.102] New blocks (psu_ps2005, telnet_login, feasa_led) + Rule 12 Script Doctor traps
+        seq_102 = [
+            {"kind": "start", "config": {"project": "ZIRIS102", "station": "RGB", "dut_count": 1}},
+            {"kind": "isn", "config": {"enable_scan": True, "isn_len": 3}},
+            {"kind": "sfis_route", "config": {"sfis_mode": "offline", "use_phase0": True}},
+            {"kind": "psu_ps2005", "config": {"title": "PSU 5V", "voltage": "5", "current": "4", "measure_curr": True, "curr_var": "bootCurr"}},
+            {"kind": "telnet_login", "config": {"title": "Telnet Login", "conn_name": "TCP1", "login_user": "root"}},
+            {"kind": "feasa_led", "config": {"title": "LED Color", "driver_mode": "devuart", "channel": "01", "wave_dl": "515", "wave_ul": "545"}},
+            {"kind": "teardown", "config": {"teardown_mode": "97_only"}},
+        ]
+        ws_102 = get_golden_mother("ZIRIS102", "RGB")
+        build_workspace_from_sequence(ws_102, "RGB", seq_102, {"isn_length": 3}, lambda *_a, **_k: [])
+        auto_fix_workspace(ws_102)
+        rep_102 = audit_workspace(ws_102)
+        self.assertEqual(rep_102["error_count"], 0)
+        sends_102 = "\n".join(r.get("Send", "") for r in ws_102["stations"]["RGB"])
+        self.assertIn(':sDev.SetON,"5","4"', sends_102)
+        self.assertIn("TCP1@root\\r\\n", sends_102)
+        self.assertIn(':sDev.Send,"getwavelength01,1"', sends_102)
+        self.assertEqual(ws_102["global_ini"]["Settings"].get("GPIB2005"), "GPIB0::4::INSTR")
+
+        # Rule 12 traps: getallwavelength, DevUart :sDev.Sent mismatch, relative Utility.CMD without {0}, SSH ISP@ on TCP-only DUT
+        ws_r12 = get_golden_mother("R12TRAP", "ZST")
+        ws_r12["duts"] = [{
+            "DUT Name": "R12TRAP$ZST", "Station": "ZST,1",
+            "Connection1 (Type,Name,ConnectString)": '"TCP","TCP1","*$(PCIP_1),*$(DUTIP_1),23,60000,10000"',
+        }]
+        ws_r12["instruments"] = [
+            {"Mount": "ZST", "Name": "DevUart", "Sub": "1", "ControlDLL": "DevUart.dll", "Functions": "DevUart", "Settings": "*$(FEASA_COM),57600", "Version": "1.0.0.0"}
+        ]
+        ws_r12["stations"]["ZST"] = [
+            {"Index": "000", "Phase": "0", "Title": "0,Init,1", "Send": ':ShowISN,"10"', "Reply": "0", "ExecMode": "0", "TestID": "B7PL025"},
+            {"Index": "001", "Phase": "", "Title": "", "Send": ":SfCheckRoute", "Reply": "0", "ExecMode": "8", "TestID": "B7PL025"},
+            {"Index": "002", "Phase": "1", "Title": "0,Traps,1", "Send": 'ISP@cat /etc/ver', "Reply": "@#", "ExecMode": "1", "TestID": "IOET17N"},
+            {"Index": "003", "Phase": "", "Title": "", "Send": ':sDev.Sent,"getallwavelength,1"', "Reply": "@", "ExecMode": "1", "TestID": "IOLE015"},
+            {"Index": "004", "Phase": "", "Title": "", "Send": ':Utility.CMD,".\\Tools\\parse.exe","out.txt","on"', "Reply": "0", "ExecMode": "1", "TestID": "B7PL025"},
+            {"Index": "005", "Phase": "97", "Title": "1,End,1", "Send": ':Disconnect,"TCP1"', "Reply": "0", "ExecMode": "3", "TestID": "B7PL025"},
+        ]
+        rep_r12 = audit_workspace(ws_r12)
+        err_r12 = "\n".join(rep_r12["errors"])
+        warn_r12 = "\n".join(rep_r12["warnings"])
+        self.assertIn("Telnet", err_r12)
+        self.assertIn("getallwavelength", warn_r12)
+        self.assertIn(":sDev.Sent", warn_r12)
+        self.assertIn("{0}", warn_r12)
+
 
 if __name__ == "__main__":
     unittest.main()

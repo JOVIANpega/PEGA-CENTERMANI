@@ -1,0 +1,12 @@
+ISN,#Status,#ErrorMessage,#DateTime,#TestTime,#DeviceID,004:FOTA to Shipping Image Developer,014:Open App,015:Check boot,016:Check Diag Version,017:Set Nvram SN,021:Reboot,024:Ping DUT
+UCL,,,,,,NA,NA,NA,NA,NA,NA,NA
+LCL,,,,,,NA,NA,NA,NA,NA,NA,NA
+AVG,,,,,,NA,NA,NA,NA,NA,NA,NA
+MIN,,,,,,NA,NA,NA,NA,NA,NA,NA
+MAX,,,,,,NA,NA,NA,NA,NA,NA,NA
+DEV,,,,,,NA,NA,NA,NA,NA,NA,NA
+STD,,,,,,NA,NA,NA,NA,NA,NA,NA
+CpU,,,,,,NA,NA,NA,NA,NA,NA,NA
+CpL,,,,,,NA,NA,NA,NA,NA,NA,NA
+Cpk,,,,,,NA,NA,NA,NA,NA,NA,NA
+'2225556661234,PASS,PASS,2026-10-27_16-11-27,179,512660,@PASS,0,@#||@loaded as normal||@exit shipping checker,@#,@#,@#,0

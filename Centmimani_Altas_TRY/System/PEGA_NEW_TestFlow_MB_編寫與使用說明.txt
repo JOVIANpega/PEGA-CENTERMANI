@@ -1,0 +1,15 @@
+﻿=== PEGA_NEW_TestFlow_MB.xlsx 操作說明 (Build v0.8.076) ===
+1. 怎麼執行：打開同資料夾旁的 CentimaniSystem.exe 即可開始測試。
+2. 測試站別：開機當場自己選站（可選：MB）
+3. 目前模式：產線正式模式 (DebugMode=0) ｜ 已連線 SFIS (SFIS_Enable=1)
+
+【想跳過特定測項？（不用改 Excel，直接改 Global.ini [Scripts] 就好）】
+用記事本打開同資料夾的 Global.ini，找到 [Scripts] 下面改數字、存檔即可：
+  SFIS_SKU_DEFAULT = FULL   -> 可依產線需要修改數字
+
+【目前暫時跳過的無儀器測項（接好實機後再打開）】
+以下測項目前設成 Phase = -1，沒接儀器也能先跑主程式確認流程：
+  - [MB 第 18 列] 0,Measure Voltage Test,3
+回產線接好實機後，打開 Excel 做這 2 步就恢復測試：
+  1) 把上面列的 Phase 從 -1 改回 1, 2, 3...
+  2) 到「Instrument」分頁，將 Mount 欄補回（IPOWER2401 填回 MB、NI6008 填回 MB）

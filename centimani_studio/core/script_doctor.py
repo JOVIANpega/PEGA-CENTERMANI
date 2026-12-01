@@ -520,6 +520,7 @@ def audit_workspace(workspace):
         mounted_insts = []
         mounted_funcs_low = set()
         mounted_names_low = set()
+        mounted_dlls_low = set()
         for ir in all_inst_rows:
             m_tokens = [x.strip() for x in str(ir.get("Mount", "")).split(",") if x.strip()]
             if st_name in m_tokens:
@@ -527,6 +528,9 @@ def audit_workspace(workspace):
                 i_nm = str(ir.get("Name", "")).strip().lower()
                 if i_nm:
                     mounted_names_low.add(i_nm)
+                c_dll_low = str(ir.get("ControlDLL", "")).strip().lower()
+                if c_dll_low:
+                    mounted_dlls_low.add(c_dll_low)
                 for fn in str(ir.get("Functions", "")).split(","):
                     if fn.strip():
                         mounted_funcs_low.add(fn.strip().lower())
@@ -537,6 +541,19 @@ def audit_workspace(workspace):
             if fn.strip()
         }
         sw_names_low = {str(sn).strip().lower() for sn in sw_names if str(sn).strip()}
+
+        # Pre-collect station DUT connection types (e.g. TCP vs SSH alias check per Architecture §23.4)
+        st_conn_type_by_name = {}
+        duts_all = workspace.get("duts", [])
+        st_duts = [dr for dr in duts_all if str(dr.get("Station", "")).split(",")[0].strip() == st_name]
+        for dr in (st_duts if st_duts else duts_all):
+            for _, c_col in _iter_dut_connection_columns(dr):
+                c_raw = str(dr.get(c_col, "")).strip()
+                m_cn = re.match(r'^"([^"]*)"\s*,\s*"([^"]*)"', c_raw)
+                if m_cn:
+                    c_tp, c_nm = m_cn.group(1).strip().lower(), m_cn.group(2).strip().lower()
+                    if c_nm:
+                        st_conn_type_by_name[c_nm] = c_tp
 
         blocks = _build_title_blocks(steps)
 
@@ -986,6 +1003,51 @@ def audit_workspace(workspace):
                         warnings.append(
                             f"[{st_name} 第 {r_num} 列] 指令 '{s_send.split(',')[0]}' 疑似拼字錯誤，DaqUSBNi.dll 標準函式名稱為 ':Dev.VOLTAGE'"
                         )
+
+                # Rule 12 (MD 실戰擴充): Feasa getallwavelength deadlock, DevUart :sDev.Send vs LED_analyser :sDev.Sent, :Utility.CMD relative CWD {0}, Telnet TCP1 vs SSH ISP mismatch
+                if not blk_is_paused and not blk_is_skipped and s_mode != "6":
+                    s_send_low = s_send.lower()
+                    if "getallwavelength" in s_send_low:
+                        warnings.append(
+                            f"[{st_name} 第 {r_num} 列] 偵測到禁用指令 'getallwavelength'（Feasa 實測一次讀取全通道易造成 DLL ReadLine 阻塞卡死，請改用單通道 'getwavelengthNN'）"
+                        )
+                    has_devuart = any("devuart" in d for d in mounted_dlls_low)
+                    has_led_analyser = any("led_analyser" in d for d in mounted_dlls_low)
+                    if s_send_low.startswith(":sdev.sent,") and has_devuart and not has_led_analyser:
+                        warnings.append(
+                            f"[{st_name} 第 {r_num} 列] 已掛載 DevUart.dll 但誤用 LED_analyser 函式 ':sDev.Sent'（DevUart 體系應使用 ':sDev.Send'）"
+                        )
+                    elif s_send_low.startswith(":sdev.send,") and has_led_analyser and not has_devuart:
+                        warnings.append(
+                            f"[{st_name} 第 {r_num} 列] 已掛載 LED_analyser 但誤用 DevUart 函式 ':sDev.Send'（LED_analyser v2.1 體系應使用 ':sDev.Sent'）"
+                        )
+                    if s_send_low.startswith(":utility.cmd"):
+                        u_args = re.findall(r'"([^"]*)"', s_send)
+                        exe_a = u_args[0] if len(u_args) >= 1 else ""
+                        prm_a = u_args[1] if len(u_args) >= 2 else ""
+                        has_rel = any(tok in f"{exe_a} {prm_a}".lower() for tok in (".\\", "..\\", "tools\\", ".py"))
+                        if has_rel and "{0}" not in s_send and not re.search(r"[A-Za-z]:\\", exe_a) and "*$(" not in exe_a:
+                            warnings.append(
+                                f"[{st_name} 第 {r_num} 列] :Utility.CMD 使用相對路徑或 .py 腳本卻未帶入 DUTs Parameter '{{0}}'（執行工作目錄可能偏向 System\\ 而找不到檔案，建議加入 {{0}} 或完整路徑）"
+                            )
+                    if st_conn_type_by_name:
+                        alias_raw = ""
+                        m_conn_step = re.match(r'^:Connect,"([^"]+)"', s_send, re.IGNORECASE)
+                        if m_conn_step:
+                            alias_raw = m_conn_step.group(1).strip()
+                        elif "@" in s_send and not s_send.startswith(":"):
+                            alias_raw = s_send.split("@", 1)[0].strip()
+                        alias_low = alias_raw.lower()
+                        has_tcp_conn = any(t == "tcp" for t in st_conn_type_by_name.values())
+                        has_ssh_conn = any(t == "ssh" for t in st_conn_type_by_name.values())
+                        if alias_low in ("isp", "ssh", "ssh1") and alias_low not in st_conn_type_by_name and has_tcp_conn and not has_ssh_conn:
+                            errors.append(
+                                f"[{st_name} 第 {r_num} 列] 步驟呼叫 SSH 別名 '{alias_raw}'，但 DUTs 僅設定 TCP (Telnet) 連線（Ziris DUT 僅有 telnetd 無 sshd，請改用 TCP1@ 或補齊 SSH 連線）"
+                            )
+                        elif alias_low.startswith("tcp") and alias_low not in st_conn_type_by_name and has_ssh_conn and not has_tcp_conn:
+                            errors.append(
+                                f"[{st_name} 第 {r_num} 列] 步驟呼叫 TCP/Telnet 別名 '{alias_raw}'，但 DUTs 僅定義 SSH 連線（請於 DUTs 補上 \"TCP\",\"{alias_raw}\" 連線字串）"
+                            )
 
                 # Rule 10: Cycle time optimization suggestions
                 if "@" in s_send and not s_send.startswith(":") and s_endp == "" and s_wait not in ["", "0"]:

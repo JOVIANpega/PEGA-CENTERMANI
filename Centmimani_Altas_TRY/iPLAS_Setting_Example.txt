@@ -1,0 +1,14 @@
+[iPLAS]
+iPLAS_Enable=1
+iPLAS_DebugMsg=1
+iPLAS_ProjectName={YOUR PROJECT NAME}
+iPLAS_ScanDirectories=Log;Report;Record
+iPLAS_UploadPassLog=1
+iPLAS_UploadFailLog=1
+iPLAS_UploadValidInSeconds=600
+iPLAS_UploadFileTypes=
+iPLAS_UploadDebugFile=1
+iPLAS_UploadMatchISN=1
+iPLAS_EncryptedZip=0
+iPLAS_SkipErrorCode=BSFO14;OTCH013;
+iPLAS_Site=PTSN

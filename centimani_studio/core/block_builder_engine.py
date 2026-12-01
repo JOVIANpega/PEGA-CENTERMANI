@@ -787,9 +787,128 @@ def build_workspace_from_sequence(
                 _step(send=':sDev.Goto,"*$(TS_Phase),2000"', reply="0", exec_mode="1", description=f"Audio#-#Switch TrustSystem Phase ({title_lbl})", test_id="ADOT009"),
                 _step(send=':sDev.TSCommand,"Start,5000"', reply="0", exec_mode="2:0", description=f"Audio#-#Start TrustSystem Analysis ({title_lbl})", test_id="ADOT009"),
                 _step(send=':sDev.TSEnd,"10000"', reply="0", exec_mode="2:0", description="Audio#-#Wait TrustSystem Complete", test_id="ADOT009"),
-                _step(send=f':Utility.CMD,"{parse_tool}","ReturnData.txt","on"', reply="", ref=f"${ret_var}", validation=f"({ret_var},%f,{dl_v},{ul_v})", waiting="5000", exec_mode="2:0", description=f"Audio#-#Parse {ret_var} ({dl_v}~{ul_v})", test_id=t_id),
+                _step(send=':Utility.CMD,"{parse_tool}","ReturnData.txt","on"'.format(parse_tool=parse_tool), reply="", ref=f"${ret_var}", validation=f"({ret_var},%f,{dl_v},{ul_v})", waiting="5000", exec_mode="2:0", description=f"Audio#-#Parse {ret_var} ({dl_v}~{ul_v})", test_id=t_id),
                 _step(send=":ReleaseSubDevice", reply="0", exec_mode="3", description="PC#-#Release TrustSystem SubDevice RST", test_id="B7PL025"),
             ])
+
+        elif kind == "psu_ps2005":
+            ph = _alloc_phase()
+            title_lbl = str(cfg.get("title") or "PS2005 Power On").strip() or "PS2005 Power On"
+            inst_nm = str(cfg.get("inst_name") or "PS2005-1").strip() or "PS2005-1"
+            volt_v = str(cfg.get("voltage") if cfg.get("voltage") is not None else "5").strip() or "5"
+            curr_a = str(cfg.get("current") if cfg.get("current") is not None else "4").strip() or "4"
+            delay_ms = str(cfg.get("delay_ms") if cfg.get("delay_ms") is not None else "1000").strip() or "1000"
+            gpib_addr = str(cfg.get("gpib_addr") or "GPIB0::4::INSTR").strip() or "GPIB0::4::INSTR"
+            g_set["GPIB2005"] = gpib_addr
+            found_psu = False
+            for inst_r in ws.get("instruments", []):
+                if str(inst_r.get("Name", "")).strip().upper() == inst_nm.upper():
+                    m_cur = [x.strip() for x in str(inst_r.get("Mount", "")).split(",") if x.strip()]
+                    if station_name not in m_cur:
+                        m_cur.append(station_name)
+                        inst_r["Mount"] = ",".join(m_cur)
+                    inst_r["Sub"] = "1"
+                    found_psu = True
+            if not found_psu:
+                ws.setdefault("instruments", []).append({
+                    "Mount": station_name,
+                    "Name": inst_nm,
+                    "Sub": "1",
+                    "ControlDLL": "PSS2005.dll",
+                    "Settings": "GPIB,*$(GPIB2005)",
+                    "Functions": "MCurr,MVolt,SCurr,SVolt,SON,OnOff,CLR",
+                    "Version": "1.0.0.0",
+                    "Desc": "PS2005 Programmable DC Power Supply",
+                })
+            steps.extend([
+                _step(phase=ph, title=f"0,{title_lbl},3", send=f':ObtainSubDevice,"{inst_nm}"', reply="0", exec_mode="0", description=f"PC#-#Obtain {inst_nm}", test_id="B7PL025"),
+                _step(send=f':sDev.SetON,"{volt_v}","{curr_a}"', reply="0", exec_mode="1", description=f"PSU#-#Power On ({volt_v}V/{curr_a}A)", test_id="BRPW134"),
+                _step(send=f':Delay,"{delay_ms}"', reply="0", exec_mode="1", description="PC#-#Wait Power Stable", test_id="B7PL025"),
+            ])
+            if cfg.get("measure_curr"):
+                c_var = _safe_var(cfg.get("curr_var") or "bootCurr", "bootCurr")
+                c_dl = str(cfg.get("curr_dl") if cfg.get("curr_dl") is not None else "0.05").strip() or "0.05"
+                c_ul = str(cfg.get("curr_ul") if cfg.get("curr_ul") is not None else "2.5").strip() or "2.5"
+                steps.append(_step(
+                    send=":sDev.MSCurr", reply="0", ref=f"${c_var}",
+                    validation=f"({c_var},%f,{c_dl},{c_ul});", exec_mode="2:0",
+                    description=f"PSU#-#Measure Boot Current ({c_dl}~{c_ul}A)", test_id="BRPW138",
+                ))
+            steps.append(_step(send=":ReleaseSubDevice", reply="0", exec_mode="3", description=f"PC#-#Release {inst_nm}", test_id="B7PL025"))
+
+        elif kind == "telnet_login":
+            ph = _alloc_phase()
+            title_lbl = str(cfg.get("title") or "Telnet Login").strip() or "Telnet Login"
+            conn_nm = _safe_var(cfg.get("conn_name") or "TCP1", "TCP1")
+            pc_ip = str(cfg.get("pc_ip") or "192.168.11.3").strip() or "192.168.11.3"
+            dut_ip = str(cfg.get("dut_ip") or "192.168.11.143").strip() or "192.168.11.143"
+            port_s = str(cfg.get("port") or "23").strip() or "23"
+            wait_ms = str(cfg.get("delay_ms") or "500").strip() or "500"
+            login_prompt = str(cfg.get("login_prompt") or "@Ziris login:").strip() or "@Ziris login:"
+            login_user = str(cfg.get("login_user") or "root").strip() or "root"
+            shell_prompt = str(cfg.get("shell_prompt") or "@#").strip() or "@#"
+            g_set["PCIP_1"] = pc_ip
+            g_set["DUTIP_1"] = dut_ip
+            _ensure_dut_connection(
+                ws, conn_nm, lambda sl, cn=conn_nm, pt=port_s: f'"TCP","{cn}","*$(PCIP_{sl}),*$(DUTIP_{sl}),{pt},60000,10000"', overwrite=True
+            )
+            steps.extend([
+                _step(phase=ph, title=f"0,{title_lbl},3", send=f':Connect,"{conn_nm}"', reply="0", exec_mode="2:0", description=f"DUT#-#Connect {conn_nm} Telnet", test_id="IOET17N"),
+                _step(send=f':Delay,"{wait_ms}"', reply="0", exec_mode="0", description="PC#-#Wait telnetd Ready", test_id="B7PL025"),
+                _step(send=f"{conn_nm}@\\r\\n", reply=login_prompt, exec_mode="2:1", description=f"DUT#-#Check {login_prompt}", test_id="IOET17N"),
+                _step(send=f"{conn_nm}@{login_user}\\r\\n", reply=shell_prompt, exec_mode="2:1", description=f"DUT#-#Telnet Login {login_user}", test_id="IOET17N"),
+            ])
+
+        elif kind == "feasa_led":
+            ph = _alloc_phase()
+            title_lbl = str(cfg.get("title") or "Feasa LED Color").strip() or "Feasa LED Color"
+            drv_mode = str(cfg.get("driver_mode") or "devuart").strip().lower()
+            inst_nm = str(cfg.get("inst_name") or ("DevUart" if drv_mode == "devuart" else "FeasaLED")).strip()
+            l_ch = str(cfg.get("channel") or "01").strip().zfill(2) if str(cfg.get("channel") or "").strip().isdigit() else (str(cfg.get("channel") or "01").strip() or "01")
+            cap_lvl = str(cfg.get("capture_level") or "2").strip() or "2"
+            wait_ms = str(cfg.get("wait_ms") or "1500").strip() or "1500"
+            w_var = _safe_var(cfg.get("wave_var") or "LED_Wave", "LED_Wave")
+            w_dl = str(cfg.get("wave_dl") if cfg.get("wave_dl") is not None else "515").strip() or "515"
+            w_ul = str(cfg.get("wave_ul") if cfg.get("wave_ul") is not None else "545").strip() or "545"
+            i_var = _safe_var(cfg.get("int_var") or "LED_Int", "LED_Int")
+            i_dl = str(cfg.get("int_dl") if cfg.get("int_dl") is not None else "500").strip() or "500"
+            i_ul = str(cfg.get("int_ul") if cfg.get("int_ul") is not None else "99999").strip() or "99999"
+            g_set.setdefault("FEASA_COM", "COM17")
+            found_f = False
+            for inst_r in ws.get("instruments", []):
+                if str(inst_r.get("Name", "")).strip().upper() == inst_nm.upper():
+                    m_cur = [x.strip() for x in str(inst_r.get("Mount", "")).split(",") if x.strip()]
+                    if station_name not in m_cur:
+                        m_cur.append(station_name)
+                        inst_r["Mount"] = ",".join(m_cur)
+                    inst_r["Sub"] = "1"
+                    found_f = True
+            if not found_f:
+                ws.setdefault("instruments", []).append({
+                    "Mount": station_name,
+                    "Name": inst_nm,
+                    "Sub": "1" if drv_mode == "devuart" else "0",
+                    "ControlDLL": "DevUart.dll" if drv_mode == "devuart" else "LED_analyser.dll",
+                    "Settings": "*$(FEASA_COM),57600,8,One,None,None,2000,2000" if drv_mode == "devuart" else "*$(FEASA_COM),03",
+                    "Functions": "DevUart" if drv_mode == "devuart" else "LED_Test",
+                    "Version": "1.0.0.0",
+                    "Desc": "Feasa LED Analyser",
+                })
+            if drv_mode == "devuart":
+                steps.extend([
+                    _step(phase=ph, title=f"0,{title_lbl},3", send=f':ObtainSubDevice,"{inst_nm}"', reply="0", exec_mode="0", description=f"PC#-#Obtain {inst_nm}", test_id="B7PL025"),
+                    _step(send=f':sDev.Send,"capture{cap_lvl},1"', reply="@OK", exec_mode="1", description="LED#-#Feasa Capture", test_id="IOLE015"),
+                    _step(send=f':Delay,"{wait_ms}"', reply="0", exec_mode="0", description="PC#-#Wait Capture Stable", test_id="B7PL025"),
+                    _step(send=f':sDev.Send,"getwavelength{l_ch},1"', reply="@", ref=f"${w_var}", validation=f"({w_var},%f,{w_dl},{w_ul});", exec_mode="2:0", description=f"LED#-#Ch{l_ch} Wavelength ({w_dl}~{w_ul}nm)", test_id="IOLE015"),
+                    _step(send=f':sDev.Send,"getintensity{l_ch},1"', reply="@", ref=f"${i_var}", validation=f"({i_var},%d,{i_dl},{i_ul});", exec_mode="2:0", description=f"LED#-#Ch{l_ch} Intensity ({i_dl}~{i_ul})", test_id="IOLE015"),
+                    _step(send=":ReleaseSubDevice", reply="0", exec_mode="3", description=f"PC#-#Release {inst_nm}", test_id="B7PL025"),
+                ])
+            else:
+                steps.extend([
+                    _step(phase=ph, title=f"0,{title_lbl},3", inst="LED_Test", send=":ObtainDevice", reply="0", exec_mode="0", description=f"PC#-#Obtain {inst_nm}", test_id="B7PL025"),
+                    _step(send=f':Dev.CaptureAndRead,"{l_ch}"', reply="0", ref=f"${w_var};\n${i_var}", validation=f"({w_var},%f,{w_dl},{w_ul});\n({i_var},%f,{i_dl},{i_ul});", exec_mode="2:0", description=f"LED#-#Ch{l_ch} ({w_dl}~{w_ul}nm)", test_id="IOLE015"),
+                    _step(send=":ReleaseDevice", reply="0", exec_mode="3", description=f"PC#-#Release {inst_nm}", test_id="B7PL025"),
+                ])
 
         elif kind == "var_check":
             var_nm = _safe_var(cfg.get("var_name") or "gVal", "gVal")

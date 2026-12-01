@@ -1,0 +1,2 @@
+[LoadSetting]
+SelectIndex=6

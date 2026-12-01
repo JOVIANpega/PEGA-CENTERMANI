@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Centimani Studio V2.4 — 智慧腳本健檢修復與母體產生工作台</title>
-<link rel="stylesheet" href="/css/app.css?v=0.8.101">
+<link rel="stylesheet" href="/css/app.css?v=0.8.102">
 </head>
 <body>
 
@@ -12,7 +12,7 @@
 <div class="top-header">
   <div class="brand-group" style="flex-wrap:wrap; align-items:center; gap:10px;">
     <span class="brand-title">Centimani Studio V2.4</span>
-    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.101</span>
+    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.102</span>
     <div class="top-nav-pills">
       <button id="topNavHome" class="top-nav-pill active" onclick="switchTab('home')">🏠 首頁</button>
       <button id="topNavAudit" class="top-nav-pill" style="display:none;" onclick="switchTab('audit')">🔍 01 腳本健檢</button>
@@ -584,19 +584,20 @@
       </div>
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
         <div style="display:inline-flex; align-items:center; gap:4px; background:#F1F5F9; border:1px solid #CBD5E1; border-radius:6px; padding:3px 6px;">
-          <span style="font-size:0.86rem; color:#475569; font-weight:700; margin-right:2px;">字體：</span>
+          <span style="font-size:0.88rem; color:#475569; font-weight:700; margin-right:2px;">字體：</span>
           <button id="introFs13" onclick="setIntroFontSize(13, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">小 (13px)</button>
           <button id="introFs15" onclick="setIntroFontSize(15, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">中 (15px)</button>
           <button id="introFs17" onclick="setIntroFontSize(17, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">大 (17px)</button>
           <button id="introFs19" onclick="setIntroFontSize(19, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">特大 (19px)</button>
+          <button id="introFs22" onclick="setIntroFontSize(22, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">超大 (22px)</button>
         </div>
-        <button id="introNextBtn" onclick="proceedFromIntroToConfig()" class="btn btn-primary-green" style="padding:7px 16px; font-size:0.93rem;">
+        <button id="introNextBtn" onclick="proceedFromIntroToConfig()" class="btn btn-primary-green" style="padding:7px 16px; font-size:0.95rem;">
           下一步：開始設定 ▶
         </button>
       </div>
     </div>
 
-    <div id="introPageBody" style="display:grid; grid-template-columns:360px 1fr; gap:16px; align-items:start;"></div>
+    <div id="introPageBody" style="display:grid; grid-template-columns:minmax(310px, calc(340px * var(--app-scale, 1))) 1fr; gap:16px; align-items:start;"></div>
   </div>
 
   <!-- ======================== 獨立主頁切換：🎛️ 通用儀器互動人機介面 (FeasaLED / iPower / DMM / DIO / RF) ======================== -->
@@ -608,11 +609,12 @@
       </div>
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
         <div style="display:inline-flex; align-items:center; gap:4px; background:#F1F5F9; border:1px solid #CBD5E1; border-radius:6px; padding:3px 6px;">
-          <span style="font-size:0.86rem; color:#475569; font-weight:700; margin-right:2px;">字體：</span>
+          <span style="font-size:0.88rem; color:#475569; font-weight:700; margin-right:2px;">字體：</span>
           <button id="hmiFs13" onclick="setIntroFontSize(13, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">小 (13px)</button>
           <button id="hmiFs15" onclick="setIntroFontSize(15, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">中 (15px)</button>
           <button id="hmiFs17" onclick="setIntroFontSize(17, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">大 (17px)</button>
           <button id="hmiFs19" onclick="setIntroFontSize(19, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">特大 (19px)</button>
+          <button id="hmiFs22" onclick="setIntroFontSize(22, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">超大 (22px)</button>
         </div>
         <div id="instHmiTargetBar" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <label style="font-size:0.87rem; font-weight:700; color:#334155;">目標測試站：
@@ -1926,39 +1928,45 @@
 </div>
 
 <div id="qaCheatsheetModal" class="modal-backdrop" onclick="if(event.target===this) closeQaCheatsheetModal()">
-  <div class="modal-panel" style="max-width:960px; width:96vw; background:#F8FAFC; border:2px solid #4F46E5; padding:18px 22px; max-height:90vh; overflow-y:auto;">
+  <div id="qaModalPanel" class="modal-panel" style="max-width:940px; width:96vw; background:#F8FAFC; border:2px solid #4F46E5; padding:18px 22px; max-height:90vh; overflow-y:auto;">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid #CBD5E1; padding-bottom:10px; margin-bottom:12px;">
       <div>
-        <h3 style="margin:0; font-size:1.08rem; color:#312E81;">📖 語法寫法小抄（隨時叫出查詢 · 一鍵複製貼進 Excel）</h3>
-        <div style="font-size:0.83rem; color:#64748B;">直接搜尋關鍵字或點情境卡，立即看欄位對照與寫法範例，不會跳離目前編輯畫面。</div>
+        <h3 style="margin:0; font-size:1.1rem; color:#312E81;">📖 語法寫法小抄（折疊精簡清單 · 支援全螢幕展開）</h3>
+        <div style="font-size:0.88rem; color:#64748B;">點擊任一標題即可展開詳細寫法與一鍵複製按鈕，不會跳離目前編輯畫面。</div>
       </div>
-      <button type="button" onclick="closeQaCheatsheetModal()" class="btn btn-modal-close" style="padding:5px 14px; font-size:0.86rem;">✕ 關閉</button>
+      <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+        <button id="qaFullscreenBtn" type="button" onclick="if(typeof qaToggleFullscreen==='function') qaToggleFullscreen()" class="btn" style="padding:5px 12px; font-size:0.88rem; font-weight:800; background:#EEF2FF; color:#3730A3; border:1px solid #A5B4FC;">⛶ 全螢幕展開</button>
+        <button type="button" onclick="closeQaCheatsheetModal()" class="btn btn-modal-close" style="padding:5px 14px; font-size:0.88rem;">✕ 關閉</button>
+      </div>
     </div>
 
-    <!-- 搜尋列 + 雙分頁切換（常見寫法情境 vs 4大關鍵欄位速查表） -->
-    <div style="background:#FFFFFF; border:1.5px solid #C7D2FE; border-radius:10px; padding:12px 16px; margin-bottom:14px;">
+    <!-- 搜尋列 + 雙分頁切換 + 全部展開/折疊 -->
+    <div style="background:#FFFFFF; border:1.5px solid #C7D2FE; border-radius:10px; padding:10px 14px; margin-bottom:12px;">
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <input type="text" id="qaSearchInput"
           placeholder="🔍 搜寫法（例：retry、暫停 -1、Instrument 留空、$ 變數、4:P,F）..."
           oninput="qaHandleSearchInput()"
           onkeydown="if (event.key === 'Enter') qaHandleSearchInput();"
-          style="flex:1; min-width:240px; padding:8px 12px; border:1.5px solid #A5B4FC; border-radius:8px; font-size:0.92rem; background:#FFFFFF;">
+          style="flex:1; min-width:240px; padding:8px 12px; border:1.5px solid #A5B4FC; border-radius:8px; font-size:0.94rem; background:#FFFFFF;">
         <button type="button" onclick="qaHandleSearchInput()" class="btn" data-pop-tip="依關鍵字立即列出最相符的欄位寫法"
-          style="padding:8px 15px; font-weight:800; font-size:0.88rem; background:#4F46E5; color:#FFFFFF; border:none; border-radius:8px;">
+          style="padding:8px 15px; font-weight:800; font-size:0.9rem; background:#4F46E5; color:#FFFFFF; border:none; border-radius:8px;">
           🔍 查詢
         </button>
-        <button type="button" onclick="qaAskQuick('')" class="btn" data-pop-tip="清除搜尋關鍵字，回到全部常見情境總覽"
-          style="padding:8px 12px; font-size:0.85rem; background:#F1F5F9; border:1px solid #CBD5E1; border-radius:8px;">
+        <button type="button" onclick="qaAskQuick('')" class="btn" data-pop-tip="清除搜尋關鍵字，回到折疊總覽"
+          style="padding:8px 12px; font-size:0.88rem; background:#F1F5F9; border:1px solid #CBD5E1; border-radius:8px;">
           ↺ 清除搜尋
         </button>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:10px; border-top:1px dashed #E2E8F0;">
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button id="qaTabScenariosBtn" type="button" onclick="if(typeof qaSwitchTab==='function') qaSwitchTab('scenarios')" class="btn" style="padding:5px 14px; font-size:0.86rem; font-weight:800; background:#4F46E5; color:#FFFFFF; border:none; border-radius:7px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button id="qaTabScenariosBtn" type="button" onclick="if(typeof qaSwitchTab==='function') qaSwitchTab('scenarios')" class="btn" style="padding:5px 14px; font-size:0.88rem; font-weight:800; background:#4F46E5; color:#FFFFFF; border:none; border-radius:7px;">
             💡 常見實戰寫法 (8)
           </button>
-          <button id="qaTabFieldsBtn" type="button" onclick="if(typeof qaSwitchTab==='function') qaSwitchTab('fields')" class="btn" style="padding:5px 14px; font-size:0.86rem; font-weight:800; background:#F1F5F9; color:#334155; border:1px solid #CBD5E1; border-radius:7px;">
+          <button id="qaTabFieldsBtn" type="button" onclick="if(typeof qaSwitchTab==='function') qaSwitchTab('fields')" class="btn" style="padding:5px 14px; font-size:0.88rem; font-weight:800; background:#F1F5F9; color:#334155; border:1px solid #CBD5E1; border-radius:7px;">
             📋 4 大關鍵欄位速查表
+          </button>
+          <button id="qaToggleAllBtn" type="button" onclick="if(typeof qaToggleAllAccordions==='function') qaToggleAllAccordions()" class="btn" style="padding:5px 12px; font-size:0.86rem; font-weight:800; background:#FFFFFF; color:#475569; border:1px solid #CBD5E1; border-radius:7px;">
+            ▾ 全部展開
           </button>
         </div>
         <div id="qaQuickChips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
@@ -1967,11 +1975,11 @@
 
     <!-- 分頁二：4 大關鍵欄位速查表（預設收合，點選「4 大關鍵欄位速查表」才顯示） -->
     <div id="qaFieldGuidePanel" style="display:none; background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:10px; overflow:hidden; margin-bottom:14px;">
-      <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+      <table style="width:100%; border-collapse:collapse; font-size:0.94rem;">
         <thead>
           <tr style="background:#1E293B; color:#FFFFFF;">
-            <th style="padding:10px 14px; text-align:left; width:130px;">欄位名稱</th>
-            <th style="padding:10px 14px; text-align:left; width:260px;">常用格式與寫法</th>
+            <th style="padding:10px 14px; text-align:left; width:140px;">欄位名稱</th>
+            <th style="padding:10px 14px; text-align:left; width:270px;">常用格式與寫法</th>
             <th style="padding:10px 14px; text-align:left;">白話說明與注意事項</th>
           </tr>
         </thead>
@@ -2003,24 +2011,24 @@
     <!-- 搜尋結果區 -->
     <div id="qaResultsList"></div>
 
-    <!-- 未搜尋時的情境小卡總覽（寬版 2 欄留白排版） -->
+    <!-- 未搜尋時的情境折疊清單（精簡無字海，點擊展開明細） -->
     <div id="qaScenarioGridWrap">
-      <div id="qaScenarioGrid" style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px;"></div>
+      <div id="qaScenarioGrid" style="display:flex; flex-direction:column; gap:8px;"></div>
     </div>
   </div>
 </div>
 
 <div id="mtpWizardModal" class="modal-backdrop" onclick="if(event.target===this && typeof closeMtpWizardModal==='function') closeMtpWizardModal()"></div>
 <div id="appGlobalBtnPop" class="app-btn-popup"></div>
-<script src="/js/inst_hmi.js?v=0.8.101"></script>
-<script src="/js/audit_editors.js?v=0.8.101"></script>
-<script src="/js/flow_guide.js?v=0.8.101"></script>
-<script src="/js/block_sorter.js?v=0.8.101"></script>
-<script src="/js/script_qa.js?v=0.8.101"></script>
-<script src="/js/sfis_hmi.js?v=0.8.101"></script>
-<script src="/js/template_sku_wizard.js?v=0.8.101"></script>
-<script src="/js/create_block_builder.js?v=0.8.101"></script>
-<script src="/js/mtp_wizard.js?v=0.8.101"></script>
+<script src="/js/inst_hmi.js?v=0.8.102"></script>
+<script src="/js/audit_editors.js?v=0.8.102"></script>
+<script src="/js/flow_guide.js?v=0.8.102"></script>
+<script src="/js/block_sorter.js?v=0.8.102"></script>
+<script src="/js/script_qa.js?v=0.8.102"></script>
+<script src="/js/sfis_hmi.js?v=0.8.102"></script>
+<script src="/js/template_sku_wizard.js?v=0.8.102"></script>
+<script src="/js/create_block_builder.js?v=0.8.102"></script>
+<script src="/js/mtp_wizard.js?v=0.8.102"></script>
 <script>
 // 全站按鍵滑鼠懸停說明 Popup（立即顯示該按鍵用途與操作方式，不延遲）
 (function initGlobalButtonPopup() {

@@ -3487,7 +3487,7 @@ def run_all_verifications():
                   and '_bootApplyCachedFontSize' in fg87_src
                   and 'setIntroFontSize(sz, persist = false)' in ih87_src
                   and 'setIntroFontSize(19, true)' in idx81_src
-                  and 'calc(84px * var(--app-scale, 1))' in cbb87_src
+                  and 'calc(88px * var(--app-scale, 1))' in cbb87_src
                   and 'Math.max(0.86, rootFontPx / 15)' in bs82_src
                   and 'minmax(13.5rem, 26%) 1fr' in bs82_src
                   and not sub_tiny_hits,
@@ -4024,10 +4024,49 @@ def run_all_verifications():
                           and '.gen-big-card[data-theme="amber"]' in css_101_src
                           and 'id="qaFieldGuidePanel"' in idx_100_html
                           and "function qaSwitchTab" in qa_101_src
-                          and "repeat(2, minmax(0, 1fr))" in idx_100_html
+                          and 'id="qaScenarioGrid"' in idx_100_html
                           and rst_bld_res.get("status") == "ok"
                           and (rst_bld_res.get("audit_report") or {}).get("error_count") == 0,
-                          "v0.8.101 積木庫新增 Acoustic (RST.dll)/Ver1.65 Utility + 全高無底部留白 + 語法小抄雙分頁寬卡通過")
+                          "v0.8.101 積木庫新增 Acoustic (RST.dll)/Ver1.65 Utility + 全高無底部留白 + 語法小抄雙分頁通過")
+
+                    # [v0.8.102] 中文積木簡短英文代碼 + 新積木 (PS2005/Telnet/Feasa) + 進階紫色專區 + 語法小抄折疊與全螢幕 + 全站字體連動 (含超大 22px)
+                    fg_102_src = open(os.path.join(STUDIO_DIR, "web", "js", "flow_guide.js"), encoding="utf-8").read()
+                    res_102 = post_json("/api/generate_new_standalone", {
+                        "project_name": "NEW_BLK102",
+                        "station_name": "ZST",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "run_syntax_check": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": 3, "isn_pattern": "[0-9A-Z]"},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "NEW_BLK102", "station": "ZST", "dut_count": 1}},
+                            {"kind": "isn", "config": {"enable_scan": True, "isn_len": 3}},
+                            {"kind": "sfis_route", "config": {"sfis_mode": "offline", "use_phase0": True}},
+                            {"kind": "psu_ps2005", "config": {"title": "PS2005 5V", "voltage": "5", "current": "4", "measure_curr": True}},
+                            {"kind": "telnet_login", "config": {"title": "Telnet Login", "conn_name": "TCP1", "login_user": "root"}},
+                            {"kind": "feasa_led", "config": {"title": "Feasa LED", "driver_mode": "devuart", "channel": "01"}},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_only"}},
+                        ],
+                    })
+                    check("codeTag: 'CMD/AT'" in cb_100_src
+                          and "kind: 'psu_ps2005'" in cb_100_src
+                          and "kind: 'telnet_login'" in cb_100_src
+                          and "kind: 'feasa_led'" in cb_100_src
+                          and ".bb-adv-zone" in cb_100_src
+                          and ".bb-poker-card.is-adv" in cb_100_src
+                          and "qaToggleFullscreen" in qa_101_src
+                          and "qa-acc-item" in qa_101_src
+                          and ".qa-modal-fullscreen" in css_101_src
+                          and 'id="introFs22"' in idx_100_html
+                          and 'id="hmiFs22"' in idx_100_html
+                          and "超大 (22px)" in fg_102_src
+                          and "setIntroFontSize(sz, persist = false)" in ih_101_src
+                          and "[13, 15, 17, 19, 22]" in ih_101_src
+                          and res_102.get("status") == "ok"
+                          and (res_102.get("audit_report") or {}).get("error_count") == 0,
+                          "v0.8.102 中文積木代碼/3塊新積木/進階紫色區/小抄折疊全螢幕/全站字體22px連動通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

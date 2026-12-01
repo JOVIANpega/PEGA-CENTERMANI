@@ -203,6 +203,26 @@ const QA_SCENARIOS = [
 
 let QA_SELECTED_ID = '';
 let QA_ACTIVE_TAB = 'scenarios'; // 'scenarios' | 'fields'
+let QA_ALL_EXPANDED = false;
+let QA_FULLSCREEN = false;
+
+function qaToggleFullscreen() {
+  QA_FULLSCREEN = !QA_FULLSCREEN;
+  const panel = document.getElementById('qaModalPanel') || document.querySelector('#qaCheatsheetModal .modal-panel');
+  const btn = document.getElementById('qaFullscreenBtn');
+  if (panel) panel.classList.toggle('qa-modal-fullscreen', QA_FULLSCREEN);
+  if (btn) btn.textContent = QA_FULLSCREEN ? '↩ 還原視窗' : '⛶ 全螢幕展開';
+}
+
+function qaToggleAllAccordions() {
+  QA_ALL_EXPANDED = !QA_ALL_EXPANDED;
+  if (QA_ACTIVE_TAB !== 'scenarios') qaSwitchTab('scenarios');
+  document.querySelectorAll('#qaScenarioGrid details.qa-acc-item').forEach(d => {
+    d.open = QA_ALL_EXPANDED;
+  });
+  const btn = document.getElementById('qaToggleAllBtn');
+  if (btn) btn.textContent = QA_ALL_EXPANDED ? '▴ 全部折疊' : '▾ 全部展開';
+}
 
 function qaSwitchTab(tabName) {
   QA_ACTIVE_TAB = (tabName === 'fields') ? 'fields' : 'scenarios';
@@ -212,6 +232,7 @@ function qaSwitchTab(tabName) {
   const gridWrap = document.getElementById('qaScenarioGridWrap');
   const resBox = document.getElementById('qaResultsList');
   const chipsRow = document.getElementById('qaQuickChips');
+  const togAllBtn = document.getElementById('qaToggleAllBtn');
 
   if (scBtn) {
     scBtn.style.background = (QA_ACTIVE_TAB === 'scenarios') ? '#4F46E5' : '#F1F5F9';
@@ -228,10 +249,12 @@ function qaSwitchTab(tabName) {
     if (gridWrap) gridWrap.style.display = 'none';
     if (resBox) resBox.style.display = 'none';
     if (chipsRow) chipsRow.style.display = 'none';
+    if (togAllBtn) togAllBtn.style.display = 'none';
   } else {
     if (fldPanel) fldPanel.style.display = 'none';
     if (resBox) resBox.style.display = 'block';
     if (chipsRow) chipsRow.style.display = 'flex';
+    if (togAllBtn) togAllBtn.style.display = 'inline-flex';
     const inp = document.getElementById('qaSearchInput');
     qaRenderResults(inp ? inp.value : '', QA_SELECTED_ID || '');
   }
@@ -249,6 +272,9 @@ function initScriptQaPanel() {
   const input = document.getElementById('qaSearchInput');
   if (input) input.value = '';
   QA_SELECTED_ID = '';
+  QA_ALL_EXPANDED = false;
+  const togBtn = document.getElementById('qaToggleAllBtn');
+  if (togBtn) togBtn.textContent = '▾ 全部展開';
   qaRenderChips();
   qaRenderScenarioGrid();
   qaSwitchTab('scenarios');
@@ -285,25 +311,76 @@ function qaRenderChips() {
   box.innerHTML = chipIds.map(id => QA_SCENARIOS.find(s => s.id === id)).filter(Boolean).map(s => `
     <button type="button" class="btn qa-chip-btn"
       onclick="qaSelectScenario('${s.id}')"
-      style="padding:4px 10px; font-size:0.81rem; font-weight:700; border-radius:999px; background:#F8FAFC; border:1px solid #CBD5E1; color:#334155;">
+      style="padding:4px 11px; font-size:0.86rem; font-weight:700; border-radius:999px; background:#F8FAFC; border:1px solid #CBD5E1; color:#334155;">
       ${qaEscapeHtml(s.chipText)}
     </button>
   `).join('');
+}
+
+function _qaBuildDetailBodyHtml(sc) {
+  return `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+      <span style="font-size:0.9rem; color:#475569; font-weight:700;">💡 ${qaEscapeHtml(sc.cardHint)}</span>
+      <button id="qaCopyBtn_${sc.id}" type="button" class="btn" onclick="qaCopyTsv('${sc.id}')"
+        data-pop-tip="將下方示範列複製為定位格式，貼進 Excel 即自動對齊 16 欄"
+        style="padding:4px 11px; font-size:0.86rem; font-weight:800; background:#EEF2FF; color:#3730A3; border:1px solid #C7D2FE; border-radius:6px;">
+        📋 複製 Excel 列
+      </button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:10px;">
+      ${sc.directSteps.map(st => `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; background:#F8FAFC; border:1px solid #E2E8F0; border-left:4px solid ${sc.accent}; border-radius:7px; padding:6px 10px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1; min-width:220px;">
+            <span style="background:${sc.theme}; color:${sc.accent}; font-weight:900; font-size:0.86rem; padding:2px 8px; border-radius:5px; white-space:nowrap;">${qaEscapeHtml(st.col)}</span>
+            <span style="font-size:0.9rem; font-weight:700; color:#1E293B;">${qaEscapeHtml(st.what)}</span>
+            <code class="mono" style="background:#FFFFFF; border:1px solid #CBD5E1; padding:1px 7px; border-radius:4px; font-size:0.88rem; color:#0F172A;">${qaEscapeHtml(st.ex)}</code>
+          </div>
+          <button type="button" class="btn" onclick="qaCopySnippet(${JSON.stringify(st.ex)}, this)"
+            data-pop-tip="複製此寫法範例" style="padding:2px 8px; font-size:0.85rem; font-weight:800; background:#FFFFFF; border:1px solid #CBD5E1;">複製</button>
+        </div>
+      `).join('')}
+    </div>
+    <div style="overflow-x:auto; border:1px solid #CBD5E1; border-radius:7px; margin-bottom:6px;">
+      <table style="width:100%; border-collapse:collapse; font-size:0.88rem; font-family:Consolas, 'Microsoft JhengHei UI', monospace;">
+        <thead>
+          <tr style="background:#1E293B; color:#FFFFFF;">
+            ${sc.previewCols.map(c => `<th style="padding:6px 9px; text-align:left; border-right:1px solid #334155; white-space:nowrap;">${qaEscapeHtml(c)}</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody>
+          ${sc.sampleRows.map((row, rIdx) => `
+            <tr style="background:${rIdx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'}; border-top:1px solid #E2E8F0;">
+              ${sc.previewCols.map(c => {
+                const val = String(row[c] ?? '');
+                const isHi = sc.highlightCols.includes(c) && val !== '';
+                return `<td style="padding:6px 9px; border-right:1px solid #E2E8F0; white-space:pre-wrap; ${isHi ? 'background:#FEF9C3; color:#92400E; font-weight:900;' : 'color:#334155;'}">${val === '' ? '<span style="color:#CBD5E1;">(空)</span>' : qaEscapeHtml(val)}</td>`;
+              }).join('')}
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+    <div style="font-size:0.86rem; color:#92400E; background:#FFFBEB; border:1px solid #FDE68A; border-radius:6px; padding:6px 10px;">${qaEscapeHtml(sc.tip)}</div>
+  `;
 }
 
 function qaRenderScenarioGrid() {
   const grid = document.getElementById('qaScenarioGrid');
   if (!grid) return;
   grid.innerHTML = QA_SCENARIOS.map(s => `
-    <div onclick="qaSelectScenario('${s.id}')" class="qa-feature-tile"
-      style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-left:5px solid ${s.accent}; border-radius:10px; padding:13px 16px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:8px;">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-        <span style="display:inline-block; background:${s.theme}; color:${s.accent}; font-size:0.78rem; font-weight:800; padding:2px 9px; border-radius:999px;">${qaEscapeHtml(s.badge)}</span>
-        <span style="font-size:0.78rem; color:#64748B; font-weight:700;">點開範例 ▶</span>
+    <details class="qa-acc-item" ${QA_ALL_EXPANDED ? 'open' : ''}
+      style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-left:5px solid ${s.accent}; border-radius:10px; overflow:hidden;">
+      <summary style="list-style:none; cursor:pointer; padding:11px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; user-select:none;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span style="display:inline-block; background:${s.theme}; color:${s.accent}; font-size:0.84rem; font-weight:800; padding:2px 10px; border-radius:999px; white-space:nowrap;">${qaEscapeHtml(s.badge)}</span>
+          <span style="font-weight:900; font-size:1rem; color:#0F172A;">${qaEscapeHtml(s.cardTitle)}</span>
+        </div>
+        <span style="font-size:0.84rem; color:#64748B; font-weight:700; white-space:nowrap;">點擊展開 / 收合 ▾</span>
+      </summary>
+      <div style="padding:12px 16px; border-top:1px dashed #E2E8F0; background:#FFFFFF;">
+        ${_qaBuildDetailBodyHtml(s)}
       </div>
-      <div style="font-weight:900; font-size:0.96rem; color:#0F172A; line-height:1.4;">${qaEscapeHtml(s.cardTitle)}</div>
-      <div style="font-size:0.83rem; color:#475569; line-height:1.45;">${qaEscapeHtml(s.cardHint)}</div>
-    </div>
+    </details>
   `).join('');
 }
 

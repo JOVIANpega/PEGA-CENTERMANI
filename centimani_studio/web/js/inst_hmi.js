@@ -305,10 +305,10 @@ INST_INTRO_PROFILES['XelM8-B'] = Object.assign({}, INST_INTRO_PROFILES['InstIQAp
 INST_INTRO_PROFILES['MT8870A'] = Object.assign({}, INST_INTRO_PROFILES['InstIQApiA'], { img: '/images/MT8870A.png' });
 
 function setIntroFontSize(sz, persist = false) {
-  const valid = [13, 15, 17, 19].includes(sz) ? sz : 15;
+  const valid = [13, 15, 17, 19, 22].includes(sz) ? sz : 15;
   INTRO_STATE.fontSize = valid;
   try { localStorage.setItem('centimani_intro_font_size', String(valid)); } catch (e) {}
-  [13, 15, 17, 19].forEach(s => {
+  [13, 15, 17, 19, 22].forEach(s => {
     ['introFs' + s, 'hmiFs' + s].forEach(bid => {
       const btn = document.getElementById(bid);
       if (!btn) return;
@@ -333,11 +333,13 @@ function setIntroFontSize(sz, persist = false) {
     APP_SETTINGS.intro_font_size = valid;
   }
   document.querySelectorAll('.intro-scalable-text, .flow-guide-desc').forEach(el => {
-    el.style.fontSize = '1rem';
+    el.style.fontSize = '1.05rem';
   });
   document.querySelectorAll('.intro-spec-table').forEach(el => {
-    el.style.fontSize = '0.93rem';
+    el.style.fontSize = '0.98rem';
   });
+  const introBody = document.getElementById('introPageBody');
+  if (introBody) introBody.style.fontSize = '1rem';
   const hmiL = document.getElementById('instHmiLeft');
   const hmiR = document.getElementById('instHmiRight');
   if (hmiL) hmiL.style.fontSize = '1rem';
@@ -402,29 +404,29 @@ function openInstIntroPage(targetMode, instName = 'NI6008', editGenIdx = -1) {
 
   const specsHtml = (prof.specs || []).map(sp => `
     <tr>
-      <td style="padding:5px 6px; font-weight:700; color:#475569; width:96px; border-bottom:1px solid #E2E8F0; vertical-align:top;">${sp.k}</td>
-      <td style="padding:5px 6px; color:#0F172A; border-bottom:1px solid #E2E8F0;">${sp.v}</td>
+      <td style="padding:6px 7px; font-weight:700; color:#475569; width:108px; border-bottom:1px solid #E2E8F0; vertical-align:top;">${sp.k}</td>
+      <td style="padding:6px 7px; color:#0F172A; border-bottom:1px solid #E2E8F0;">${sp.v}</td>
     </tr>
   `).join('');
 
   const highlightsHtml = (prof.highlights || []).map(h => `
-    <div style="flex:1; min-width:150px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:8px 10px;">
-      <div style="font-size:0.77rem; color:#64748B; font-weight:700;">${h.label}</div>
-      <div class="mono" style="font-size:0.9rem; color:#0F172A; font-weight:700; margin-top:2px;">${h.value}</div>
+    <div style="flex:1; min-width:155px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:9px 11px;">
+      <div style="font-size:0.88rem; color:#64748B; font-weight:700;">${h.label}</div>
+      <div class="mono" style="font-size:1rem; color:#0F172A; font-weight:700; margin-top:2px;">${h.value}</div>
     </div>
   `).join('');
 
   const stepsHtml = (prof.steps || []).map((st, idx) => `
-    <div style="flex:1; min-width:160px; display:flex; align-items:flex-start; gap:8px; background:#F0F9FF; border:1px solid #BAE6FD; border-radius:6px; padding:8px 10px;">
-      <span style="flex-shrink:0; width:22px; height:22px; border-radius:999px; background:#0284C7; color:#FFFFFF; font-weight:700; font-size:0.8rem; display:inline-flex; align-items:center; justify-content:center;">${idx + 1}</span>
-      <span class="intro-scalable-text" style="font-size:1rem; color:#0C4A6E; line-height:1.45;">${st}</span>
+    <div style="flex:1; min-width:170px; display:flex; align-items:flex-start; gap:8px; background:#F0F9FF; border:1px solid #BAE6FD; border-radius:6px; padding:9px 11px;">
+      <span style="flex-shrink:0; width:calc(24px * var(--app-scale, 1)); height:calc(24px * var(--app-scale, 1)); border-radius:999px; background:#0284C7; color:#FFFFFF; font-weight:700; font-size:0.9rem; display:inline-flex; align-items:center; justify-content:center;">${idx + 1}</span>
+      <span class="intro-scalable-text" style="font-size:1.05rem; color:#0C4A6E; line-height:1.45;">${st}</span>
     </div>
   `).join('');
 
   const detailsHtml = (prof.details && prof.details.length) ? `
     <details style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; padding:10px 14px;">
-      <summary style="cursor:pointer; font-weight:700; color:#334155; font-size:0.95rem;">📚 進階指令與參數補充說明（點擊展開）</summary>
-      <ul class="intro-scalable-text" style="margin:8px 0 0 18px; padding:0; font-size:1rem; color:#334155; line-height:1.65;">
+      <summary style="cursor:pointer; font-weight:700; color:#334155; font-size:1rem;">📚 進階指令與參數補充說明（點擊展開）</summary>
+      <ul class="intro-scalable-text" style="margin:8px 0 0 18px; padding:0; font-size:1.05rem; color:#334155; line-height:1.65;">
         ${prof.details.map(d => `<li style="margin-bottom:4px;">${d}</li>`).join('')}
       </ul>
     </details>
@@ -438,36 +440,36 @@ function openInstIntroPage(targetMode, instName = 'NI6008', editGenIdx = -1) {
              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
         <div style="display:none; flex-direction:column; align-items:center; justify-content:center; color:#64748B; padding:12px 10px; gap:6px; width:100%;">
           ${prof.svgIcon || '<div style="font-size:2.4rem;">📷</div>'}
-          <div style="font-weight:700; font-size:0.87rem; color:#334155;">${prof.title}</div>
-          <div style="font-size:0.77rem; color:#64748B;">可放置實體照片至 <code class="mono">IMAGES/${instName}.png</code></div>
+          <div style="font-weight:700; font-size:0.96rem; color:#334155;">${prof.title}</div>
+          <div style="font-size:0.86rem; color:#64748B;">可放置實體照片至 <code class="mono">IMAGES/${instName}.png</code></div>
         </div>
       </div>
-      <div style="font-weight:700; font-size:0.95rem; color:#0F172A; margin-bottom:6px;">📋 硬體規格摘要</div>
-      <table class="intro-spec-table" style="width:100%; border-collapse:collapse; font-size:0.93rem;">
+      <div style="font-weight:700; font-size:1rem; color:#0F172A; margin-bottom:6px;">📋 硬體規格摘要</div>
+      <table class="intro-spec-table" style="width:100%; border-collapse:collapse; font-size:0.98rem;">
         <tbody>${specsHtml}</tbody>
       </table>
     </div>
     <div style="display:flex; flex-direction:column; gap:12px;">
       <div style="display:flex; gap:8px; flex-wrap:wrap;">${highlightsHtml}</div>
       <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-radius:8px; padding:14px 16px;">
-        <div style="font-weight:700; font-size:1.05rem; color:#0F172A; margin-bottom:6px;">📌 主要特色與 Centimani 應用方式</div>
-        <ul class="intro-scalable-text" style="margin:0 0 0 18px; padding:0; font-size:1rem; color:#334155; line-height:1.65;">
+        <div style="font-weight:700; font-size:1.12rem; color:#0F172A; margin-bottom:6px;">📌 主要特色與 Centimani 應用方式</div>
+        <ul class="intro-scalable-text" style="margin:0 0 0 18px; padding:0; font-size:1.05rem; color:#334155; line-height:1.65;">
           ${prof.features.map(f => `<li style="margin-bottom:4px;">${f}</li>`).join('')}
         </ul>
       </div>
       <div style="background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:8px; padding:14px 16px;">
-        <div style="font-weight:700; font-size:1.05rem; color:#92400E; margin-bottom:6px;">⚠️ 硬體安全與接線須知</div>
-        <ul class="intro-scalable-text" style="margin:0 0 0 18px; padding:0; font-size:1rem; color:#78350F; line-height:1.65;">
+        <div style="font-weight:700; font-size:1.12rem; color:#92400E; margin-bottom:6px;">⚠️ 硬體安全與接線須知</div>
+        <ul class="intro-scalable-text" style="margin:0 0 0 18px; padding:0; font-size:1.05rem; color:#78350F; line-height:1.65;">
           ${prof.safety.map(s => `<li style="margin-bottom:4px;">${s}</li>`).join('')}
         </ul>
       </div>
       <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-radius:8px; padding:12px 14px;">
-        <div style="font-weight:700; font-size:0.93rem; color:#0F172A; margin-bottom:8px;">🧭 設定流程預覽</div>
+        <div style="font-weight:700; font-size:1rem; color:#0F172A; margin-bottom:8px;">🧭 設定流程預覽</div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">${stepsHtml}</div>
       </div>
       ${detailsHtml}
       <div style="display:flex; justify-content:flex-end;">
-        <button onclick="proceedFromIntroToConfig()" class="btn btn-primary-green" style="padding:9px 20px; font-size:0.97rem;">
+        <button onclick="proceedFromIntroToConfig()" class="btn btn-primary-green" style="padding:9px 20px; font-size:1rem;">
           ${prof.nextLabel || '下一步：開始設定 ▶'}
         </button>
       </div>

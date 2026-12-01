@@ -1,0 +1,8 @@
+﻿=== PEGA_NEW444_TestFlow_FUNCTION.xlsx 操作說明 (Build v0.8.079) ===
+1. 怎麼執行：打開同資料夾旁的 CentimaniSystem.exe 即可開始測試。
+2. 測試站別：開機當場自己選站（可選：FUNCTION）
+3. 目前模式：產線正式模式 (DebugMode=0) ｜ 已連線 SFIS (SFIS_Enable=1)
+
+【實機 DLL 檢查提醒】目前 D:\PYTHON\自動化編寫EXCEL\Centmimani_Altas_TRY\Device\ 缺少以下 DLL（同款多台儀器如 NI6008 / NI6008-2 共用同一支 DLL）：
+  - iPowerPro800.dll （IPRO800 需要，缺這支上機開檔會報錯）
+  提示：若只是在無儀器電腦先看流程，請改開 *_DryRun.xlsx。

@@ -36,10 +36,22 @@
   /* 全站字體等比縮放聯動規則 (當使用者調整 FONT 大小時全面繼承) */
   .workspace, .main-layout, #editorWorkspaceBody, #panelHome, #panelFlowGuide, #panelInstIntro, #panelInstHmi, #panelNi6009,
   #panelAudit, #panelGen, #panelDiagnose, #panelTic, #panelSettings, #genModeTools, #toolsSubPaneSfis,
-  .action-bar, .modal-backdrop, .modal-panel,
-  #modalBlockSorter, #jumpEditorModal, #templateSkuModal, #copySheetModal, #stationDiffModal, #qaCheatsheetModal, #modalFolderBrowser, #insertInstModal, #sfisIplasModal, #exportConfirmModal {
+  .action-bar, .modal-backdrop, .modal-panel, .gen-dual-grid, .gen-big-card, #createBlockBuilderRoot, .bb-left-pane, .bb-right-pane, #bbPopWindow, .qa-acc-item,
+  #modalBlockSorter, #jumpEditorModal, #templateSkuModal, #copySheetModal, #stationDiffModal, #qaCheatsheetModal, #mtpWizardModal, #modalFolderBrowser, #insertInstModal, #sfisIplasModal, #exportConfirmModal {
     font-size: var(--app-font-size, 15px);
   }
+  .qa-modal-fullscreen {
+    position: fixed !important;
+    inset: 8px !important;
+    width: calc(100vw - 16px) !important;
+    max-width: none !important;
+    height: calc(100vh - 16px) !important;
+    max-height: none !important;
+    border-radius: 12px !important;
+    z-index: 1100 !important;
+  }
+  .qa-acc-item > summary::-webkit-details-marker { display: none; }
+  .qa-acc-item > summary:hover { background: #EEF2FF; }
   button {
     font-family: inherit;
     font-size: calc(var(--app-font-size, 15px) * 0.92);
@@ -1197,25 +1209,28 @@ button:not(:disabled):hover {
 }
 .gen-big-card .acc-num {
   font-family: Consolas, monospace;
-  font-size: 0.78rem;
+  font-size: 0.88rem;
   font-weight: 800;
   color: #64748B;
   margin-bottom: 6px;
 }
 .gen-big-card .acc-title {
-  font-size: 1.25rem;
+  font-size: 1.32rem;
   font-weight: 900;
   color: #0F172A;
   margin-bottom: 4px;
 }
 .gen-big-card .acc-sub {
-  font-size: 0.9rem;
+  font-size: 0.96rem;
   color: #475569;
   margin-bottom: 12px;
 }
+.gen-big-card ul {
+  font-size: 0.94rem !important;
+}
 .gen-big-card .acc-enter-hint {
   text-align: right;
-  font-size: 0.88rem;
+  font-size: 0.94rem;
   font-weight: 900;
   margin-top: 12px;
 }

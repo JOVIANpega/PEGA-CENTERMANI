@@ -1,0 +1,6 @@
+### CentimaniSystem.exe Version : 1.1.8.64
+### CVPRD32_API.dll Version : 1.0.0.0
+### dbAccess2.dll Version : 1.0.1.611
+### EPPlus.dll Version : 4.5.3.0
+### pega_producer.dll Version : 2.1.0.19
+### pega_producer_service.dll Version : 2.1.0.19

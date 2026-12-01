@@ -1,0 +1,7 @@
+Emailcontact=user@pegatroncorp.com|Textcontact=user@pegatroncorp.com,,,,,,,,,,,,,,
+ErrorCode,,,,,,,,,,,,,,0150,0170,0190,
+Upperlimit,,,,,,,,,,,,,,9999,9999,0.3,
+Lowerlimit,,,,,,,,,,,,,,4.7,4.7,-0.3,
+Units,,,,,,,,,,,,,,
+serial_id,factory_ID,project_Name,build_config,start_time,Operator,station,fixture_id,cycle_time,diag_Ver,gui_ver,test_result,image_name_ver,amazon_hw_ver,highFinal,finalStable,finalDiff,
+265716010000013,NULL,ARLO_LORY_FATP,,,20260522_100947,,SEMI_AIR_LEAKAGE,,18,Centimani 1.2.1.2_2604070958046,,PASS,,,5.249,5.205,-0.0439999999999996,
