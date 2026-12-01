@@ -3847,6 +3847,74 @@ def run_all_verifications():
                       and '存檔並直接彈出' not in ae_96_src,
                       "v0.8.098 方案 A 分層聚焦版面 (整份共用4欄 + 單站3欄) 與精簡「💾 存檔」按鈕檢查通過")
 
+                # [v0.8.099] 第一層引擎防呆 (NPOI sharedStrings/@/A1/SPC CSV/寬鬆@#) + Acoustic RST.dll 積木 + Ver1.65 INI/Utility
+                import zipfile as _zf99
+                from core.golden_data import STANDARD_BLOCKS as _SB99, UTILITY_VER165_APIS as _U99, analyze_workspace_test_ids as _tid99
+                rst_tpl_res = post_json("/api/generate_inst_template_standalone", {
+                    "inst_name": "RST",
+                    "title_name": "Acoustic_SPL_Check",
+                    "dl_val": "55.0",
+                    "ul_val": "95.0",
+                    "project_name": "V99_ACOUSTIC",
+                    "station_name": "ACOUSTIC_TEST",
+                    "auto_sample_mode": True,
+                })
+                rst_xlsx_99 = rst_tpl_res.get("excel_path", "")
+                rst_has_ss99 = False
+                rst_inline99 = 0
+                if rst_xlsx_99 and os.path.isfile(rst_xlsx_99):
+                    with _zf99.ZipFile(rst_xlsx_99, "r") as z99:
+                        rst_has_ss99 = "xl/sharedStrings.xml" in z99.namelist()
+                        for zn in z99.namelist():
+                            if zn.startswith("xl/worksheets/sheet") and zn.endswith(".xml"):
+                                rst_inline99 += z99.read(zn).count(b't="inlineStr"')
+                sys_ini_99_path = os.path.join(rst_tpl_res.get("output_dir", ""), "System.ini")
+                sys_ini_99_txt = ""
+                if os.path.isfile(sys_ini_99_path):
+                    with open(sys_ini_99_path, "r", encoding="utf-8") as sf99:
+                        sys_ini_99_txt = sf99.read()
+                check(rst_tpl_res.get("status") == "ok"
+                      and (rst_tpl_res.get("audit_report") or {}).get("error_count") == 0
+                      and (rst_tpl_res.get("audit_report") or {}).get("warning_count") == 0
+                      and rst_has_ss99 and rst_inline99 == 0
+                      and "[Python]" in sys_ini_99_txt
+                      and "iPLAS_ConvertErrorCode=" in sys_ini_99_txt
+                      and "iPLAS_ShowDialog=" in sys_ini_99_txt
+                      and any(b.get("block_id") == "BLK_ACOUSTIC_TRUSTSYSTEM_RST" for b in _SB99)
+                      and len(_U99) >= 15,
+                      "v0.8.099 Acoustic (RST.dll) 儀器範本與積木產出 0 Error/0 Warning + NPOI sharedStrings.xml (0 inlineStr) + [Python]/iPLAS v2.0 INI 通過",
+                      f"has_ss={rst_has_ss99}, inline={rst_inline99}, ar={rst_tpl_res.get('audit_report')}")
+
+                ws_trap_99 = _ggm_v96("TRAP99", "MB")
+                ws_trap_99["_station_headers_a1"] = {"MB": "-01"}
+                ws_trap_99["stations"]["MB"] = [
+                    {"Index": "000", "Phase": "0", "Title": "0,Init,1", "Send": ':ShowISN,"10"', "Reply": "0", "ExecMode": "0", "Description": "PC#-#ISN", "TestID": "B7PL025"},
+                    {"Index": "001", "Phase": "", "Title": "", "Send": ":SfCheckRoute", "Reply": "0", "ExecMode": "8", "Description": "SFIS#-#Route", "TestID": "B7PL025"},
+                    {"Index": "002", "Phase": "1", "Title": "0,MIC Measure,1", "Send": "TCP1@diag mic 1", "Reply": "@#", "EndPrompt": "", "Prompt": "", "Ref": "$MIC_SPL", "Validation": "(MIC_SPL,%f,50,100)", "ExecMode": "1", "Description": "DUT#-#Mic SPL", "TestID": "ADOT009"},
+                    {"Index": "003", "Phase": "", "Title": "", "Send": ':CheckLimit,"*(MIC_SPL)","50","100","%f"', "Reply": "0", "ExecMode": "1", "Description": "DUT#-#Dup Check", "TestID": "ADOT009"},
+                    {"Index": "004", "Phase": "", "Title": "", "Send": "TCP1@wget http://1.2.3.4/ota.bin", "Reply": "@#", "EndPrompt": "", "Prompt": "", "ExecMode": "1", "Description": "DUT#-#Download OTA", "TestID": "IPIO01D"},
+                    {"Index": "005", "Phase": "97", "Title": "1,End,1", "Send": ':Disconnect,"UART"', "Reply": "0", "ExecMode": "3", "Description": "PC#-#End", "TestID": "B7PL025"},
+                ]
+                trap_res_99 = post_json("/api/re_audit", {"workspace": ws_trap_99})
+                trap_rep_99 = trap_res_99.get("report") or {}
+                trap_err_99 = "\n".join(trap_rep_99.get("errors") or [])
+                trap_warn_99 = "\n".join(trap_rep_99.get("warnings") or [])
+                check("Index_NNN" in trap_err_99
+                      and "SPC CSV" in trap_warn_99
+                      and "寬鬆 '@#'" in trap_warn_99,
+                      "v0.8.099 Script Doctor 實戰三地雷 (A1表頭 / 冗餘CheckLimit截斷SPC CSV / 裸奔Reply=@#) 精準攔截通過")
+
+                ws_op_99 = _ggm_v96("OP99", "MB")
+                ws_op_99["stations"]["MB"] = [
+                    {"Index": "000", "Phase": "1", "Title": "0,OP,1", "Send": ':ShowImageConfirmBox,"Check Red LED","OK"', "Description": "OP#-#Check Red LED", "TestID": "B7PL025"},
+                    {"Index": "001", "Phase": "", "Title": "", "Send": ':ShowConfirmBox,"Unplug Cable","OK"', "Description": "OP#-#Unplug Cable", "TestID": "B7PL025"},
+                ]
+                tid_op_99 = _tid99(ws_op_99, target_station="MB")
+                op_map_99 = {r["row_idx"]: r for r in tid_op_99["all_rows"]}
+                check(op_map_99[0]["reason_code"] == "generic_placeholder"
+                      and op_map_99[1]["row_status"] == "control_skip",
+                      "v0.8.099 OP 目視確認行對齊量測 TestID vs 動作引導保留 B7PL025 規則通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

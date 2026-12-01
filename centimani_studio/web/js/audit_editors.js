@@ -105,6 +105,7 @@ function _ensureIniSnapshots(ws) {
 function _getSystemIniSection(key) {
   if (/^SFIS_/i.test(key)) return 'SFIS';
   if (/^iPLAS_/i.test(key)) return 'iPLAS';
+  if (/^Python_/i.test(key)) return 'Python';
   if (/^CSVReport_/i.test(key)) return 'CSVReport';
   if (/^IpFinder_/i.test(key)) return 'IpFinder';
   return 'System';
@@ -119,6 +120,10 @@ function _describeSystemKey(k) {
     iPLAS_Enable: 'iPLAS 數據上傳開關',
     iPLAS_Site: 'iPLAS 廠區代碼',
     iPLAS_ProjectName: 'iPLAS 專案名稱',
+    iPLAS_ConvertErrorCode: 'Report 轉譯 SFIS ErrorCode (dbaccess2 v2.0)',
+    iPLAS_ShowDialog: '以彈窗顯示 iPLAS 檢查錯誤 (1=視窗, 0=Console)',
+    Python_Enable: '內嵌 Python 環境自動檢查與啟用',
+    Python_Remove: '強制清理本機內嵌 Python 目錄',
     DebugMode: '除錯模式 (1=免簽章調試, 0=正式量產)',
     DeviceSemaphore: '共用儀器信號量 (1=跨槽互斥, 0=多槽併發靠 SubDev 同步)',
     RobotMode: '機械手臂連動開關 (1=啟用自動手臂, 0=手動測試)',
@@ -707,10 +712,10 @@ function _renderSystemIniFullPageHtml(ws) {
   const curSite = String(sys.iPLAS_Site !== undefined ? sys.iPLAS_Site : 'DC').trim();
   const origSite = String(origSys.iPLAS_Site !== undefined ? origSys.iPLAS_Site : curSite).trim();
   const siteMod = (curSite !== origSite);
-  const advSysMod = siteMod || ['DeviceSemaphore', 'RobotMode', 'CSVReport_Enable', 'IpFinder_Enable', 'TestItemCodeFile'].some(k =>
+  const advSysMod = siteMod || ['DeviceSemaphore', 'RobotMode', 'CSVReport_Enable', 'IpFinder_Enable', 'iPLAS_ConvertErrorCode', 'iPLAS_ShowDialog', 'Python_Enable', 'TestItemCodeFile'].some(k =>
     String(sys[k] !== undefined ? sys[k] : '') !== String(origSys[k] !== undefined ? origSys[k] : (sys[k] !== undefined ? sys[k] : ''))
   );
-  const siteOptions = ['DC', 'PTB', 'PSZ', 'PCQ', 'PVN', 'PMX'];
+  const siteOptions = ['DC', 'PTB', 'PSZ', 'PCQ', 'CNS', 'PTSN', 'XD', 'PVN', 'PMX'];
   if (curSite && !siteOptions.includes(curSite)) siteOptions.unshift(curSite);
 
   const advChanged = ['SFIS_TSP', 'iPLAS_ProjectName', 'iPLAS_Site', 'RetryCount'].some(k =>
@@ -800,6 +805,9 @@ function _renderSystemIniFullPageHtml(ws) {
           ${mkSysCheckbox('RobotMode', '機械手臂自動模式 (RobotMode=1)', '勾選(1)=產線機械手臂連動；取消(0)=手動單站操作', '1', '0')}
           ${sys.CSVReport_Enable !== undefined ? mkSysCheckbox('CSVReport_Enable', '自動產出 CSV 報表', '勾選=每次測試自動產生 CSV 數據檔') : ''}
           ${sys.IpFinder_Enable !== undefined ? mkSysCheckbox('IpFinder_Enable', 'IpFinder 自動搜尋', '勾選=自動掃描區域網路待測物 IP') : ''}
+          ${mkSysCheckbox('iPLAS_ConvertErrorCode', 'iPLAS 自動轉譯 ErrorCode (dbaccess2 v2.0)', '勾選(1)=上傳前依 TestItemCode 轉換為 SFIS ErrorCode；取消(0)=保留原碼', '1', '0')}
+          ${mkSysCheckbox('iPLAS_ShowDialog', 'iPLAS 錯誤視窗提示 (iPLAS_ShowDialog=1)', '勾選(1)=以彈窗顯示檢查異常；取消(0)=僅輸出 Console', '1', '0')}
+          ${mkSysCheckbox('Python_Enable', '啟用內嵌 Python 環境 (Python_Enable=1)', '勾選(1)=自動檢查與掛載機側內嵌 Python；取消(0)=不啟用', '1', '0')}
           ${sys.TestItemCodeFile !== undefined ? mkSysText('System', 'TestItemCodeFile', '官方測項代碼表檔名', 165) : ''}
         </div>
       </details>

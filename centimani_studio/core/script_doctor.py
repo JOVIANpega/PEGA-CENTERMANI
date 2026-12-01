@@ -505,9 +505,16 @@ def audit_workspace(workspace):
 
     # Audit each Station Sheet
     all_inst_rows = workspace.get("instruments", [])
+    ws_headers_a1 = workspace.get("_station_headers_a1") or {}
     for st_name, steps in workspace.get("stations", {}).items():
         if not steps:
             continue
+        if st_name in ws_headers_a1:
+            a1_val = str(ws_headers_a1.get(st_name) or "").strip()
+            if not re.match(r"^Index_\d+$", a1_val):
+                errors.append(
+                    f"[{st_name} 第 1 列 A1] Station 表頭為 '{a1_val or '(空白)'}'，必須為 'Index_NNN' 格式（否則 Centimani 載入將報錯 '序列未包含項目'，一鍵修復可自動還原）"
+                )
 
         # Collect instruments mounted specifically to this station (from Instrument Sheet Col A 'Mount')
         mounted_insts = []
@@ -637,6 +644,8 @@ def audit_workspace(workspace):
             curr_block_locals = set()
             active_title_inst = ""
             dup_inst_suggested = False
+            validated_vars_in_block = set()
+            prev_transport_unisolated = False
 
             for item in b_steps:
                 idx = item["global_idx"]
@@ -667,6 +676,7 @@ def audit_workspace(workspace):
                 s_val = str(step.get("Validation", "")).strip()
                 s_wait = str(step.get("Waiting", "")).strip()
                 s_mode = str(step.get("ExecMode", "")).strip()
+                s_prompt = str(step.get("Prompt", "")).strip()
                 s_tid = str(step.get("TestID", "")).strip()
 
                 # Rule 8: Reply multi-condition syntax check (cannot mix && and ||; && clauses require @)
@@ -681,6 +691,19 @@ def audit_workspace(workspace):
                             warnings.append(
                                 f"[{st_name} 第 {r_num} 列] Reply 使用 '&&' 多條件時，每個子條件皆建議加上 '@' 前綴（例如 '@OK&&@PASS'）"
                             )
+
+                # Rule 8B: Loose '@#' reply trap without EndPrompt / Prompt / Validation protection
+                if not blk_is_paused and not blk_is_skipped and s_mode != "6":
+                    is_transport_cmd = ("@" in s_send and not s_send.startswith(":"))
+                    if s_reply == "@#" and not s_endp and not s_prompt and not s_val and is_transport_cmd:
+                        payload_low = s_send.split("@", 1)[1].strip().lower()
+                        is_harmless_cleanup = bool(re.match(r"^(?:rm\s|mkdir\s|cd\s|echo\s|\\r|\\n|$)", payload_low))
+                        is_risky_cmd = any(k in payload_low for k in ("wget ", "tftp ", "otaunpack", "flash", "burn", "diag "))
+                        if not is_harmless_cleanup and (is_risky_cmd or prev_transport_unisolated):
+                            warnings.append(
+                                f"[{st_name} 第 {r_num} 列] Reply 僅為寬鬆 '@#' 且缺少 EndPrompt / Prompt / Validation 保護（若指令異常或長下載未完成卻回傳 '#' 提示符，可能誤判 PASS）"
+                            )
+                    prev_transport_unisolated = bool(is_transport_cmd and not s_endp and not s_prompt)
 
                 # Rule 2: Index continuity
                 expected_idx = f"{idx:03d}"
@@ -970,6 +993,17 @@ def audit_workspace(workspace):
                         f"[{st_name} 第 {r_num} 列] 序列埠/命令列指令 '{s_send[:28]}...' 未設定 EndPrompt（如 # 或 >），設定後可縮短等待時間"
                     )
                 if ":CheckLimit" in s_send:
+                    m_cl_var = re.search(r'"\*\(([^)]+)\)"', s_send)
+                    if (
+                        m_cl_var
+                        and not blk_is_paused
+                        and not blk_is_skipped
+                        and s_mode != "6"
+                        and m_cl_var.group(1).strip().lower() in validated_vars_in_block
+                    ):
+                        warnings.append(
+                            f"[{st_name} 第 {r_num} 列] 同一 Title 區塊先前已透過 Ref+Validation 驗證 '{m_cl_var.group(1).strip()}'，緊接重複呼叫 :CheckLimit 實測會導致 Centimani 截斷該 @STEP 後續 SPC CSV 欄位（建議移除冗餘 :CheckLimit 或拆出獨立 Title）"
+                        )
                     ni6008_single_Check_streak += 1
                     if ni6008_single_Check_streak == 6:
                         suggestions.append(
@@ -977,6 +1011,10 @@ def audit_workspace(workspace):
                         )
                 else:
                     ni6008_single_Check_streak = 0
+
+                if not blk_is_paused and not blk_is_skipped and s_mode != "6" and s_val and not s_send.lower().startswith(":checklimit"):
+                    for v_chk in re.findall(r"\(\s*([A-Za-z0-9_]+)\s*,", s_val):
+                        validated_vars_in_block.add(v_chk.strip().lower())
 
                 # Rule 11: CmdConsole@ external .py existence & Station-scoped DUTs Parameter {N} index check
                 if s_mode != "6":
@@ -1050,6 +1088,7 @@ def audit_workspace(workspace):
         "尚未在 Global.ini 的",
         "未在 Global.ini [Scripts] 宣告的變數",
         "表頭為 'Index_",
+        "必須為 'Index_NNN'",
         "避免重複 Phase",
         "未呼叫 :ReleaseDevice",
         "缺少 Phase 97"
@@ -1384,9 +1423,21 @@ def auto_fix_workspace(workspace, user_choices=None):
                         })
 
     # 2. Repair each Station Sheet
+    ws_headers_a1 = workspace.get("_station_headers_a1")
     for st_name, steps in workspace.get("stations", {}).items():
         if not steps:
             continue
+        if isinstance(ws_headers_a1, dict) and st_name in ws_headers_a1:
+            old_a1 = str(ws_headers_a1.get(st_name) or "").strip()
+            if not re.match(r"^Index_\d+$", old_a1):
+                new_a1 = f"Index_{len(steps):03d}"
+                ws_headers_a1[st_name] = new_a1
+                fixed_logs.append(f"[{st_name} 第 1 列 A1] 表頭 '{old_a1}' 已修復為 '{new_a1}'（防止 Centimani 載入報錯 '序列未包含項目'）")
+                modified_cells.append({
+                    "sheet": st_name, "row": 1, "col_name": "Index",
+                    "old": old_a1, "new": new_a1,
+                    "note": "修復 Station Sheet A1 表頭為標準 Index_NNN 格式"
+                })
 
         blocks = _build_title_blocks(steps)
 
@@ -2003,6 +2054,19 @@ def insert_instrument_title_block(workspace, sheet_name, inst_name, title_name, 
                 _row(phase=phase_row0, title=t_header, inst="", sw="", send=f':ObtainSubDevice,"{inst_name}"', exec_mode="1", desc=f"PC#-#Obtain SubDevice {inst_name}"),
                 _row(send=':sDev.TCP_Transfer,"PING"', exec_mode="1", desc=f"INST#-#{clean_title} TCP Transfer"),
                 _row(send=":ReleaseSubDevice", exec_mode="3", desc=f"PC#-#Release SubDevice {inst_name}"),
+            ]
+        elif low_in == "rst":
+            workspace.setdefault("global_ini", {}).setdefault("Scripts", {}).setdefault("TS_Phase", "RECMIC")
+            dl = str(dl_val).strip() or "50.0"
+            ul = str(ul_val).strip() or "105.0"
+            block_rows = [
+                _row(phase=phase_row0, title=t_header, inst="", sw="", send=f':ObtainSubDevice,"{inst_name}"', exec_mode="1", desc=f"PC#-#Obtain TrustSystem SubDevice {inst_name}", tid="B7PL025"),
+                _row(send=':Utility.DFile,"ReturnData.txt"', exec_mode="1", desc="PC#-#Clear Previous ReturnData.txt", tid="B7PL025"),
+                _row(send=':sDev.Goto,"*$(TS_Phase),2000"', exec_mode="1", desc=f"Audio#-#Switch TrustSystem Phase ({clean_title})", tid="ADOT009"),
+                _row(send=':sDev.TSCommand,"Start,5000"', exec_mode="2:0", desc=f"Audio#-#Start TrustSystem Analysis ({clean_title})", tid="ADOT009"),
+                _row(send=':sDev.TSEnd,"10000"', exec_mode="2:0", desc="Audio#-#Wait TrustSystem ReturnData Complete", tid="ADOT009"),
+                _row(send=':Utility.CMD,"TrustSystem_Return_Tool.exe","ReturnData.txt","on"', ref="$TS_Level", val=f"(TS_Level,%f,{dl},{ul})", exec_mode="2:0", desc=f"Audio#-#Parse ReturnData & Check Limit ({dl}~{ul})", tid="IOSP126"),
+                _row(send=":ReleaseSubDevice", exec_mode="3", desc=f"PC#-#Release TrustSystem SubDevice {inst_name}", tid="B7PL025"),
             ]
         else:
             block_rows = [

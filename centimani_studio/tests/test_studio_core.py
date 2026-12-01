@@ -234,6 +234,88 @@ class TestCentimaniStudioCore(unittest.TestCase):
             self.assertIn("E8F4FD", str(fill_r4))
             wb_check.close()
 
+    def test_layer1_npoi_traps_acoustic_rst_and_ver165(self):
+        import zipfile
+        from core.golden_data import UTILITY_VER165_APIS, analyze_workspace_test_ids
+
+        ws = get_golden_mother(project_name="ACOUSTIC99", station_name="ACOUSTIC_TEST")
+        st = "ACOUSTIC_TEST"
+
+        # 1. Insert Acoustic RST.dll SubDevice block and verify 0 Error / 0 Warning
+        added = insert_instrument_title_block(ws, st, "RST", "MIC_SPL_Test", dl_val="55.0", ul_val="95.0")
+        self.assertGreaterEqual(added, 6)
+        sends = [r.get("Send", "") for r in ws["stations"][st]]
+        self.assertTrue(any(':ObtainSubDevice,"RST"' in s for s in sends))
+        self.assertTrue(any(":sDev.Goto" in s for s in sends))
+        self.assertTrue(any(':sDev.TSCommand,"Start,5000"' in s for s in sends))
+        self.assertTrue(any(':sDev.TSEnd,"10000"' in s for s in sends))
+        self.assertTrue(any(":ReleaseSubDevice" in s for s in sends))
+
+        auto_fix_workspace(ws)
+        rep_rst = audit_workspace(ws)
+        self.assertEqual(rep_rst["error_count"], 0)
+        self.assertEqual(rep_rst["warning_count"], 0)
+
+        # 2. Export and check NPOI compliance (sharedStrings.xml present, 0 inlineStr, all Station cells str + '@')
+        ws["stations"][st][1]["Reply"] = "@0.0.0.14a"
+        out_xlsx = os.path.join(self.tmp_dir, "Acoustic_RST.xlsx")
+        export_workspace_to_excel(ws, out_xlsx, active_sheet=st)
+        with zipfile.ZipFile(out_xlsx, "r") as z:
+            self.assertIn("xl/sharedStrings.xml", z.namelist())
+            for nm in z.namelist():
+                if nm.startswith("xl/worksheets/sheet") and nm.endswith(".xml"):
+                    self.assertNotIn(b't="inlineStr"', z.read(nm))
+        wb = openpyxl.load_workbook(out_xlsx)
+        ws_xl = wb[st]
+        for r in range(2, ws_xl.max_row + 1):
+            for c in range(1, 17):
+                cell = ws_xl.cell(row=r, column=c)
+                if cell.value is not None:
+                    self.assertIsInstance(cell.value, str)
+                    self.assertEqual(cell.number_format, "@")
+        wb.close()
+
+        # 3. Verify 3 new Script Doctor field-trap checks (A1 Index_NNN, redundant :CheckLimit SPC CSV trap, loose @# trap)
+        ws_trap = get_golden_mother(project_name="TRAP99", station_name="TRAP_ST")
+        ws_trap["_station_headers_a1"] = {"TRAP_ST": "-01"}
+        ws_trap["stations"]["TRAP_ST"] = [
+            {"Index": "000", "Phase": "0", "Title": "0,Init,1", "Send": ':ShowISN,"10"', "Reply": "0", "ExecMode": "0", "Description": "PC#-#ISN", "TestID": "B7PL025"},
+            {"Index": "001", "Phase": "", "Title": "", "Send": ":SfCheckRoute", "Reply": "0", "ExecMode": "8", "Description": "SFIS#-#Route", "TestID": "B7PL025"},
+            {"Index": "002", "Phase": "1", "Title": "0,SPC Trap Test,1", "Send": 'TCP1@diag mic 1', "Reply": "@#", "EndPrompt": "", "Ref": "$MIC_V", "Validation": "(MIC_V,%f,10,90)", "Prompt": "", "ExecMode": "1", "Description": "DUT#-#Mic1", "TestID": "ADOT009"},
+            {"Index": "003", "Phase": "", "Title": "", "Send": ':CheckLimit,"*(MIC_V)","10","90","%f"', "Reply": "0", "ExecMode": "1", "Description": "DUT#-#Dup Check", "TestID": "ADOT009"},
+            {"Index": "004", "Phase": "", "Title": "", "Send": 'TCP1@wget http://1.2.3.4/fw.bin', "Reply": "@#", "EndPrompt": "", "Prompt": "", "ExecMode": "1", "Description": "DUT#-#Download FW", "TestID": "IPIO01D"},
+            {"Index": "005", "Phase": "97", "Title": "1,End,1", "Send": ':Disconnect,"UART"', "Reply": "0", "ExecMode": "3", "Description": "PC#-#End", "TestID": "B7PL025"},
+        ]
+        rep_trap = audit_workspace(ws_trap)
+        err_txt = "\n".join(rep_trap["errors"])
+        warn_txt = "\n".join(rep_trap["warnings"])
+        self.assertIn("Index_NNN", err_txt)
+        self.assertIn("SPC CSV", warn_txt)
+        self.assertIn("寬鬆 '@#'", warn_txt)
+        auto_fix_workspace(ws_trap)
+        self.assertEqual(ws_trap["_station_headers_a1"]["TRAP_ST"], "Index_006")
+
+        # 4. Verify Ver1.65 APIs, INI [Python] + iPLAS v2.0 keys, and OP Visual vs Physical Confirmation TestID rule
+        self.assertGreaterEqual(len(UTILITY_VER165_APIS), 15)
+        self.assertTrue(any(row.get("Name") == "DAQ970A" for row in ws["instruments"]))
+        ini_out = os.path.join(self.tmp_dir, "ini_out")
+        sys_p, _ = sync_and_generate_inis(ws, "Acoustic_RST.xlsx", ini_out)
+        with open(sys_p, "r", encoding="utf-8") as sf:
+            sys_ini_txt = sf.read()
+        self.assertIn("[Python]", sys_ini_txt)
+        self.assertIn("iPLAS_ConvertErrorCode=", sys_ini_txt)
+        self.assertIn("iPLAS_ShowDialog=", sys_ini_txt)
+
+        ws_op = get_golden_mother(project_name="OPCHK", station_name="OP_ST")
+        ws_op["stations"]["OP_ST"] = [
+            {"Index": "000", "Phase": "1", "Title": "0,OP Checks,1", "Send": ':ShowImageConfirmBox,"Check Red LED","OK"', "Description": "OP#-#Check Red LED", "TestID": "B7PL025"},
+            {"Index": "001", "Phase": "", "Title": "", "Send": ':ShowConfirmBox,"Unplug Cable and UART","OK"', "Description": "OP#-#Unplug Cable and UART", "TestID": "B7PL025"},
+        ]
+        tid_res = analyze_workspace_test_ids(ws_op, target_station="OP_ST")
+        rows_by_idx = {r["row_idx"]: r for r in tid_res["all_rows"]}
+        self.assertEqual(rows_by_idx[0]["reason_code"], "generic_placeholder")
+        self.assertEqual(rows_by_idx[1]["row_status"], "control_skip")
+
 
 if __name__ == "__main__":
     unittest.main()

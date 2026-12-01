@@ -110,7 +110,7 @@ def get_golden_mother(project_name="NEW_PROJECT", station_name="MB"):
             {"Mount": "", "Name": "vnxRFSW", "Sub": "1", "ControlDLL": "vnxRFSWlib.dll", "Settings": ".\\device\\VNX_switch.dll", "Functions": "RFSW,gInfo,gName,initDev,getSwitch,setSwitch,getActive", "Version": "1.0.0.0", "Switch": "", "Desc": "Vaunix RF Switch (SubDevice)"},
             {"Mount": "", "Name": "HXTaudio", "Sub": "", "ControlDLL": "HXTaudio.dll", "Settings": "", "Functions": "Audio,HXTaudio1", "Version": "1.0.0.6", "Switch": "", "Desc": "HXT Audio Analyzer"},
             {"Mount": "", "Name": "SAu3751", "Sub": "", "ControlDLL": "SAu3751.dll", "Settings": "", "Functions": "Audio,RFPWR,FREQ,SMASK", "Version": "1.0.0.0", "Switch": "", "Desc": "Audio Analyzer SAu3751"},
-            {"Mount": "", "Name": "RST", "Sub": "", "ControlDLL": "RST.dll", "Settings": "C:\\TrustSystem13.0\\TrustSystem13.0.exe,TS 144011,Engineer,Engineer", "Functions": "RST", "Version": "1.0.0.2", "Switch": "", "Desc": "Acoustic TrustSystem RST"},
+            {"Mount": "", "Name": "RST", "Sub": "1", "ControlDLL": "RST.dll", "Settings": "C:\\TrustSystem13.0\\TrustSystem13.0.exe,TS 144011,Engineer,Engineer", "Functions": "RST", "Version": "1.0.0.2", "Switch": "", "Desc": "Acoustic TrustSystem RST"},
             {"Mount": "", "Name": "FC6000", "Sub": "", "ControlDLL": "FCPM6000.dll", "Settings": "FCPM-6000RC,1,500", "Functions": "AirTest,PwrRG,FcRG,rFreq,rPwr,rVol,rFrPw,List,gIP,Rst,CHECK", "Version": "1.0.1.10", "Switch": "", "Desc": "Fukuda Air Leak Tester FC6000"},
             {"Mount": "", "Name": "FM480", "Sub": "", "ControlDLL": "FM480.dll", "Settings": "", "Functions": "AirTest,FSCAN", "Version": "1.0.1.0", "Switch": "", "Desc": "Flow Meter FM480"},
             {"Mount": "", "Name": "DIO6509", "Sub": "", "ControlDLL": "DigitIO6509.dll", "Settings": "", "Functions": "DIO,IOswitch", "Version": "1.0.0.0", "Switch": "", "Desc": "NI PCI-6509 Digital I/O"},
@@ -124,7 +124,8 @@ def get_golden_mother(project_name="NEW_PROJECT", station_name="MB"):
             {"Mount": "", "Name": "ScpiController", "Sub": "1", "ControlDLL": "SCPI_Controller.dll", "Settings": "GPIB,*$(GPIB_SCPI),6811B", "Functions": "OnOff", "Version": "1.0.0.0", "Switch": "", "Desc": "GPIB SCPI Controller"},
             {"Mount": "", "Name": "Keithley2380", "Sub": "", "ControlDLL": "Keithley2380.dll", "Settings": "GPIB,*$(GPIB_2380),2380", "Functions": "E-Load", "Version": "1.0.0.0", "Switch": "", "Desc": "Keithley 2380 Electronic Load"},
             {"Mount": "", "Name": "Keithley2700", "Sub": "1", "ControlDLL": "MDA2700.dll", "Settings": "GPIB,*$(GPIB_2700),1", "Functions": "Voltage,Current,Relay", "Version": "1.0.0.1", "Switch": "", "Desc": "Keithley 2700 Data Acquisition"},
-            {"Mount": "", "Name": "Transmitter1", "Sub": "1", "ControlDLL": "VirtualTransmitter.dll", "Settings": "Transmitter1,192.168.1.11,2323", "Functions": "TCP_Transfer", "Version": "1.0.0.2", "Switch": "", "Desc": "Virtual Transmitter TCP"}
+            {"Mount": "", "Name": "Transmitter1", "Sub": "1", "ControlDLL": "VirtualTransmitter.dll", "Settings": "Transmitter1,192.168.1.11,2323", "Functions": "TCP_Transfer", "Version": "1.0.0.2", "Switch": "", "Desc": "Virtual Transmitter TCP"},
+            {"Mount": "", "Name": "DAQ970A", "Sub": "", "ControlDLL": "DAQ970A.dll", "Settings": "USB,USB0::0x2A8D::0x5101::MY58005778::INSTR", "Functions": "DAQ,FREQ,AC,DC,CAC,CDC", "Version": "1.0.0.0", "Switch": "", "Desc": "Keysight DAQ970A Data Acquisition (Ver1.65)"}
         ],
         "stations": {
             station_name: []
@@ -771,6 +772,23 @@ STANDARD_BLOCKS = [
         ]
     },
     {
+        "block_id": "BLK_ACOUSTIC_TRUSTSYSTEM_RST",
+        "category": "06. LED / 音訊 / 感測器 / RF 測試 (Peripherals & RF)",
+        "name": "Acoustic TrustSystem 聲學分析 (RST.dll 四段式)",
+        "description": "09. ACOUSTIC 實戰架構：透過 Sub=1 RST.dll 以背景無 UI 模式驅動 TrustSystem 13.0，執行 :ObtainSubDevice -> :sDev.Goto -> :sDev.TSCommand -> :sDev.TSEnd -> ReturnData.txt 解析與 :ReleaseSubDevice。",
+        "default_phase": "9",
+        "required_globals": {"Settings": {}, "Scripts": {"TS_Phase": "RECMIC"}},
+        "steps": [
+            {"Phase": "9", "Title": "0,Acoustic TrustSystem Test,3", "Marco": "", "Instrument": "", "Switch": "", "Send": ':ObtainSubDevice,"RST"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "1", "Description": "PC#-#Obtain TrustSystem SubDevice RST", "TestID": "B7PL025"},
+            {"Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ':Utility.DFile,"ReturnData.txt"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "1", "Description": "PC#-#Delete Old ReturnData.txt", "TestID": "B7PL025"},
+            {"Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ':sDev.Goto,"*$(TS_Phase),2000"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "1", "Description": "Audio#-#Switch TrustSystem Phase", "TestID": "ADOT009"},
+            {"Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ':sDev.TSCommand,"Start,5000"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "2:0", "Description": "Audio#-#Run TrustSystem Analysis", "TestID": "ADOT009"},
+            {"Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ':sDev.TSEnd,"10000"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "2:0", "Description": "Audio#-#Wait TrustSystem Complete", "TestID": "ADOT009"},
+            {"Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ':Utility.CMD,"TrustSystem_Return_Tool.exe","ReturnData.txt","on"', "Reply": "", "EndPrompt": "", "Ref": "$TS_SPL", "Validation": "(TS_SPL,%f,50.0,105.0)", "Prompt": "", "Waiting": "5000", "ExecMode": "2:0", "Description": "Audio#-#Parse ReturnData SPL Value", "TestID": "IOSP126"},
+            {"Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ":ReleaseSubDevice", "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "3", "Description": "PC#-#Release TrustSystem SubDevice RST", "TestID": "B7PL025"}
+        ]
+    },
+    {
         "block_id": "BLK_PHASE97_TEARDOWN",
         "category": "97. 強制安全收尾 (Phase 97 End Test)",
         "name": "Phase 97 強制斷電、治具抬起與資源釋放",
@@ -800,6 +818,29 @@ STANDARD_BLOCKS = [
             {"Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ":CloseMessage", "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "3", "Description": "PC#-#Close FAIL Prompt", "TestID": "B7PL025"}
         ]
     }
+]
+
+
+# Centimani Ver1.65 UtilityLibrary extension reference (v1.61~v1.65)
+UTILITY_VER165_APIS = [
+    {"api": "FINDCOM", "params": "—", "desc": "取得當下 COM port 清單 (以 '-' 區隔)"},
+    {"api": "DIFFCOM", "params": "0:COM_list", "desc": "與輸入 COM list 對比找出熱插拔新增/移除的 COM"},
+    {"api": "GETCOM", "params": "0:Port_#0001.Hub_#0001, [1:ChildNum]", "desc": "依 USB Port&Hub 取得 COM port"},
+    {"api": "GetChainCOM", "params": "0:PortChain([1-1-4]), [1:ChildNum]", "desc": "依 USB Port Chain 取得 COM port"},
+    {"api": "GetDevID", "params": "0:PortChain([1-1-4]), 1:ChildKeyword", "desc": "取得子裝置對應之 Parent Device ID (v1.63+)"},
+    {"api": "IMEIAPI", "params": "0:Type(gIMEI/veyIMEI), 1:IMEI", "desc": "生成 15 碼 IMEI Check digit 或檢驗 15 碼 IMEI (v1.65+)"},
+    {"api": "2Float", "params": "0:Data, 1:Decimals, [2:Divisor]", "desc": "數值轉小數點後 N 位（含除數參數，v1.62~v1.63）"},
+    {"api": "sChkSum", "params": "0:Type(MD5/SHA256/CRC32/CRC16MBHL/CRC16MBLH), 1:String", "desc": "字串校驗碼計算（含 Modbus CRC16）"},
+    {"api": "GenDT", "params": "0:Format, [1:UTC]", "desc": "取得標準日期時間字串"},
+    {"api": "DiffDT", "params": "0:Format, [1:UTC], 2:MinuendDateTime", "desc": "計算時間差（秒）"},
+    {"api": "LPAD", "params": "0:Data, 1:TotalWidth, 2:Padding", "desc": "字串向左補齊字元"},
+    {"api": "RPAD", "params": "0:Data, 1:TotalWidth, 2:Padding", "desc": "字串向右補齊字元"},
+    {"api": "MATH", "params": "0:Type(MAX/MIN/AVG/Median/Mode/STDEV), 1:Input, 2:Split, [3:ABS]", "desc": "串列數值統計計算"},
+    {"api": "CRTDIR", "params": "0:Path", "desc": "建立指定資料夾"},
+    {"api": "LSDIR", "params": "0:Path, 1:KeyWord, [2:Index]", "desc": "依時間排序列出目錄內符合檔名"},
+    {"api": "ExFile", "params": "0:FilePath", "desc": "檢查檔案是否存在並回傳 File Size"},
+    {"api": "AHCONV", "params": "0:Type(A2H/H2A), 1:Source", "desc": "ASCII 與 16 進制字串互轉"},
+    {"api": "UUID", "params": "—", "desc": "產生 32 碼隨機 UUID"},
 ]
 
 
@@ -1187,11 +1228,21 @@ _STOP_KEYWORDS = {
 }
 
 
-def _is_control_send(send_str):
+def _is_control_send(send_str, desc_str="", title_str=""):
     s = (send_str or "").strip().lower()
     if not s:
         return False
-    return any(s.startswith(p) for p in _CONTROL_SEND_PREFIXES)
+    if any(s.startswith(p) for p in _CONTROL_SEND_PREFIXES):
+        return True
+    # §28.4 Rule 5: ShowConfirmBox/ShowImageConfirmBox for physical operator guidance (plug/unplug/place/remove NFC/cable)
+    # uses generic placeholder (B7PL025); visual/audio confirmations (LED/MIC/Speaker/Sound/Color) match measurement TestIDs.
+    if s.startswith((":showconfirmbox", ":showimageconfirmbox")):
+        ctx_low = f"{desc_str or ''} {title_str or ''} {send_str or ''}".lower()
+        is_meas_confirm = any(k in ctx_low for k in ("led", "mic", "spk", "speaker", "sound", "audio", "color", "light", "display", "lcd", "燈", "音", "螢幕", "畫面"))
+        is_action_guide = any(k in ctx_low for k in ("unplug", "plug", "remove", "place", "insert", "cable", "nfc", "jig", "fixture", "拔", "插", "放", "移除"))
+        if is_action_guide and not is_meas_confirm:
+            return True
+    return False
 
 
 _TRANSPORT_ONLY_TOKENS = {"uart", "serial", "com", "adb", "ssh", "telnet", "cmd", "console"}
@@ -1595,7 +1646,7 @@ def analyze_workspace_test_ids(workspace, target_station=""):
 
             total_checked += 1
             st_stat["total"] += 1
-            is_ctrl = _is_control_send(send)
+            is_ctrl = _is_control_send(send, desc, title)
             import re
             tid_valid_fmt = bool(re.match(r"^[A-Z0-9]{7}$", tid))
             cur_item = cat_map.get(tid) if tid_valid_fmt else None

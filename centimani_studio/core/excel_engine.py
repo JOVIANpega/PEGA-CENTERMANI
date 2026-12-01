@@ -297,7 +297,7 @@ def _apply_station_header_tooltips(ws_st, preserved_dvs=None):
 
 
 def _write_station_sheet_contents(ws_st, steps, fixed_cell_map, preserved_dvs=None):
-    """Writes a 16-column Station sheet consistently across In-Place and Brand-New exports, preserving hidden rows and writing Col 17 (0-based Title LocalStepIndex)."""
+    """Writes a 16-column Station sheet consistently (all values forced to str to prevent NPOI Double cast errors)."""
     total_steps = len(steps)
     ws_st.append([f"Index_{total_steps:03d}"] + STATION_HEADERS_16[1:])
     local_offset = 0
@@ -306,7 +306,7 @@ def _write_station_sheet_contents(ws_st, steps, fixed_cell_map, preserved_dvs=No
         if idx > 0 and str(step.get("Title") or "").strip():
             local_offset = 0
         row_vals = [
-            step.get(h, "") if (step.get(h, "") is not None and str(step.get(h, "")) != "") else None
+            str(step.get(h, "")) if (step.get(h, "") is not None and str(step.get(h, "")) != "") else None
             for h in STATION_HEADERS_16
         ] + [local_offset]
         ws_st.append(row_vals)
@@ -314,23 +314,23 @@ def _write_station_sheet_contents(ws_st, steps, fixed_cell_map, preserved_dvs=No
         if step.get("_hidden"):
             ws_st.row_dimensions[idx + 2].hidden = True
     row_visuals = compute_station_row_visuals(steps)
-    apply_sheet_formatting(ws_st, is_station=True, fixed_cell_map=fixed_cell_map, row_visuals=row_visuals)
+    apply_sheet_formatting(ws_st, is_station=True, fixed_cell_map=fixed_cell_map, row_visuals=row_visuals, force_text_format=True)
     _apply_station_header_tooltips(ws_st, preserved_dvs=preserved_dvs)
 
 
 def _write_marco_sheet_contents(ws_m, m_steps, fixed_cell_map):
-    """Writes an 11-column Marco subroutine sheet consistently, preserving hidden rows."""
+    """Writes an 11-column Marco subroutine sheet consistently (all values forced to str, Text '@' format)."""
     ws_m.append([f"Index_{len(m_steps)}"] + MARCO_HEADERS_11[1:])
     for idx, step in enumerate(m_steps):
         step["Index"] = f"{idx:02d}"
         row_vals = [
-            step.get(h, "") if (step.get(h, "") is not None and str(step.get(h, "")) != "") else None
+            str(step.get(h, "")) if (step.get(h, "") is not None and str(step.get(h, "")) != "") else None
             for h in MARCO_HEADERS_11
         ]
         ws_m.append(row_vals)
         if step.get("_hidden"):
             ws_m.row_dimensions[idx + 2].hidden = True
-    apply_sheet_formatting(ws_m, is_station=False, fixed_cell_map=fixed_cell_map)
+    apply_sheet_formatting(ws_m, is_station=False, fixed_cell_map=fixed_cell_map, force_text_format=True)
 
 
 def _read_bounded_rows(ws_sheet, max_col=17, max_empty_streak=50, hard_limit=5000, include_hidden=False):
@@ -358,8 +358,8 @@ def _read_bounded_rows(ws_sheet, max_col=17, max_empty_streak=50, hard_limit=500
     return (rows, hidden_flags) if include_hidden else rows
 
 
-def apply_sheet_formatting(ws, is_station=False, fixed_cell_map=None, row_visuals=None):
-    """Applies Calibri 11, wrap_text=True, borders, auto-fit column widths, ExecMode 4:P,F pastel coding, SFIS pink font, and highlights."""
+def apply_sheet_formatting(ws, is_station=False, fixed_cell_map=None, row_visuals=None, force_text_format=False):
+    """Applies Calibri 11, wrap_text=True, borders, auto-fit column widths, Text '@' format on Centimani script sheets, and highlights."""
     fixed_cell_map = fixed_cell_map or {}
     row_visuals = row_visuals or []
     fill_cache = {}
@@ -406,6 +406,9 @@ def apply_sheet_formatting(ws, is_station=False, fixed_cell_map=None, row_visual
             if cell.comment and getattr(cell.comment, "author", "") == "ScriptDoctor":
                 cell.comment = None
             cell.border = BORDER_THIN
+            if (is_station or force_text_format) and cell.value is not None:
+                # Centimani Station/Marco sheets must use Text '@' format so leading '@' (e.g. @0.0.0.14a) is never parsed as Excel spill formula
+                cell.number_format = "@"
             if r_idx == 1:
                 cell.font = FONT_HEADER
                 cell.fill = FILL_HEADER
@@ -527,6 +530,160 @@ def _safe_load_workbook(path, data_only=False):
                 zout.writestr(item, data)
         tmp_buf.seek(0)
         return openpyxl.load_workbook(tmp_buf, data_only=data_only)
+
+
+def _convert_xlsx_inline_str_to_shared_strings(xlsx_path):
+    """
+    Converts any openpyxl `t="inlineStr"` cells inside an .xlsx archive to standard `t="s"` + `xl/sharedStrings.xml`.
+    Centimani uses .NET NPOI which reads `inlineStr` cells as empty (causing "No any DUT is set").
+    """
+    from xml.etree import ElementTree as ET
+
+    MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    CT_NS = "http://schemas.openxmlformats.org/package/2006/content-types"
+    PR_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
+    XML_SPACE_ATTR = "{http://www.w3.org/XML/1998/namespace}space"
+
+    with zipfile.ZipFile(xlsx_path, "r") as zin:
+        names = zin.namelist()
+        sheet_names = [n for n in names if n.startswith("xl/worksheets/sheet") and n.endswith(".xml")]
+        has_shared = "xl/sharedStrings.xml" in names
+        need_fix = not has_shared
+        sheet_bytes = {}
+        for n in sheet_names:
+            raw = zin.read(n)
+            sheet_bytes[n] = raw
+            if b't="inlineStr"' in raw:
+                need_fix = True
+        if not need_fix:
+            return
+        file_data = {n: sheet_bytes[n] if n in sheet_bytes else zin.read(n) for n in names}
+
+    shared_strings = []
+    string_index = {}
+    sst_root = None
+
+    def _add_shared(val):
+        if val in string_index:
+            return string_index[val]
+        idx = len(shared_strings)
+        shared_strings.append(val)
+        string_index[val] = idx
+        return idx
+
+    if has_shared:
+        sst_root = ET.fromstring(file_data["xl/sharedStrings.xml"])
+        for si in sst_root.findall(f"{{{MAIN_NS}}}si"):
+            txt = "".join(t.text for t in si.iter(f"{{{MAIN_NS}}}t") if t.text)
+            idx = len(shared_strings)
+            shared_strings.append(txt)
+            if txt not in string_index:
+                string_index[txt] = idx
+    else:
+        sst_root = ET.Element(f"{{{MAIN_NS}}}sst", {"count": "0", "uniqueCount": "0"})
+
+    old_count = len(shared_strings)
+    ET.register_namespace("", MAIN_NS)
+    ET.register_namespace("r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships")
+    ET.register_namespace("mc", "http://schemas.openxmlformats.org/markup-compatibility/2006")
+    ET.register_namespace("x14ac", "http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac")
+
+    any_inline_changed = False
+    for s_name in sheet_names:
+        if b't="inlineStr"' not in file_data[s_name]:
+            continue
+        tree = ET.fromstring(file_data[s_name])
+        changed = False
+        for c in tree.iter(f"{{{MAIN_NS}}}c"):
+            if c.get("t") == "inlineStr":
+                is_elem = c.find(f"{{{MAIN_NS}}}is")
+                val = ""
+                if is_elem is not None:
+                    val = "".join(t.text for t in is_elem.iter(f"{{{MAIN_NS}}}t") if t.text)
+                    c.remove(is_elem)
+                existing_v = c.find(f"{{{MAIN_NS}}}v")
+                if existing_v is not None:
+                    c.remove(existing_v)
+                v = ET.SubElement(c, f"{{{MAIN_NS}}}v")
+                v.text = str(_add_shared(val))
+                c.set("t", "s")
+                changed = True
+        if changed:
+            any_inline_changed = True
+            file_data[s_name] = ET.tostring(tree, encoding="utf-8", xml_declaration=True)
+
+    if any_inline_changed or not has_shared:
+        for new_s in shared_strings[old_count:]:
+            si = ET.SubElement(sst_root, f"{{{MAIN_NS}}}si")
+            t = ET.SubElement(si, f"{{{MAIN_NS}}}t")
+            t.text = new_s
+            if new_s.startswith((" ", "\t", "\n", "\r")) or new_s.endswith((" ", "\t", "\n", "\r")):
+                t.set(XML_SPACE_ATTR, "preserve")
+        sst_root.set("count", str(len(shared_strings)))
+        sst_root.set("uniqueCount", str(len(shared_strings)))
+        file_data["xl/sharedStrings.xml"] = ET.tostring(sst_root, encoding="utf-8", xml_declaration=True)
+
+    if not has_shared:
+        if "[Content_Types].xml" in file_data:
+            ET.register_namespace("", CT_NS)
+            ct_root = ET.fromstring(file_data["[Content_Types].xml"])
+            has_ct = any(
+                ov.get("PartName") == "/xl/sharedStrings.xml"
+                for ov in ct_root.findall(f"{{{CT_NS}}}Override")
+            )
+            if not has_ct:
+                ET.SubElement(
+                    ct_root,
+                    f"{{{CT_NS}}}Override",
+                    {
+                        "PartName": "/xl/sharedStrings.xml",
+                        "ContentType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml",
+                    },
+                )
+                file_data["[Content_Types].xml"] = ET.tostring(ct_root, encoding="utf-8", xml_declaration=True)
+
+        rels_key = "xl/_rels/workbook.xml.rels"
+        ss_rel_type = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings"
+        if rels_key in file_data:
+            ET.register_namespace("", PR_NS)
+            rel_root = ET.fromstring(file_data[rels_key])
+            has_rel = any(r.get("Type") == ss_rel_type for r in rel_root.findall(f"{{{PR_NS}}}Relationship"))
+            if not has_rel:
+                used_ids = {r.get("Id", "") for r in rel_root.findall(f"{{{PR_NS}}}Relationship")}
+                rid_n = len(used_ids) + 1
+                while f"rId{rid_n}" in used_ids:
+                    rid_n += 1
+                ET.SubElement(
+                    rel_root,
+                    f"{{{PR_NS}}}Relationship",
+                    {"Id": f"rId{rid_n}", "Type": ss_rel_type, "Target": "sharedStrings.xml"},
+                )
+                file_data[rels_key] = ET.tostring(rel_root, encoding="utf-8", xml_declaration=True)
+
+    tmp_buf = io.BytesIO()
+    with zipfile.ZipFile(tmp_buf, "w", zipfile.ZIP_DEFLATED) as zout:
+        for name, data in file_data.items():
+            zout.writestr(name, data)
+    with open(xlsx_path, "wb") as fout:
+        fout.write(tmp_buf.getvalue())
+
+
+def _save_workbook_npoi_safe(wb, output_excel_path, log_prefix="export_workspace_to_excel"):
+    """Saves workbook with timestamped PermissionError fallback and normalizes inlineStr -> sharedStrings.xml for Centimani NPOI."""
+    actual_output_path = output_excel_path
+    try:
+        wb.save(output_excel_path)
+    except (PermissionError, IOError) as pe:
+        ts = datetime.datetime.now().strftime("%H%M%S")
+        dir_name = os.path.dirname(output_excel_path)
+        base_name = os.path.basename(output_excel_path)
+        name_no_ext, ext = os.path.splitext(base_name)
+        fallback_path = os.path.join(dir_name, f"{name_no_ext}_{ts}{ext}")
+        print(f"[{log_prefix}] {output_excel_path} locked ({pe}), saving to fallback: {fallback_path}")
+        wb.save(fallback_path)
+        actual_output_path = fallback_path
+    _convert_xlsx_inline_str_to_shared_strings(actual_output_path)
+    return actual_output_path
 
 
 def export_workspace_to_excel(workspace, output_excel_path, active_sheet=None):
@@ -698,20 +855,7 @@ def export_workspace_to_excel(workspace, output_excel_path, active_sheet=None):
                 apply_sheet_formatting(wb[s_other], is_station=False)
 
         _set_active_worksheet(wb, workspace, active_sheet)
-
-        actual_output_path = output_excel_path
-        try:
-            wb.save(output_excel_path)
-        except (PermissionError, IOError) as pe:
-            ts = datetime.datetime.now().strftime("%H%M%S")
-            dir_name = os.path.dirname(output_excel_path)
-            base_name = os.path.basename(output_excel_path)
-            name_no_ext, ext = os.path.splitext(base_name)
-            fallback_path = os.path.join(dir_name, f"{name_no_ext}_{ts}{ext}")
-            print(f"[export_workspace_to_excel in-place] {output_excel_path} locked ({pe}), saving to fallback: {fallback_path}")
-            wb.save(fallback_path)
-            actual_output_path = fallback_path
-        return actual_output_path
+        return _save_workbook_npoi_safe(wb, output_excel_path, log_prefix="export_workspace_to_excel in-place")
 
     # BRAND-NEW MOTHER TEMPLATE GENERATION MODE
     wb = openpyxl.Workbook()
@@ -768,22 +912,7 @@ def export_workspace_to_excel(workspace, output_excel_path, active_sheet=None):
         _write_marco_sheet_contents(ws_m, m_steps, sheet_fixed_map.get(m_name, {}))
 
     _set_active_worksheet(wb, workspace, active_sheet)
-
-    # 防禦性存檔：若檔案被 Excel 鎖定引發 PermissionError，自動以時間戳備援檔名保存
-    actual_output_path = output_excel_path
-    try:
-        wb.save(output_excel_path)
-    except (PermissionError, IOError) as pe:
-        ts = datetime.datetime.now().strftime("%H%M%S")
-        dir_name = os.path.dirname(output_excel_path)
-        base_name = os.path.basename(output_excel_path)
-        name_no_ext, ext = os.path.splitext(base_name)
-        fallback_path = os.path.join(dir_name, f"{name_no_ext}_{ts}{ext}")
-        print(f"[export_workspace_to_excel] {output_excel_path} locked ({pe}), saving to fallback: {fallback_path}")
-        wb.save(fallback_path)
-        actual_output_path = fallback_path
-
-    return actual_output_path
+    return _save_workbook_npoi_safe(wb, output_excel_path, log_prefix="export_workspace_to_excel")
 
 
 def import_excel_to_workspace(xlsx_path):
@@ -858,6 +987,7 @@ def import_excel_to_workspace(xlsx_path):
 
         if "phase" in headers_low:
             # 16-Column Station Sheet (case-insensitive to preserve legacy lowercase 'phase' sheets)
+            ws_data.setdefault("_station_headers_a1", {})[s_name] = headers[0] if headers else ""
             if first_station is None:
                 first_station = s_name
             step_list = []

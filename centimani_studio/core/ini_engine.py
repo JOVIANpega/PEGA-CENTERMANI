@@ -144,7 +144,7 @@ def sync_and_generate_inis(workspace, excel_filename, output_dir, skip_tic_copy=
                 ):
                     if re.search(r"(?m)^StationName=.*$", raw_sys):
                         raw_sys = re.sub(r"(?m)^StationName=.*$", "StationName=", raw_sys)
-                for k_ov in ("DebugMode", "RetryCount", "DeviceSemaphore", "RobotMode", "IndividualScanBarCode", "CSVReport_Enable", "IpFinder_Enable", "TestItemCodeFile", "StationList", "StationName", "SFIS_Enable", "SFIS_AutoLogin", "SFIS_LoginID", "SFIS_GetDateISN", "SFIS_SkipSaveResultOnFail", "SFIS_LinkIPLAS", "SFIS_WebLink", "SFIS_TSP", "iPLAS_Enable", "iPLAS_Site", "iPLAS_ProjectName"):
+                for k_ov in ("DebugMode", "RetryCount", "DeviceSemaphore", "RobotMode", "IndividualScanBarCode", "CSVReport_Enable", "IpFinder_Enable", "TestItemCodeFile", "StationList", "StationName", "SFIS_Enable", "SFIS_AutoLogin", "SFIS_LoginID", "SFIS_GetDateISN", "SFIS_SkipSaveResultOnFail", "SFIS_LinkIPLAS", "SFIS_WebLink", "SFIS_TSP", "iPLAS_Enable", "iPLAS_Site", "iPLAS_ProjectName", "iPLAS_ConvertErrorCode", "iPLAS_ShowDialog", "Python_Enable", "Python_Remove"):
                     if k_ov in sys_cfg and str(sys_cfg[k_ov]).strip() != "":
                         v_ov = str(sys_cfg[k_ov]).strip()
                         if re.search(rf"(?m)^{re.escape(k_ov)}=.*$", raw_sys):
@@ -255,6 +255,12 @@ def sync_and_generate_inis(workspace, excel_filename, output_dir, skip_tic_copy=
             "iPLAS_EncryptedZip=0",
             "iPLAS_SkipErrorCode=BSFO14;BSFO75;OTCH013",
             f"iPLAS_Site={sys_cfg.get('iPLAS_Site', 'DC')}",
+            f"iPLAS_ConvertErrorCode={sys_cfg.get('iPLAS_ConvertErrorCode', '1')}",
+            f"iPLAS_ShowDialog={sys_cfg.get('iPLAS_ShowDialog', '0')}",
+            "",
+            "[Python]",
+            f"Python_Enable={sys_cfg.get('Python_Enable', '0')}",
+            f"Python_Remove={sys_cfg.get('Python_Remove', '0')}",
             "",
             "[YRsetting]",
             "Auto_Clear=1",
