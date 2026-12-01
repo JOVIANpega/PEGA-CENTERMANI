@@ -4076,9 +4076,11 @@ def run_all_verifications():
                           and "codeTag: 'MATH'" in cb_100_src
                           and "background:#DDD6FE" in cb_100_src
                           and "bb-code-inline" in cb_100_src
-                          and "bb-card-summary" in cb_100_src
-                          and "bb-adv-corner" in cb_100_src,
-                          "v0.8.103 精簡 2~4 碼積木代碼 + 飽和淺紫底 #DDD6FE + 方案 2 卡片排版檢查通過")
+                          and "bb-adv-corner" in cb_100_src
+                          and "bb-card-summary" not in cb_100_src
+                          and "Math.round(112 * appScale)" in cb_100_src
+                          and "bbRender()" in fg_102_src,
+                          "v0.8.104 右欄積木去多餘文字對齊左欄外觀 + 蛇形欄寬隨字體比例縮放 + 2~4碼代碼與淺紫底檢查通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

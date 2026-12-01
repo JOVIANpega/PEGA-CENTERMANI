@@ -332,10 +332,14 @@ function applyLoadedSettings(s) {
     }
   }
 
-  // 若目前正在瀏覽導覽頁，即時套用新字體大小重繪
+  // 若目前正在瀏覽導覽頁或 0->1 積木拖曳區，即時套用新字體大小重繪
   const fgEl = document.getElementById('panelFlowGuide');
   if (fgEl && fgEl.style.display === 'block' && PENDING_FLOW_TARGET && PENDING_FLOW_TARGET.tab) {
     renderFlowGuidePage(PENDING_FLOW_TARGET.tab);
+  }
+  const bbRoot = document.getElementById('createBlockBuilderRoot');
+  if (bbRoot && typeof bbRender === 'function') {
+    bbRender();
   }
 }
 

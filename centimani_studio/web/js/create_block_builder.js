@@ -749,8 +749,6 @@
         .bb-poker-card.is-red .bb-code-inline { background:#FEE2E2; border-color:#FECACA; color:#991B1B; }
         .bb-poker-card.is-adv .bb-code-inline { background:#F5F3FF; border-color:#A78BFA; color:#4C1D95; }
         .bb-adv-corner { position:absolute; top:3px; right:4px; font-family:Consolas, monospace; font-size:0.70rem; font-weight:900; color:#FFFFFF; background:#6D28D9; padding:0 4px; border-radius:4px; line-height:1.25; }
-        .bb-card-summary { font-family:Consolas, "Microsoft JhengHei UI", monospace; font-size:0.72rem; color:#475569; max-width:96%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.2; }
-        .bb-poker-card.is-adv .bb-card-summary { color:#4C1D95; }
         .bb-poker-card.is-fixed { filter:grayscale(100%); background:#E2E8F0 !important; border:1.5px dashed #94A3B8 !important; border-top:4px solid #64748B !important; opacity:0.86; }
         .bb-poker-card.is-fixed:hover { filter:grayscale(25%); background:#F1F5F9 !important; opacity:1; }
         .bb-poker-card.drag-over-card { outline:2.5px dashed #2563EB; background:#DBEAFE !important; transform:scale(1.04); }
@@ -2098,8 +2096,9 @@
       const isGrp = item.kind === 'group';
       const ic = item.config || {};
       const chs = isGrp && Array.isArray(ic.children) ? ic.children : [];
-      const sn = isGrp ? `群組 (${chs.length}塊)` : String(meta.shortName || item.kind);
-      const fSize = sn.length >= 5 ? '0.73rem' : '0.86rem';
+      const sn = String(meta.shortName || item.kind);
+      const fSize = sn.length >= 5 ? '0.76rem' : '0.86rem';
+      const titleColor = isGrp ? '#92400E' : (isRed ? '#991B1B' : (meta.tier === 'advanced' ? '#3B0764' : '#0F172A'));
       const isP0 = (item.kind === 'sfis_route' && ic.use_phase0 !== false) || ic.phase_role === '0';
       const isPm1 = ic.phase_role === '-1';
       const isSameP = !isGrp && ic.phase_role === 'same';
@@ -2138,20 +2137,17 @@
           onmousemove="bbShowPop(event, '${item.kind}')"
           onmouseleave="bbHidePop()"
           onclick="bbJumpQa(${idx})"
-          title="${readonly ? _esc(_summarizeBlock(item) + '（點擊修改）') : ''}">
+          title="${_esc(_summarizeBlock(item) + '（點擊設定）')}">
           <div style="width:100%; display:flex; justify-content:space-between; align-items:center;" onclick="event.stopPropagation();">
             <span style="display:inline-flex; align-items:center; gap:2px;"><span class="mono" style="font-weight:900; font-size:0.76rem; padding:1px 4px; border-radius:4px; background:${isGrp ? '#FDE68A' : (isRed ? '#FEE2E2' : (meta.tier === 'advanced' ? '#C4B5FD' : '#E2E8F0'))}; color:${isGrp ? '#92400E' : (isRed ? '#991B1B' : (meta.tier === 'advanced' ? '#4C1D95' : '#334155'))};">#${idx + 1}</span>${badgeTag}</span>
             ${!readonly && !isFixed
               ? `<button type="button" style="border:none; background:transparent; color:#DC2626; font-weight:900; font-size:0.84rem; cursor:pointer; padding:0 2px;" title="移除" onclick="bbRemoveStackIdx(${idx})">✕</button>`
               : `<span style="font-size:0.74rem; color:#475569; font-weight:800;">${isFixed ? '固定' : (item.configured ? '✓' : '待')}</span>`}
           </div>
-          <div style="display:flex; flex-direction:column; align-items:center; gap:2px; width:100%;">
-            <span style="font-size:1.3rem; line-height:1.05;">${meta.icon || '🧩'}</span>
-            <span class="bb-card-title-row">
-              <span style="font-weight:900; font-size:${fSize}; color:${isGrp ? '#92400E' : (isRed ? '#991B1B' : (meta.tier === 'advanced' ? '#3B0764' : '#0F172A'))};">${_esc(sn)}</span>
-              ${meta.codeTag ? `<span class="bb-code-inline">${_esc(meta.codeTag)}</span>` : ''}
-            </span>
-            <span class="bb-card-summary">${_esc(_summarizeBlock(item))}</span>
+          <div style="font-size:1.38rem; line-height:1.1;">${meta.icon || '🧩'}</div>
+          <div class="bb-card-title-row">
+            <span style="font-weight:900; font-size:${fSize}; color:${titleColor};">${_esc(sn)}</span>
+            ${meta.codeTag ? `<span class="bb-code-inline">${_esc(meta.codeTag)}</span>` : ''}
           </div>
           <div style="width:100%; display:flex; justify-content:center; align-items:center; gap:3px;" onclick="event.stopPropagation();">
             ${bottomRow}
@@ -2168,7 +2164,8 @@
         const cm = META_BY_KIND[ch.kind] || {};
         const cRed = !!cm.exclusivePage;
         const cSn = String(cm.shortName || ch.kind);
-        const cfSize = cSn.length >= 5 ? '0.74rem' : '0.84rem';
+        const cfSize = cSn.length >= 5 ? '0.76rem' : '0.86rem';
+        const cTitleColor = cRed ? '#991B1B' : (cm.tier === 'advanced' ? '#3B0764' : '#0F172A');
         const cDrag = readonly ? '' : `
           draggable="true"
           ondragstart="bbDragStartGroupChild(event, ${gIdx}, ${cIdx})"
@@ -2191,20 +2188,17 @@
             onmousemove="bbShowPop(event, '${ch.kind}')"
             onmouseleave="bbHidePop()"
             onclick="bbJumpQa(${gIdx}, ${cIdx})"
-            title="${readonly ? _esc(_summarizeBlock(ch) + '（點擊修改）') : ''}">
+            title="${_esc(_summarizeBlock(ch) + '（點擊設定）')}">
             <div style="width:100%; display:flex; justify-content:space-between; align-items:center;" onclick="event.stopPropagation();">
-              <span class="mono" style="font-weight:900; font-size:0.74rem; padding:1px 4px; border-radius:4px; background:#FEF3C7; color:#92400E;">#${gIdx + 1}.${cIdx + 1}</span>
+              <span class="mono" style="font-weight:900; font-size:0.74rem; padding:1px 4px; border-radius:4px; background:${cm.tier === 'advanced' ? '#C4B5FD' : '#FEF3C7'}; color:${cm.tier === 'advanced' ? '#4C1D95' : '#92400E'};">#${gIdx + 1}.${cIdx + 1}</span>
               ${!readonly
                 ? `<button type="button" style="border:none; background:transparent; color:#DC2626; font-weight:900; font-size:0.84rem; cursor:pointer; padding:0 2px;" title="從群組移除" onclick="bbGroupRemoveChild(${gIdx}, ${cIdx})">✕</button>`
                 : `<span style="font-size:0.74rem; font-weight:900; color:${ch.configured ? '#15803D' : '#B45309'};">${ch.configured ? '✓' : '待'}</span>`}
             </div>
-            <div style="display:flex; flex-direction:column; align-items:center; gap:2px; width:100%;">
-              <span style="font-size:1.25rem; line-height:1.05;">${cm.icon || '🧩'}</span>
-              <span class="bb-card-title-row">
-                <span style="font-weight:900; font-size:${cfSize}; color:${cRed ? '#991B1B' : (cm.tier === 'advanced' ? '#3B0764' : '#0F172A')};">${_esc(cSn)}</span>
-                ${cm.codeTag ? `<span class="bb-code-inline">${_esc(cm.codeTag)}</span>` : ''}
-              </span>
-              <span class="bb-card-summary">${_esc(_summarizeBlock(ch))}</span>
+            <div style="font-size:1.38rem; line-height:1.1;">${cm.icon || '🧩'}</div>
+            <div class="bb-card-title-row">
+              <span style="font-weight:900; font-size:${cfSize}; color:${cTitleColor};">${_esc(cSn)}</span>
+              ${cm.codeTag ? `<span class="bb-code-inline">${_esc(cm.codeTag)}</span>` : ''}
             </div>
             <div style="width:100%; display:flex; justify-content:center; align-items:center; gap:3px;" onclick="event.stopPropagation();">
               ${!readonly ? `
@@ -2273,8 +2267,10 @@
         ? Math.max(420, (window.innerWidth || 1200) - (BB_STATE.splitLeftPx || 300) - 95)
         : Math.max(420, (paneEl ? paneEl.clientWidth : ((window.innerWidth || 1200) - (BB_STATE.splitLeftPx || 300) - 130)));
     }
-    const cols = Math.max(3, Math.min(readonly ? 9 : 7, Math.floor((availW - 18) / 110)));
-    const gridTemplate = Array.from({ length: cols * 2 - 1 }, (_, k) => (k % 2 === 0 ? 'calc(88px * var(--app-scale, 1))' : '20px')).join(' ');
+    const appScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-scale')) || 1;
+    const slotStep = Math.round(112 * appScale);
+    const cols = Math.max(2, Math.min(readonly ? 9 : 7, Math.floor((availW - 18) / slotStep)));
+    const gridTemplate = Array.from({ length: cols * 2 - 1 }, (_, k) => (k % 2 === 0 ? 'calc(88px * var(--app-scale, 1))' : 'calc(20px * var(--app-scale, 1))')).join(' ');
 
     const segments = [];
     let curRun = [];
