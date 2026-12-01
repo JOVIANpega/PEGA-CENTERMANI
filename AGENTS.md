@@ -1,6 +1,6 @@
 # Centimani Studio V2.4 — AI Agent Development & Regression Verification Rules
 
-任何 AI 代理（Antigravity / Claude / Cursor / Copilot）在未來修改或擴充本專案時，**必須嚴格遵守以下 5 條開發鐵則**：
+任何 AI 代理（Antigravity / Claude / Cursor / Copilot）在未來修改或擴充本專案時，**必須嚴格遵守以下 6 條開發鐵則**：
 
 1. **強制執行一鍵全功能自動驗收 (`verify_all_features.py`)**：
    - 每次修改完任何後端 (`.py`) 或前端 (`.html` / `.js`) 程式碼後，**必須執行**：
@@ -25,3 +25,6 @@
 
 5. **切勿由 AI 背景沙盒 (`run_command`) 殘留 `app_server.py` 或背景 `EXCEL.EXE`**：
    - AI 工具的 `run_command` 執行於隱藏的虛擬桌面 (`exebox`)，若在其中啟動 `app_server.py` 或留下無視窗的 `EXCEL.EXE`，會搶佔 Port 8765 與 Excel DDE 通道，導致使用者桌面上看不到彈出的 Excel 視窗。請務必讓使用者從檔案總管雙擊 `啟動_Centimani腳本工具.bat` 啟動服務。
+
+6. **AI 產出檔案一律放進根目錄 `OUTPUT\`（例如 `.docx` 文件、分析報告、產出之 `System` 測試包）**：
+   - 凡 AI 代理主動生成的各類報告、Word 說明文件 (`.docx`)、或協助建立的測試程式 `System` 資料夾與範例 Excel，**必須統一輸出至 `D:\PYTHON\自動化編寫EXCEL\OUTPUT\`**（禁止散落於根目錄或混入 `centimani_studio` 程式碼目錄），保持專案根目錄整潔。
