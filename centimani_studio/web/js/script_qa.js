@@ -202,6 +202,40 @@ const QA_SCENARIOS = [
 ];
 
 let QA_SELECTED_ID = '';
+let QA_ACTIVE_TAB = 'scenarios'; // 'scenarios' | 'fields'
+
+function qaSwitchTab(tabName) {
+  QA_ACTIVE_TAB = (tabName === 'fields') ? 'fields' : 'scenarios';
+  const scBtn = document.getElementById('qaTabScenariosBtn');
+  const fldBtn = document.getElementById('qaTabFieldsBtn');
+  const fldPanel = document.getElementById('qaFieldGuidePanel');
+  const gridWrap = document.getElementById('qaScenarioGridWrap');
+  const resBox = document.getElementById('qaResultsList');
+  const chipsRow = document.getElementById('qaQuickChips');
+
+  if (scBtn) {
+    scBtn.style.background = (QA_ACTIVE_TAB === 'scenarios') ? '#4F46E5' : '#F1F5F9';
+    scBtn.style.color = (QA_ACTIVE_TAB === 'scenarios') ? '#FFFFFF' : '#334155';
+    scBtn.style.border = (QA_ACTIVE_TAB === 'scenarios') ? 'none' : '1px solid #CBD5E1';
+  }
+  if (fldBtn) {
+    fldBtn.style.background = (QA_ACTIVE_TAB === 'fields') ? '#4F46E5' : '#F1F5F9';
+    fldBtn.style.color = (QA_ACTIVE_TAB === 'fields') ? '#FFFFFF' : '#334155';
+    fldBtn.style.border = (QA_ACTIVE_TAB === 'fields') ? 'none' : '1px solid #CBD5E1';
+  }
+  if (QA_ACTIVE_TAB === 'fields') {
+    if (fldPanel) fldPanel.style.display = 'block';
+    if (gridWrap) gridWrap.style.display = 'none';
+    if (resBox) resBox.style.display = 'none';
+    if (chipsRow) chipsRow.style.display = 'none';
+  } else {
+    if (fldPanel) fldPanel.style.display = 'none';
+    if (resBox) resBox.style.display = 'block';
+    if (chipsRow) chipsRow.style.display = 'flex';
+    const inp = document.getElementById('qaSearchInput');
+    qaRenderResults(inp ? inp.value : '', QA_SELECTED_ID || '');
+  }
+}
 
 function qaEscapeHtml(str) {
   return String(str ?? '')
@@ -217,11 +251,12 @@ function initScriptQaPanel() {
   QA_SELECTED_ID = '';
   qaRenderChips();
   qaRenderScenarioGrid();
-  qaRenderResults('');
+  qaSwitchTab('scenarios');
 }
 
 function qaSelectScenario(id) {
   QA_SELECTED_ID = id;
+  if (QA_ACTIVE_TAB !== 'scenarios') qaSwitchTab('scenarios');
   const sc = QA_SCENARIOS.find(s => s.id === id);
   const input = document.getElementById('qaSearchInput');
   if (input && sc) input.value = sc.chipText;
@@ -230,6 +265,7 @@ function qaSelectScenario(id) {
 
 function qaAskQuick(queryText) {
   QA_SELECTED_ID = '';
+  if (QA_ACTIVE_TAB !== 'scenarios') qaSwitchTab('scenarios');
   const input = document.getElementById('qaSearchInput');
   if (input) input.value = queryText;
   qaRenderResults(queryText);
@@ -237,6 +273,7 @@ function qaAskQuick(queryText) {
 
 function qaHandleSearchInput() {
   QA_SELECTED_ID = '';
+  if (QA_ACTIVE_TAB !== 'scenarios') qaSwitchTab('scenarios');
   const input = document.getElementById('qaSearchInput');
   qaRenderResults(input ? input.value : '');
 }
@@ -244,11 +281,11 @@ function qaHandleSearchInput() {
 function qaRenderChips() {
   const box = document.getElementById('qaQuickChips');
   if (!box) return;
-  const chipIds = ['qa_retry_where', 'qa_pause_skip', 'qa_phase_gap_minus1', 'qa_instrument_once', 'qa_multi_title', 'qa_taipei_vs_line'];
+  const chipIds = ['qa_retry_where', 'qa_pause_skip', 'qa_instrument_once', 'qa_taipei_vs_line'];
   box.innerHTML = chipIds.map(id => QA_SCENARIOS.find(s => s.id === id)).filter(Boolean).map(s => `
     <button type="button" class="btn qa-chip-btn"
       onclick="qaSelectScenario('${s.id}')"
-      style="padding:4px 10px; font-size:0.82rem; font-weight:700; border-radius:999px; background:#F8FAFC; border:1px solid #CBD5E1; color:#334155;">
+      style="padding:4px 10px; font-size:0.81rem; font-weight:700; border-radius:999px; background:#F8FAFC; border:1px solid #CBD5E1; color:#334155;">
       ${qaEscapeHtml(s.chipText)}
     </button>
   `).join('');
@@ -259,12 +296,13 @@ function qaRenderScenarioGrid() {
   if (!grid) return;
   grid.innerHTML = QA_SCENARIOS.map(s => `
     <div onclick="qaSelectScenario('${s.id}')" class="qa-feature-tile"
-      style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-top:4px solid ${s.accent}; border-radius:10px; padding:12px 14px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:6px;">
-      <div>
-        <span style="display:inline-block; background:${s.theme}; color:${s.accent}; font-size:0.78rem; font-weight:800; padding:2px 8px; border-radius:999px; margin-bottom:6px;">${qaEscapeHtml(s.badge)}</span>
-        <div style="font-weight:900; font-size:0.95rem; color:#0F172A; line-height:1.35;">${qaEscapeHtml(s.cardTitle)}</div>
+      style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-left:5px solid ${s.accent}; border-radius:10px; padding:13px 16px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:8px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <span style="display:inline-block; background:${s.theme}; color:${s.accent}; font-size:0.78rem; font-weight:800; padding:2px 9px; border-radius:999px;">${qaEscapeHtml(s.badge)}</span>
+        <span style="font-size:0.78rem; color:#64748B; font-weight:700;">點開範例 ▶</span>
       </div>
-      <div style="font-size:0.83rem; color:#475569; line-height:1.45;">👉 ${qaEscapeHtml(s.cardHint)}</div>
+      <div style="font-weight:900; font-size:0.96rem; color:#0F172A; line-height:1.4;">${qaEscapeHtml(s.cardTitle)}</div>
+      <div style="font-size:0.83rem; color:#475569; line-height:1.45;">${qaEscapeHtml(s.cardHint)}</div>
     </div>
   `).join('');
 }

@@ -391,6 +391,27 @@ class TestCentimaniStudioCore(unittest.TestCase):
         self.assertIn('"4.75","5.25"', ws_edit["stations"]["MB"][3]["Send"])
         self.assertEqual(len(ws_edit.get("_modified_cells", [])), 2)
 
+        # 4. Acoustic RST Builder block + Ver1.65 Utility actions
+        seq_rst = [
+            {"kind": "start", "config": {"project": "ACOU101", "station": "ACOU", "dut_count": 1}},
+            {"kind": "isn", "config": {"enable_scan": True, "isn_len": 3}},
+            {"kind": "sfis_route", "config": {"sfis_mode": "offline", "use_phase0": True}},
+            {"kind": "acoustic_rst", "config": {"title": "MIC 1kHz SPL", "ts_phase": "RECMIC1K", "ret_var": "SPL_1K", "dl": "60.0", "ul": "95.0"}},
+            {"kind": "dll_call", "config": {"dll_mode": "utility", "util_action": "imei_chk", "imei_mode": "veyIMEI", "src_expr": "*(ISN)"}},
+            {"kind": "dll_call", "config": {"dll_mode": "utility", "util_action": "crc16", "chk_type": "CRC16MBHL", "src_expr": "*(rawData)", "var_name": "gCRC"}},
+            {"kind": "teardown", "config": {"teardown_mode": "97_only"}},
+        ]
+        ws_rst_b = get_golden_mother("ACOU101", "ACOU")
+        build_workspace_from_sequence(ws_rst_b, "ACOU", seq_rst, {"isn_length": 3}, lambda *_a, **_k: [])
+        auto_fix_workspace(ws_rst_b)
+        rep_rst_b = audit_workspace(ws_rst_b)
+        self.assertEqual(rep_rst_b["error_count"], 0)
+        sends_r = "\n".join(r.get("Send", "") for r in ws_rst_b["stations"]["ACOU"])
+        self.assertIn(':ObtainSubDevice,"RST"', sends_r)
+        self.assertIn(':Utility.IMEIAPI,"veyIMEI","*(ISN)"', sends_r)
+        self.assertIn(':Utility.sChkSum,"CRC16MBHL","*(rawData)"', sends_r)
+        self.assertEqual(ws_rst_b["global_ini"]["Scripts"].get("TS_Phase"), "RECMIC1K")
+
 
 if __name__ == "__main__":
     unittest.main()

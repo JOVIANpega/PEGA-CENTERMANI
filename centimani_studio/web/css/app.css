@@ -1185,6 +1185,10 @@ button:not(:disabled):hover {
   background: linear-gradient(145deg, #F0FDF4 0%, #F8FAFC 100%);
   border-color: #86EFAC;
 }
+.gen-big-card[data-theme="amber"] {
+  background: linear-gradient(145deg, #FFFBEB 0%, #F8FAFC 100%);
+  border-color: #FCD34D;
+}
 .gen-big-card .acc-icon {
   font-size: 2.3rem;
   line-height: 1.1;
@@ -1230,6 +1234,10 @@ button:not(:disabled):hover {
 .gen-big-card[data-theme="green"]:hover {
   background: linear-gradient(145deg, #DCFCE7 0%, #F0FDF4 100%);
   border-color: #16A34A;
+}
+.gen-big-card[data-theme="amber"]:hover {
+  background: linear-gradient(145deg, #FEF3C7 0%, #FFFBEB 100%);
+  border-color: #D97706;
 }
 
 .flow-step-pill {

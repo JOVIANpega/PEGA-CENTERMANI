@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Centimani Studio V2.4 — 智慧腳本健檢修復與母體產生工作台</title>
-<link rel="stylesheet" href="/css/app.css?v=0.8.100">
+<link rel="stylesheet" href="/css/app.css?v=0.8.101">
 </head>
 <body>
 
@@ -12,7 +12,7 @@
 <div class="top-header">
   <div class="brand-group" style="flex-wrap:wrap; align-items:center; gap:10px;">
     <span class="brand-title">Centimani Studio V2.4</span>
-    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.100</span>
+    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.101</span>
     <div class="top-nav-pills">
       <button id="topNavHome" class="top-nav-pill active" onclick="switchTab('home')">🏠 首頁</button>
       <button id="topNavAudit" class="top-nav-pill" style="display:none;" onclick="switchTab('audit')">🔍 01 腳本健檢</button>
@@ -958,6 +958,21 @@
             </ul>
           </div>
           <div class="acc-enter-hint" style="color:#15803D;">點擊卡片進入 ▶</div>
+        </div>
+
+        <div id="genHubCard_mtp" class="gen-big-card" data-theme="amber" onclick="if(typeof openMtpWizardModal==='function') openMtpWizardModal('create')">
+          <div>
+            <div class="acc-num">03 / MTP IMPORT</div>
+            <div class="acc-icon">📄</div>
+            <div class="acc-title">匯入 MTP Excel 長骨架</div>
+            <div class="acc-sub">由產品 MTP 規格表直接建立積木流程</div>
+            <ul style="margin:0 0 6px 16px; padding:0; font-size:0.88rem; color:#78350F; line-height:1.7;">
+              <li><b>自動辨識</b>：讀取分頁、標題列與 DL / UL 限值欄位</li>
+              <li><b>轉為積木</b>：批次轉成 CheckLimit 與佔位積木並進入編排</li>
+              <li><b>智能對碼</b>：依測項名稱與說明推薦官方 7 碼 TestID</li>
+            </ul>
+          </div>
+          <div class="acc-enter-hint" style="color:#B45309;">點擊卡片選擇 MTP ▶</div>
         </div>
       </div>
     </div>
@@ -1920,9 +1935,9 @@
       <button type="button" onclick="closeQaCheatsheetModal()" class="btn btn-modal-close" style="padding:5px 14px; font-size:0.86rem;">✕ 關閉</button>
     </div>
 
-    <!-- 搜尋列 + 快速情境膠囊 -->
-    <div style="background:#FFFFFF; border:1.5px solid #C7D2FE; border-radius:10px; padding:12px 14px; margin-bottom:12px;">
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+    <!-- 搜尋列 + 雙分頁切換（常見寫法情境 vs 4大關鍵欄位速查表） -->
+    <div style="background:#FFFFFF; border:1.5px solid #C7D2FE; border-radius:10px; padding:12px 16px; margin-bottom:14px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <input type="text" id="qaSearchInput"
           placeholder="🔍 搜寫法（例：retry、暫停 -1、Instrument 留空、$ 變數、4:P,F）..."
           oninput="qaHandleSearchInput()"
@@ -1934,52 +1949,78 @@
         </button>
         <button type="button" onclick="qaAskQuick('')" class="btn" data-pop-tip="清除搜尋關鍵字，回到全部常見情境總覽"
           style="padding:8px 12px; font-size:0.85rem; background:#F1F5F9; border:1px solid #CBD5E1; border-radius:8px;">
-          ↺ 全部情境
+          ↺ 清除搜尋
         </button>
       </div>
-      <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
-        <span style="font-size:0.81rem; font-weight:800; color:#4338CA;">快點標籤：</span>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:10px; border-top:1px dashed #E2E8F0;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="qaTabScenariosBtn" type="button" onclick="if(typeof qaSwitchTab==='function') qaSwitchTab('scenarios')" class="btn" style="padding:5px 14px; font-size:0.86rem; font-weight:800; background:#4F46E5; color:#FFFFFF; border:none; border-radius:7px;">
+            💡 常見實戰寫法 (8)
+          </button>
+          <button id="qaTabFieldsBtn" type="button" onclick="if(typeof qaSwitchTab==='function') qaSwitchTab('fields')" class="btn" style="padding:5px 14px; font-size:0.86rem; font-weight:800; background:#F1F5F9; color:#334155; border:1px solid #CBD5E1; border-radius:7px;">
+            📋 4 大關鍵欄位速查表
+          </button>
+        </div>
         <div id="qaQuickChips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
       </div>
     </div>
 
-    <!-- 欄位速查膠囊地圖（精簡少字、一眼對照） -->
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; margin-bottom:12px; font-size:0.82rem; color:#334155;">
-      <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-left:4px solid #0284C7; border-radius:7px; padding:7px 10px;">
-        <b>Phase</b>：<code>0</code> 開頭預檢 ｜ <code>-1</code> 暫停 ｜ <code>1~96</code> 主測 ｜ <code>97</code> 斷電 ｜ <code>98/99</code>
-      </div>
-      <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-left:4px solid #7C3AED; border-radius:7px; padding:7px 10px;">
-        <b>Title</b>：<code>0,名,3</code> 正常重試3次 ｜ <code>1,</code> 收尾必跑 ｜ <code>2,</code> 跳過
-      </div>
-      <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-left:4px solid #059669; border-radius:7px; padding:7px 10px;">
-        <b>ExecMode</b>：<code>0</code> 停 ｜ <code>1</code> 重試 ｜ <code>2:0</code> 退步0 ｜ <code>3</code> 必清 ｜ <code>4:P,F</code> ｜ <code>6</code> 略過 ｜ <code>8</code> SFIS
-      </div>
-      <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-left:4px solid #DB2777; border-radius:7px; padding:7px 10px;">
-        <b>Ref</b>：<code>$VAR</code> 全域（取用 <code>*(VAR)</code>）｜ 冒號參數寫 <code>\:</code>
-      </div>
+    <!-- 分頁二：4 大關鍵欄位速查表（預設收合，點選「4 大關鍵欄位速查表」才顯示） -->
+    <div id="qaFieldGuidePanel" style="display:none; background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:10px; overflow:hidden; margin-bottom:14px;">
+      <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+        <thead>
+          <tr style="background:#1E293B; color:#FFFFFF;">
+            <th style="padding:10px 14px; text-align:left; width:130px;">欄位名稱</th>
+            <th style="padding:10px 14px; text-align:left; width:260px;">常用格式與寫法</th>
+            <th style="padding:10px 14px; text-align:left;">白話說明與注意事項</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #E2E8F0;">
+            <td style="padding:10px 14px; font-weight:900; color:#0284C7;">Phase (B 欄)</td>
+            <td class="mono" style="padding:10px 14px;"><code>0</code> / <code>-1</code> / <code>1~96</code> / <code>97</code> / <code>98,99</code></td>
+            <td style="padding:10px 14px; color:#334155;"><code>0</code> 為前置檢核；<code>-1</code> 暫停整段；<code>1~96</code> 主測試遞增執行；<code>97</code> 必跑安全收尾；<code>98/99</code> 為 PASS/FAIL 後動作。</td>
+          </tr>
+          <tr style="border-bottom:1px solid #E2E8F0; background:#F8FAFC;">
+            <td style="padding:10px 14px; font-weight:900; color:#7C3AED;">Title (C 欄)</td>
+            <td class="mono" style="padding:10px 14px;"><code>0,名稱,3</code> / <code>1,收尾</code> / <code>2,跳過</code></td>
+            <td style="padding:10px 14px; color:#334155;">第 1 碼為執行旗標（<code>0</code> 正常、<code>1</code> 必跑、<code>2</code> 略過、<code>*$(VAR)</code> 讀 INI）；最後數字為此區塊失敗最多重試次數（如 <code>,3</code>）。</td>
+          </tr>
+          <tr style="border-bottom:1px solid #E2E8F0;">
+            <td style="padding:10px 14px; font-weight:900; color:#059669;">ExecMode (N 欄)</td>
+            <td class="mono" style="padding:10px 14px;"><code>0</code> / <code>1</code> / <code>2:0</code> / <code>3</code> / <code>4:P,F</code> / <code>6</code> / <code>8,9</code></td>
+            <td style="padding:10px 14px; color:#334155;"><code>0</code> 錯就停；<code>1</code> 原地重試；<code>2:X</code> 退回本 Title 第 X 步；<code>3</code> 失敗也繼續 (釋放資源必設)；<code>4:P,F</code> 條件跳轉；<code>6</code> 單列略過；<code>8/9</code> SFIS 啟用才跑。</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 14px; font-weight:900; color:#BE185D;">Ref (J 欄)</td>
+            <td class="mono" style="padding:10px 14px;"><code>$VAR:WithinString,"a","b","0"</code></td>
+            <td style="padding:10px 14px; color:#334155;">加 <code>$</code> 才能跨 Title 保存，後續以 <code>*(VAR)</code> 取用；函式參數若含字面冒號需寫成 <code>\:</code> 跳脫。</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
     <!-- 搜尋結果區 -->
     <div id="qaResultsList"></div>
 
-    <!-- 未搜尋時的情境小卡總覽 -->
+    <!-- 未搜尋時的情境小卡總覽（寬版 2 欄留白排版） -->
     <div id="qaScenarioGridWrap">
-      <div id="qaScenarioGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(255px, 1fr)); gap:10px;"></div>
+      <div id="qaScenarioGrid" style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px;"></div>
     </div>
   </div>
 </div>
 
 <div id="mtpWizardModal" class="modal-backdrop" onclick="if(event.target===this && typeof closeMtpWizardModal==='function') closeMtpWizardModal()"></div>
 <div id="appGlobalBtnPop" class="app-btn-popup"></div>
-<script src="/js/inst_hmi.js?v=0.8.100"></script>
-<script src="/js/audit_editors.js?v=0.8.100"></script>
-<script src="/js/flow_guide.js?v=0.8.100"></script>
-<script src="/js/block_sorter.js?v=0.8.100"></script>
-<script src="/js/script_qa.js?v=0.8.100"></script>
-<script src="/js/sfis_hmi.js?v=0.8.100"></script>
-<script src="/js/template_sku_wizard.js?v=0.8.100"></script>
-<script src="/js/create_block_builder.js?v=0.8.100"></script>
-<script src="/js/mtp_wizard.js?v=0.8.100"></script>
+<script src="/js/inst_hmi.js?v=0.8.101"></script>
+<script src="/js/audit_editors.js?v=0.8.101"></script>
+<script src="/js/flow_guide.js?v=0.8.101"></script>
+<script src="/js/block_sorter.js?v=0.8.101"></script>
+<script src="/js/script_qa.js?v=0.8.101"></script>
+<script src="/js/sfis_hmi.js?v=0.8.101"></script>
+<script src="/js/template_sku_wizard.js?v=0.8.101"></script>
+<script src="/js/create_block_builder.js?v=0.8.101"></script>
+<script src="/js/mtp_wizard.js?v=0.8.101"></script>
 <script>
 // 全站按鍵滑鼠懸停說明 Popup（立即顯示該按鍵用途與操作方式，不延遲）
 (function initGlobalButtonPopup() {

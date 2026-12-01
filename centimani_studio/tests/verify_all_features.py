@@ -3987,11 +3987,47 @@ def run_all_verifications():
                           and app_sync_100["workspace"]["stations"]["MB"][2]["Validation"] == "(SPK_FR_1600,%f,96.757,112.757)"
                           and '"4.75","5.25"' in app_sync_100["workspace"]["stations"]["MB"][3]["Send"]
                           and 'id="mtpWizardModal"' in idx_100_html
-                          and 'id="btnBbImportMtp"' in cb_100_src
+                          and 'id="genHubCard_mtp"' in idx_100_html
+                          and 'id="btnBbImportMtp"' not in cb_100_src
                           and 'bbInsertImportedMtpBlocks' in cb_100_src
                           and 'id="btnEditorMtpSync"' in ae_100_src
                           and 'openMtpWizardModal' in mw_100_src,
-                          "v0.8.100 MTP Excel 匯入長骨架 (0->1 Builder -> standalone Excel) + 同步 Limit (1->N Validation/CheckLimit) 與腳本建立/編修中心按鈕檢查通過")
+                          "v0.8.100 MTP Excel 匯入長骨架 (手風琴 Page 3) + 同步 Limit (1->N) 與腳本建立/編修中心按鈕檢查通過")
+
+                    # [v0.8.101] 積木庫加入 Acoustic 聲學/Ver1.65 Utility、消除積木頁下方死白、語法小抄雙分頁寬卡整理
+                    qa_101_src = open(os.path.join(STUDIO_DIR, "web", "js", "script_qa.js"), encoding="utf-8").read()
+                    css_101_src = open(os.path.join(STUDIO_DIR, "web", "css", "app.css"), encoding="utf-8").read()
+                    ih_101_src = open(os.path.join(STUDIO_DIR, "web", "js", "inst_hmi.js"), encoding="utf-8").read()
+                    rst_bld_res = post_json("/api/generate_new_standalone", {
+                        "project_name": "ACOU_BLD101",
+                        "station_name": "ACOU",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "run_syntax_check": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": 3, "isn_pattern": "[0-9A-Z]"},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "ACOU_BLD101", "station": "ACOU", "dut_count": 1}},
+                            {"kind": "isn", "config": {"enable_scan": True, "isn_len": 3}},
+                            {"kind": "sfis_route", "config": {"sfis_mode": "offline", "use_phase0": True}},
+                            {"kind": "acoustic_rst", "config": {"title": "MIC Test", "ts_phase": "RECMIC", "ret_var": "TS_SPL", "dl": "55.0", "ul": "95.0"}},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_only"}},
+                        ],
+                    })
+                    check("kind: 'acoustic_rst'" in cb_100_src
+                          and "max-height:68vh" not in cb_100_src
+                          and "height:calc(100vh - 152px)" in cb_100_src
+                          and "imei_chk" in cb_100_src
+                          and "'RST':" in ih_101_src
+                          and "'DAQ970A':" in ih_101_src
+                          and '.gen-big-card[data-theme="amber"]' in css_101_src
+                          and 'id="qaFieldGuidePanel"' in idx_100_html
+                          and "function qaSwitchTab" in qa_101_src
+                          and "repeat(2, minmax(0, 1fr))" in idx_100_html
+                          and rst_bld_res.get("status") == "ok"
+                          and (rst_bld_res.get("audit_report") or {}).get("error_count") == 0,
+                          "v0.8.101 積木庫新增 Acoustic (RST.dll)/Ver1.65 Utility + 全高無底部留白 + 語法小抄雙分頁寬卡通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

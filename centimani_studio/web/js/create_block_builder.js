@@ -70,6 +70,19 @@
       popExample: '例：NI6008 多通道電壓 / Agilent34401A / PPH1503'
     },
     {
+      kind: 'acoustic_rst',
+      icon: '🔊',
+      shortName: '聲學',
+      name: '🔊 聲學',
+      tier: 'common',
+      exclusivePage: false,
+      theme: '#F0FDFA',
+      border: '#0D9488',
+      popTitle: 'Acoustic TrustSystem 聲學分析積木 (RST.dll)',
+      popDesc: '透過 Sub=1 RST.dll 四段式指令 (:ObtainSubDevice "RST" ➔ :sDev.Goto ➔ :sDev.TSCommand ➔ :sDev.TSEnd ➔ ReturnData.txt 解析) 驅動 TrustSystem 13.0，並自動於 Phase 97 前釋放。',
+      popExample: '例：RECMIC,2000 ➔ TSCommand "Start,5000" ➔ 解析 SPL (50~105 dBSPL)'
+    },
+    {
       kind: 'multi_sku',
       icon: '🎯',
       shortName: 'SKU',
@@ -431,6 +444,16 @@
         return { sku_wizard: null };
       case 'fixture':
         return Object.assign({}, base, { fixture_type: 'none', com_port: 'COM8', delay_ms: '3000' });
+      case 'acoustic_rst':
+        return Object.assign({}, base, {
+          title: 'Acoustic SPL Test',
+          ts_phase: 'RECMIC',
+          parse_tool: 'TrustSystem_Return_Tool.exe',
+          ret_var: 'TS_SPL',
+          dl: '50.0',
+          ul: '105.0',
+          test_id: 'IOSP126'
+        });
       case 'sfis_rw':
         return Object.assign({}, base, { rw_mode: 'get_version', title: 'SFIS Get MAC', table_name: 'ISN_BASEINFO', field_name: 'MAC1', var_name: 'sfMAC', label_len: '12', save_value: '*(sfMAC)' });
       case 'sfis_upload':
@@ -547,6 +570,8 @@
       }
       case 'fixture':
         return (c.fixture_type === 'none' ? '無治具' : `${c.delay_ms}ms`) + dNote;
+      case 'acoustic_rst':
+        return `${c.ts_phase || 'RECMIC'} (${c.dl || '50'}~${c.ul || '105'})${dNote}`;
       case 'sfis_rw':
         if (c.sfis_hmi_bundle && Array.isArray(c.sfis_hmi_bundle.items) && c.sfis_hmi_bundle.items.length) {
           return `SFIS堆疊(${c.sfis_hmi_bundle.items.length}步)${dNote}`;
@@ -588,12 +613,13 @@
       st.id = 'bbStyles';
       st.textContent = `
         .bb-fullscreen-shell { position:fixed !important; inset:10px !important; z-index:950 !important; background:#F8FAFC !important; border:2px solid #2563EB !important; border-radius:12px !important; padding:14px !important; overflow-y:auto !important; box-shadow:0 24px 64px rgba(15,23,42,0.45) !important; }
-        .bb-split-container { display:flex; align-items:stretch; gap:0; min-height:420px; }
-        .bb-left-pane { flex:0 0 auto; background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:10px; padding:10px; box-sizing:border-box; overflow-y:auto; max-height:68vh; }
+        .bb-split-container { display:flex; align-items:stretch; gap:0; min-height:460px; height:calc(100vh - 152px); }
+        .bb-fullscreen-shell .bb-split-container { height:calc(100vh - 102px); }
+        .bb-left-pane { flex:0 0 auto; background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:10px; padding:10px; box-sizing:border-box; height:100%; overflow-y:auto; }
         .bb-splitter { flex:0 0 10px; cursor:col-resize; display:flex; align-items:center; justify-content:center; user-select:none; transition:background 0.12s; border-radius:6px; margin:0 2px; }
         .bb-splitter:hover, .bb-splitter.dragging { background:#BAE6FD; }
         .bb-splitter-bar { width:3px; height:44px; border-radius:999px; background:#94A3B8; }
-        .bb-right-pane { flex:1 1 0%; min-width:260px; background:#FAF5FF; border:1.5px dashed #C084FC; border-radius:10px; padding:12px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; }
+        .bb-right-pane { flex:1 1 0%; min-width:260px; background:#FAF5FF; border:1.5px dashed #C084FC; border-radius:10px; padding:12px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; height:100%; overflow-y:auto; }
         /* 直立積木方格（左欄 3 列網格 & 右欄橫向串接共用完全相同尺寸，隨 --app-scale 等比縮放） */
         .bb-poker-grid { display:grid; grid-template-columns:repeat(auto-fill, calc(84px * var(--app-scale, 1))); gap:7px; justify-content:start; }
         .bb-poker-track { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
@@ -1319,6 +1345,7 @@
     if (k === 'group') return 68;
     if (k === 'var_check') return 75;
     if (k === 'python') return 80;
+    if (k === 'acoustic_rst') return 82;
     if (k === 'prompt_box') return 88;
     if (k === 'sfis_upload') return 92;
     if (k === 'teardown') return 950;
@@ -1928,9 +1955,6 @@
   function _buildTopActionButtonsHtml() {
     const totalPages = _getQaNavList().length;
     return `
-      <button id="btnBbImportMtp" type="button" class="btn" data-pop-tip="匯入產品 MTP Excel 指定站別之測項清單與上下限，批次轉成待編排積木骨架" style="padding:5px 12px; font-size:0.86rem; background:#FEFCE8; color:#854D0E; border:1.5px solid #EAB308; font-weight:800;" onclick="if(typeof openMtpWizardModal==='function') openMtpWizardModal('create')">
-        📄 匯入 MTP 骨架
-      </button>
       <button type="button" class="btn" data-pop-tip="切換全螢幕與標準視窗大小，方便專心拖曳編排積木流程" style="padding:5px 12px; font-size:0.86rem; background:${BB_STATE.fullscreen ? '#1E293B' : '#F8FAFC'}; color:${BB_STATE.fullscreen ? '#FFFFFF' : '#0F172A'}; border:1.5px solid #94A3B8; font-weight:800;" onclick="bbToggleFullscreen()">
         ${BB_STATE.fullscreen ? '🗗 退出全螢幕' : '⛶ 全螢幕編排'}
       </button>
@@ -2917,7 +2941,7 @@
       case 'inst': {
         const insts = BB_STATE.catalogInsts || [];
         const usableCount = insts.filter(i => i.dll_exists !== false).length;
-        const popularNames = ['NI6008', 'FeasaLED', 'InstIQApiA', 'Agilent34401A', 'PPH1503', 'PS2005', 'IPOWER2401', 'Relay'];
+        const popularNames = ['NI6008', 'FeasaLED', 'InstIQApiA', 'Agilent34401A', 'RST', 'DAQ970A', 'PPH1503', 'PS2005'];
         const activeFilter = BB_STATE.instFilter || (usableCount > 0 ? 'USABLE' : 'ALL');
         const q = (BB_STATE.instSearch || '').trim().toLowerCase();
         let filtered = insts;
@@ -2933,7 +2957,7 @@
         } else if (activeFilter === 'POPULAR') {
           filtered = popularNames.map(n => insts.find(i => i.Name === n)).filter(Boolean);
         } else if (activeFilter === 'MEASURE') {
-          filtered = insts.filter(i => /NI6008|Agilent|Keithley27|MDA|GDM|Scp|TDS/i.test(i.Name || ''));
+          filtered = insts.filter(i => /NI6008|Agilent|Keithley27|MDA|DAQ970A|GDM|Scp|TDS|RST/i.test(i.Name || ''));
         } else if (activeFilter === 'POWER') {
           filtered = insts.filter(i => /IPOWER|IPRO|PPH|PS2005|Chroma|KEITHLEY23/i.test(i.Name || ''));
         } else if (activeFilter === 'RF') {
@@ -2941,7 +2965,8 @@
         }
 
         const catBadge = (nm) => {
-          if (/NI6008/i.test(nm)) return '⚡ DAQ';
+          if (/NI6008|DAQ970A/i.test(nm)) return '⚡ DAQ';
+          if (/^RST$/i.test(nm) || /audio|4461/i.test(nm)) return '🔊 聲學';
           if (/IQ|XelM8|MT8870|U2004/i.test(nm)) return '📶 RF';
           if (/Feasa|LED/i.test(nm)) return '💡 LED';
           if (/PPH|PS2005|IPOWER|IPRO|Chroma|2302|2380/i.test(nm)) return '🔋 電源';
@@ -3146,6 +3171,36 @@
           </div>
         `;
       }
+
+      case 'acoustic_rst':
+        return `
+          <div style="background:#F0FDFA; border:1.5px solid #0D9488; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+            <div style="font-weight:900; color:#0F766E; font-size:0.93rem;">🔊 Acoustic TrustSystem 13.0 聲學分析設定 (Sub=1 RST.dll 四段式)</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+              <label style="font-size:0.83rem; font-weight:700;">測項標題 (Title)
+                <input value="${_esc(c.title || 'Acoustic SPL Test')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">TrustSystem Phase 名稱 (TS_Phase)
+                <input value="${_esc(c.ts_phase || 'RECMIC')}" oninput="bbUpdateField(${idx},'ts_phase',this.value)" class="mono" placeholder="例 RECMIC / SPKFR" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">ReturnData 解析工具 (.exe)
+                <input value="${_esc(c.parse_tool || 'TrustSystem_Return_Tool.exe')}" oninput="bbUpdateField(${idx},'parse_tool',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">輸出變數名稱 (免打 $)
+                <input value="${_esc(c.ret_var || 'TS_SPL')}" oninput="bbUpdateField(${idx},'ret_var',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">下限 DL (dBSPL)
+                <input value="${_esc(c.dl ?? '50.0')}" oninput="bbUpdateField(${idx},'dl',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <label style="font-size:0.83rem; font-weight:700;">上限 UL (dBSPL)
+                <input value="${_esc(c.ul ?? '105.0')}" oninput="bbUpdateField(${idx},'ul',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+            </div>
+            <div style="font-size:0.82rem; color:#115E59; background:#CCFBF1; border-radius:6px; padding:6px 10px;">
+              自動產出序列：<code>:ObtainSubDevice,"RST"</code> ➔ <code>:Utility.DFile,"ReturnData.txt"</code> ➔ <code>:sDev.Goto,"*$(TS_Phase),2000"</code> ➔ <code>:sDev.TSCommand,"Start,5000"</code> ➔ <code>:sDev.TSEnd,"10000"</code> ➔ <code>:Utility.CMD</code> ➔ <code>:ReleaseSubDevice</code>（ExecMode=3）
+            </div>
+          </div>
+        `;
 
       case 'multi_sku': {
         return `
@@ -3488,6 +3543,10 @@
                   ['close_msg', '✖️ CloseMessage 關彈窗', '關閉先前開啟的提示圖片或訊息視窗（:CloseMessage）'],
                   ['chk_len', '📏 ChkLEN 檢長度', '檢查變數字串字元數是否等於指定長度（:Utility.ChkLEN）'],
                   ['get_yr', '📅 GetYR 年份', '取得系統西元年（2 碼或 4 碼）存入變數'],
+                  ['imei_chk', '🆔 IMEIAPI (v1.65)', '產生 15 碼 IMEI Check digit (gIMEI) 或驗證 15 碼正確性 (veyIMEI)'],
+                  ['crc16', '🔐 sChkSum CRC16', '計算字串 Modbus CRC16 / MD5 / SHA256 校驗碼 (:Utility.sChkSum)'],
+                  ['two_float', '🔢 2Float 轉小數', '將原始整數或除以除數並格式化為固定小數位數 (:Utility.2Float)'],
+                  ['get_devid', '🔍 GetDevID 取裝置ID', '透過 USB Port Chain 與關鍵字取得 Parent Device ID (:Utility.GetDevID)']
                 ].map(([ak, al, atip]) => `
                   <button type="button" class="btn" data-pop-tip="${_esc(atip)}" style="padding:5px 11px; font-size:0.84rem; font-weight:800; ${uact === ak ? 'background:#1E293B; color:#FFF;' : ''}" onclick="bbUpdateField(${idx},'util_action','${ak}',true)">${al}</button>
                 `).join('')}
@@ -3516,6 +3575,22 @@
                   <label style="font-size:0.82rem; font-weight:700;">傳入參數 <input value="${_esc(c.cmd_args ?? '')}" oninput="bbUpdateField(${idx},'cmd_args',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
                 ` : uact === 'close_msg' ? `
                   <div style="font-size:0.8rem; color:#475569; align-self:center;">呼叫 <code>:CloseMessage</code> 關閉先前的圖片提示視窗</div>
+                ` : uact === 'imei_chk' ? `
+                  <label style="font-size:0.82rem; font-weight:700;">模式 (gIMEI / veyIMEI) <input value="${_esc(c.imei_mode || 'veyIMEI')}" oninput="bbUpdateField(${idx},'imei_mode',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.82rem; font-weight:700;">IMEI 來源變數 <input value="${_esc(c.src_expr || '*(gIMEI)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                ` : uact === 'crc16' ? `
+                  <label style="font-size:0.82rem; font-weight:700;">校驗類型 <input value="${_esc(c.chk_type || 'CRC16MBHL')}" oninput="bbUpdateField(${idx},'chk_type',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.82rem; font-weight:700;">輸入字串 / 變數 <input value="${_esc(c.src_expr || '*(rawData)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.82rem; font-weight:700;">存進變數 ($) <input value="${_esc(c.var_name || 'gCRC')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                ` : uact === 'two_float' ? `
+                  <label style="font-size:0.82rem; font-weight:700;">輸入數值/變數 <input value="${_esc(c.src_expr || '*(rawVal)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.82rem; font-weight:700;">小數位數 <input value="${_esc(c.decimals || '2')}" oninput="bbUpdateField(${idx},'decimals',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.82rem; font-weight:700;">除數 (選填) <input value="${_esc(c.divisor || '1')}" oninput="bbUpdateField(${idx},'divisor',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.82rem; font-weight:700;">存進變數 ($) <input value="${_esc(c.var_name || 'gFloat')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                ` : uact === 'get_devid' ? `
+                  <label style="font-size:0.82rem; font-weight:700;">Port Chain <input value="${_esc(c.port_id || '[1-1-4]')}" oninput="bbUpdateField(${idx},'port_id',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.82rem; font-weight:700;">裝置關鍵字 <input value="${_esc(c.child_kw || 'USB')}" oninput="bbUpdateField(${idx},'child_kw',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.82rem; font-weight:700;">存進變數 ($) <input value="${_esc(c.var_name || 'gDevID')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
                 ` : `
                   <label style="font-size:0.82rem; font-weight:700;">時間格式 <input value="${_esc(c.dt_fmt || 'yyyyMMddhhmmss')}" oninput="bbUpdateField(${idx},'dt_fmt',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
                   <label style="font-size:0.82rem; font-weight:700;">存進變數 ($) <input value="${_esc(c.var_name || 'sDATE1')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
@@ -4042,7 +4117,12 @@
       config: Object.assign(_defaultConfigForKind(b.kind || 'var_check'), b.config || {})
     }));
     BB_STATE.stack.splice(insertPos, 0, ...newItems);
+    BB_STATE.view = 'stack';
     BB_STATE.autoSortMsg = `✅ 已從 MTP 分頁「${sheetLabel || ''}」匯入 ${newItems.length} 顆測項積木至流程（可繼續拖曳調整或點選設定儀器）。`;
+    if (typeof switchGenSubMode === 'function' && window.GEN_SUB_MODE !== 'create') {
+      switchGenSubMode('create');
+      return;
+    }
     bbRender();
   };
 

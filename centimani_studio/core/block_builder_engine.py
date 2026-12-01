@@ -764,6 +764,33 @@ def build_workspace_from_sequence(
                     test_id="OTFX054",
                 ))
 
+        elif kind == "acoustic_rst":
+            ph = _alloc_phase()
+            title_lbl = str(cfg.get("title") or "Acoustic SPL Test").strip() or "Acoustic SPL Test"
+            ts_phase = str(cfg.get("ts_phase") or "RECMIC").strip() or "RECMIC"
+            parse_tool = str(cfg.get("parse_tool") or "TrustSystem_Return_Tool.exe").strip() or "TrustSystem_Return_Tool.exe"
+            ret_var = _safe_var(cfg.get("ret_var") or "TS_SPL", "TS_SPL")
+            dl_v = str(cfg.get("dl") if cfg.get("dl") is not None else "50.0").strip() or "50.0"
+            ul_v = str(cfg.get("ul") if cfg.get("ul") is not None else "105.0").strip() or "105.0"
+            t_id = str(cfg.get("test_id") or "IOSP126").strip() or "IOSP126"
+            g_scr["TS_Phase"] = ts_phase
+            for inst_r in ws.get("instruments", []):
+                if str(inst_r.get("Name", "")).strip() == "RST":
+                    m_cur = [x.strip() for x in str(inst_r.get("Mount", "")).split(",") if x.strip()]
+                    if station_name not in m_cur:
+                        m_cur.append(station_name)
+                        inst_r["Mount"] = ",".join(m_cur)
+                    inst_r["Sub"] = "1"
+            steps.extend([
+                _step(phase=ph, title=f"0,{title_lbl},3", send=':ObtainSubDevice,"RST"', reply="0", exec_mode="1", description="PC#-#Obtain TrustSystem SubDevice RST", test_id="B7PL025"),
+                _step(send=':Utility.DFile,"ReturnData.txt"', reply="0", exec_mode="1", description="PC#-#Clear ReturnData.txt", test_id="B7PL025"),
+                _step(send=':sDev.Goto,"*$(TS_Phase),2000"', reply="0", exec_mode="1", description=f"Audio#-#Switch TrustSystem Phase ({title_lbl})", test_id="ADOT009"),
+                _step(send=':sDev.TSCommand,"Start,5000"', reply="0", exec_mode="2:0", description=f"Audio#-#Start TrustSystem Analysis ({title_lbl})", test_id="ADOT009"),
+                _step(send=':sDev.TSEnd,"10000"', reply="0", exec_mode="2:0", description="Audio#-#Wait TrustSystem Complete", test_id="ADOT009"),
+                _step(send=f':Utility.CMD,"{parse_tool}","ReturnData.txt","on"', reply="", ref=f"${ret_var}", validation=f"({ret_var},%f,{dl_v},{ul_v})", waiting="5000", exec_mode="2:0", description=f"Audio#-#Parse {ret_var} ({dl_v}~{ul_v})", test_id=t_id),
+                _step(send=":ReleaseSubDevice", reply="0", exec_mode="3", description="PC#-#Release TrustSystem SubDevice RST", test_id="B7PL025"),
+            ])
+
         elif kind == "var_check":
             var_nm = _safe_var(cfg.get("var_name") or "gVal", "gVal")
             chk_mode = str(cfg.get("check_mode") or "limit").strip().lower()
@@ -1315,6 +1342,43 @@ def build_workspace_from_sequence(
                     steps.append(_step(
                         phase=ph, title=f"0,{title_lbl}", send=":GetYR",
                         reply="@", ref=f"${out_v}", exec_mode="0", description="PC#-#Get Year", test_id="B7PL025",
+                    ))
+                elif uact == "imei_chk":
+                    m_imei = str(cfg.get("imei_mode") or "veyIMEI").strip() or "veyIMEI"
+                    src_e = str(cfg.get("src_expr") or "*(gIMEI)").strip() or "*(gIMEI)"
+                    out_v = _safe_var(cfg.get("var_name") or "gImeiOut", "gImeiOut")
+                    steps.append(_step(
+                        phase=ph, title=f"0,{title_lbl}", send=f':Utility.IMEIAPI,"{m_imei}","{src_e}"',
+                        reply="0", ref=f"${out_v}" if m_imei == "gIMEI" else "", exec_mode="1",
+                        description=f"DUT#-#IMEIAPI {m_imei}", test_id="OTFX054",
+                    ))
+                elif uact == "crc16":
+                    chk_t = str(cfg.get("chk_type") or "CRC16MBHL").strip() or "CRC16MBHL"
+                    src_e = str(cfg.get("src_expr") or "*(rawData)").strip() or "*(rawData)"
+                    out_v = _safe_var(cfg.get("var_name") or "gCRC", "gCRC")
+                    steps.append(_step(
+                        phase=ph, title=f"0,{title_lbl}", send=f':Utility.sChkSum,"{chk_t}","{src_e}"',
+                        reply="0", ref=f"${out_v}", exec_mode="0",
+                        description=f"PC#-#String CheckSum {chk_t}", test_id="B7PL025",
+                    ))
+                elif uact == "two_float":
+                    src_e = str(cfg.get("src_expr") or "*(rawVal)").strip() or "*(rawVal)"
+                    dec_n = str(cfg.get("decimals") or "2").strip() or "2"
+                    div_n = str(cfg.get("divisor") or "1").strip() or "1"
+                    out_v = _safe_var(cfg.get("var_name") or "gFloat", "gFloat")
+                    steps.append(_step(
+                        phase=ph, title=f"0,{title_lbl}", send=f':Utility.2Float,"{src_e}","{dec_n}","{div_n}"',
+                        reply="0", ref=f"${out_v}", exec_mode="0",
+                        description=f"PC#-#Format Float ({dec_n} decimals)", test_id="B7PL025",
+                    ))
+                elif uact == "get_devid":
+                    port_c = str(cfg.get("port_id") or "[1-1-4]").strip() or "[1-1-4]"
+                    kw_c = str(cfg.get("child_kw") or "USB").strip() or "USB"
+                    out_v = _safe_var(cfg.get("var_name") or "gDevID", "gDevID")
+                    steps.append(_step(
+                        phase=ph, title=f"0,{title_lbl}", send=f':Utility.GetDevID,"{port_c}","{kw_c}"',
+                        reply="0", ref=f"${out_v}", exec_mode="0",
+                        description=f"PC#-#Get Device ID ({kw_c})", test_id="B7PL025",
                     ))
                 else:
                     # gen_dt default

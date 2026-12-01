@@ -237,6 +237,65 @@ const INST_INTRO_PROFILES = {
       'Tx 量測核心指令：<code>:Dev.MeasWIFI,"{Chain}","11n_MCS{MCS}_{BW}","*(Channel)","{TargetPwr}","0",""</code>，回傳 <code>Power</code>、<code>FreqErrPPM</code>、<code>EVM</code>。',
       'Rx 發包核心指令：<code>:Dev.GenWIFI,"{Chain}","11n_MCS{MCS}_{BW}","*(Channel)","{RxLevel}","1000","0"</code>，搭配 <code>LAN@wl counters</code> 驗證 <code>RxOK</code>。'
     ]
+  },
+  'RST': {
+    title: 'TrustSystem 13.0 聲學音頻分析系統 (RST.dll)',
+    dll: 'RST.dll',
+    category: '聲學音頻 / FR / THD / SPL',
+    img: '',
+    highlights: [
+      { label: '控制架構', value: 'Sub=1 共用子裝置 (無 UI 背景運行)' },
+      { label: '核心指令鏈', value: ':sDev.Goto ➔ TSCommand ➔ TSEnd' },
+      { label: '結果解析', value: 'ReturnData.txt 擷取 dBSPL / THD' }
+    ],
+    specs: [
+      { k: '註冊設定', v: 'Sub=1, ControlDLL=RST.dll, Functions=RST' },
+      { k: '呼叫指令', v: ':ObtainSubDevice,"RST" / :ReleaseSubDevice (ExecMode=3)' },
+      { k: '常用參數', v: 'TS_Phase (如 RECMIC)、ReturnData.txt' }
+    ],
+    features: [
+      '由 Centimani 以背景無介面模式透過 COM/DDE 驅動 TrustSystem 13.0，避免彈窗搶佔作業員焦點。',
+      '搭配 <code>TrustSystem_Return_Tool.exe</code> 讀取 ReturnData.txt 後自動掛載上下限門檻。'
+    ],
+    safety: [
+      'Settings 需填入正確的 TrustSystem 13.0 執行檔路徑與專案 ID/帳密，結束必放 <code>:ReleaseSubDevice</code> (ExecMode=3)。'
+    ],
+    steps: [
+      '設定 TrustSystem 專案 Phase 名稱 (TS_Phase)',
+      '填入目標量測變數與 dBSPL 上下限',
+      '加入流程產生四段式 Acoustic 測試序列'
+    ],
+    details: [
+      '標準順序：<code>:ObtainSubDevice,"RST"</code> ➔ <code>:Utility.DFile,"ReturnData.txt"</code> ➔ <code>:sDev.Goto,"*$(TS_Phase),2000"</code> ➔ <code>:sDev.TSCommand,"Start,5000"</code> ➔ <code>:sDev.TSEnd,"10000"</code> ➔ <code>:ReleaseSubDevice</code>。'
+    ]
+  },
+  'DAQ970A': {
+    title: 'Keysight DAQ970A 模組化資料擷取儀 (Ver1.65)',
+    dll: 'DAQ970A.dll',
+    category: '多通道電表 / USB DAQ',
+    img: '',
+    highlights: [
+      { label: '通訊介面', value: 'USB VISA (USB0::0x2A8D::...::INSTR)' },
+      { label: '支援功能', value: 'FREQ / AC / DC / CAC / CDC' },
+      { label: '版本備註', value: 'Centimani Ver1.61+ 新增' }
+    ],
+    specs: [
+      { k: 'Settings', v: 'USB,USB0::0x2A8D::0x5101::MY58005778::INSTR' },
+      { k: 'PortList 格式', v: '多通道以連字號相連（例 101-102-103）' }
+    ],
+    features: [
+      '取代舊式 GPIB 多用電表架構，可透過 USB 直接高速巡檢多路 AC/DC 電壓與電流。'
+    ],
+    safety: [
+      '須確認測試 PC 已安裝 Keysight IO Libraries 與 DAQ970A.dll。'
+    ],
+    steps: [
+      '設定掃描通道清單（如 101）',
+      '填寫電壓/電流目標上下限後加入流程'
+    ],
+    details: [
+      '常用 API：<code>:Dev.DC,"101-102,1500"</code>（PortList 以 <code>-</code> 連接）。'
+    ]
   }
 };
 INST_INTRO_PROFILES['IPRO800'] = Object.assign({}, INST_INTRO_PROFILES['IPOWER2401'], { img: '/images/IPRO800.png' });
