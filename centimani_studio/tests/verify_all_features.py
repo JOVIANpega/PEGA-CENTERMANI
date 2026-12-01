@@ -4155,6 +4155,22 @@ def run_all_verifications():
                           "v0.8.106 NI-DAQmx缺驅動狀態偵測 + no_hw_phase_pause自動卸載NI6008 Mount(防LoadInstruments閃退) + 知識庫歸檔索引檢查通過",
                           f"ni={cat_106.get('ni_daqmx_installed')}, drv_miss={ni_cat_106.get('driver_missing')}, mounts={inst_mounts_106}, phases={mb_phases_106}")
 
+                    # [v0.8.107] chkRoute 移至右欄固定積木 + 左欄改書籤切換(常用|進階) + 預設3欄寬度 + getSFIS/wSFIS維持獨立
+                    cb_107 = open(cbb_js_path, "r", encoding="utf-8").read()
+                    meta_idx_107 = cb_107.find("const META_BY_KIND =")
+                    cat_slice_107 = cb_107[:meta_idx_107] if meta_idx_107 > 0 else cb_107
+                    meta_slice_107 = cb_107[meta_idx_107:] if meta_idx_107 > 0 else ""
+                    check("kind: 'sfis_route'" not in cat_slice_107
+                          and "sfis_route: {" in meta_slice_107
+                          and "kind: 'sfis_rw'" in cat_slice_107
+                          and "kind: 'sfis_upload'" in cat_slice_107
+                          and "bbSetPaletteTab" in cb_107
+                          and "bb-pal-tabs" in cb_107
+                          and "🧱 常用" in cb_107
+                          and "🔮 進階" in cb_107
+                          and "Math.round(268 * appScaleCur) + 54" in cb_107,
+                          "v0.8.107 chkRoute右欄固定 + 左欄預設3欄與常用/進階書籤切換 + SFIS不整併檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

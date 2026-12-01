@@ -145,20 +145,6 @@
       popExample: '例：{ISN,15,[0-9A-F]}'
     },
     {
-      kind: 'sfis_route',
-      icon: '🛡️',
-      shortName: 'chkRoute',
-      codeTag: 'ROUT',
-      name: '🛡️ chkRoute',
-      tier: 'common',
-      exclusivePage: false,
-      theme: '#FDF2F8',
-      border: '#DB2777',
-      popTitle: '開局條碼顯示與 SFIS CheckRoute (Phase 0)',
-      popDesc: '顯示掃入的 ISN、清空殘留 COM Port 並執行 :SfCheckRoute 確認路由（一般測試包僅放一次即可，可在右欄拖曳調整位置）。',
-      popExample: '例：:ShowISN,"*(ISN)" ➔ :SfCheckRoute'
-    },
-    {
       kind: 'sfis_rw',
       icon: '🔐',
       shortName: 'getSFIS',
@@ -397,6 +383,20 @@
       border: '#64748B',
       popTitle: '🏁 測試結束（灰階固定終點，無法拖曳/刪除）',
       popDesc: '標記整個測試流程的終止護欄，設定啟動站別模式 (StationName) 與無硬體試跑 (Phase = -1) 並確認產出。',
+    },
+    sfis_route: {
+      kind: 'sfis_route',
+      icon: '🛡️',
+      shortName: 'chkRoute',
+      codeTag: 'ROUT',
+      name: '🛡️ chkRoute',
+      fixed: true,
+      exclusivePage: false,
+      theme: '#FDF2F8',
+      border: '#DB2777',
+      popTitle: '🛡️ 開局條碼顯示與 SFIS CheckRoute（右欄固定積木）',
+      popDesc: '預設固定於測試流程開頭：顯示掃入的 ISN、清空殘留 COM Port 並設定 SFIS 廠區/離線模式與 :SfCheckRoute 路由驗證。',
+      popExample: '例：:ShowISN,"*(ISN)" ➔ :SfCheckRoute'
     }
   };
   BUILDER_CATALOG.forEach((b) => { META_BY_KIND[b.kind] = b; });
@@ -585,11 +585,13 @@
 
   const BB_STATE = {
     view: 'stack', // 'stack' | 'qa' | 'export'
+    paletteTab: 'common', // 'common' | 'advanced'
     showAdvanced: false,
     englishMode: false,
     qaShowAdv: false,
     fullscreen: false,
-    splitLeftPx: 300,
+    splitLeftPx: 320,
+    userResizedSplit: false,
     qaIdx: 0,
     dragSrcType: null,
     dragKind: null,
@@ -723,8 +725,14 @@
         .bb-poker-card.is-adv:hover { background:#C4B5FD; border-color:#5B21B6; box-shadow:0 4px 12px rgba(109,40,217,0.26); }
         .bb-poker-card.is-adv .bb-poker-plus { background:#FFFFFF; border-color:#8B5CF6; color:#4C1D95; }
         .bb-poker-card.is-adv .bb-poker-plus:hover { background:#6D28D9; border-color:#4C1D95; color:#FFFFFF; }
-        .bb-adv-zone { margin-top:12px; padding:10px; border-radius:10px; border:2px solid #7C3AED; background:#EDE9FE; }
+        .bb-adv-zone { margin-top:4px; padding:10px; border-radius:10px; border:2px solid #7C3AED; background:#EDE9FE; }
         .bb-adv-zone-hdr { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; }
+        .bb-pal-tabs { display:flex; align-items:center; gap:5px; }
+        .bb-pal-tab { cursor:pointer; padding:5px 10px; border-radius:8px; font-size:0.9rem; font-weight:900; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#334155; transition:all 0.14s ease; white-space:nowrap; }
+        .bb-pal-tab:hover { background:#E0F2FE; border-color:#38BDF8; color:#0369A1; }
+        .bb-pal-tab.active { background:#EFF6FF; border-color:#2563EB; color:#1D4ED8; box-shadow:0 2px 6px rgba(37,99,235,0.16); }
+        .bb-pal-tab.adv:hover { background:#EDE9FE; border-color:#A78BFA; color:#5B21B6; }
+        .bb-pal-tab.adv.active { background:#DDD6FE; border-color:#7C3AED; color:#4C1D95; box-shadow:0 2px 6px rgba(109,40,217,0.2); }
         .bb-card-title-row { display:inline-flex; align-items:center; justify-content:center; max-width:100%; padding:0 2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .bb-adv-corner { position:absolute; top:3px; right:4px; font-family:Consolas, monospace; font-size:0.74rem; font-weight:900; color:#FFFFFF; background:#6D28D9; padding:0 4px; border-radius:4px; line-height:1.25; }
         .bb-poker-card.is-fixed { filter:grayscale(100%); background:#E2E8F0 !important; border:1.5px dashed #94A3B8 !important; border-top:4px solid #64748B !important; opacity:0.86; }
@@ -805,6 +813,7 @@
     const onMove = (me) => {
       const nextW = Math.max(195, Math.min(maxW, Math.round(startW + (me.clientX - startX))));
       BB_STATE.splitLeftPx = nextW;
+      BB_STATE.userResizedSplit = true;
       if (leftPane) leftPane.style.width = nextW + 'px';
     };
     const onUp = () => {
@@ -943,7 +952,7 @@
     }
   };
 
-  const _GROUP_FORBIDDEN = new Set(['start', 'end', 'isn', 'multi_sku', 'teardown', 'group']);
+  const _GROUP_FORBIDDEN = new Set(['start', 'end', 'isn', 'sfis_route', 'multi_sku', 'teardown', 'group']);
 
   function _getQaNavList() {
     const nav = [];
@@ -1194,10 +1203,15 @@
     bbRender();
   };
 
-  window.bbToggleAdvanced = function (checked) {
+  window.bbSetPaletteTab = function (tab) {
     bbHidePop();
-    BB_STATE.showAdvanced = !!checked;
+    BB_STATE.paletteTab = (tab === 'advanced') ? 'advanced' : 'common';
+    BB_STATE.showAdvanced = (BB_STATE.paletteTab === 'advanced');
     bbRender();
+  };
+
+  window.bbToggleAdvanced = function (checked) {
+    window.bbSetPaletteTab(checked ? 'advanced' : 'common');
   };
 
   window.bbToggleEnglishMode = function (checked) {
@@ -2290,15 +2304,17 @@
 
     const paneEl = document.getElementById('bbRightPane');
     const hostEl = document.getElementById('createBlockBuilderRoot');
+    const appScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-scale')) || 1;
+    const defaultLeftW = Math.round(268 * appScale) + 54;
+    const activeLeftW = BB_STATE.userResizedSplit ? Number(BB_STATE.splitLeftPx || defaultLeftW) : defaultLeftW;
     let availW = 680;
     if (readonly) {
       availW = Math.max(460, (hostEl ? hostEl.clientWidth : (window.innerWidth || 1200) - 80) - 60);
     } else {
       availW = BB_STATE.fullscreen
-        ? Math.max(420, (window.innerWidth || 1200) - (BB_STATE.splitLeftPx || 300) - 95)
-        : Math.max(420, (paneEl ? paneEl.clientWidth : ((window.innerWidth || 1200) - (BB_STATE.splitLeftPx || 300) - 130)));
+        ? Math.max(420, (window.innerWidth || 1200) - activeLeftW - 95)
+        : Math.max(420, (paneEl ? paneEl.clientWidth : ((window.innerWidth || 1200) - activeLeftW - 130)));
     }
-    const appScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-scale')) || 1;
     const slotStep = Math.round(112 * appScale);
     const cols = Math.max(2, Math.min(readonly ? 9 : 7, Math.floor((availW - 18) / slotStep)));
     const gridTemplate = Array.from({ length: cols * 2 - 1 }, (_, k) => (k % 2 === 0 ? 'calc(88px * var(--app-scale, 1))' : 'calc(20px * var(--app-scale, 1))')).join(' ');
@@ -2414,6 +2430,9 @@
     };
 
     const stackHtml = _renderSnakeCardsHtml(false);
+    const appScaleCur = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-scale')) || 1;
+    const computedLeftW = BB_STATE.userResizedSplit ? Number(BB_STATE.splitLeftPx || 320) : (Math.round(268 * appScaleCur) + 54);
+    const activeTab = (BB_STATE.paletteTab === 'advanced' || BB_STATE.showAdvanced) ? 'advanced' : 'common';
 
     return `
       ${BB_STATE.fullscreen ? `
@@ -2424,35 +2443,33 @@
       ` : ''}
 
       <div id="bbSplitContainer" class="bb-split-container">
-        <!-- 左欄：可用積木庫 -->
-        <div id="bbLeftPane" class="bb-left-pane" style="width:${Number(BB_STATE.splitLeftPx || 300)}px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-            <span style="font-weight:900; font-size:0.95rem; color:#0F172A;">🧱 常用積木庫 (${commonCards.length})</span>
-            <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-              <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:0.88rem; font-weight:800; color:${BB_STATE.englishMode ? '#1D4ED8' : '#334155'}; background:${BB_STATE.englishMode ? '#DBEAFE' : '#F1F5F9'}; border:1px solid ${BB_STATE.englishMode ? '#60A5FA' : '#CBD5E1'}; padding:2px 8px; border-radius:999px;" title="切換所有積木僅顯示 2~4 碼英文短碼或純中文">
-                <input type="checkbox" ${BB_STATE.englishMode ? 'checked' : ''} onchange="bbToggleEnglishMode(this.checked)" style="cursor:pointer;">
-                <span>🔤 英文短碼</span>
-              </label>
-              <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:0.88rem; font-weight:800; color:${BB_STATE.showAdvanced ? '#6D28D9' : '#334155'}; background:${BB_STATE.showAdvanced ? '#EDE9FE' : '#F1F5F9'}; border:1px solid ${BB_STATE.showAdvanced ? '#A78BFA' : '#CBD5E1'}; padding:2px 8px; border-radius:999px;">
-                <input type="checkbox" ${BB_STATE.showAdvanced ? 'checked' : ''} onchange="bbToggleAdvanced(this.checked)" style="cursor:pointer;">
-                <span>🔮 進階 (${advCards.length})</span>
-              </label>
+        <!-- 左欄：可用積木庫（預設 3 欄寬 ＋ 書籤切換：常用 ｜ 進階） -->
+        <div id="bbLeftPane" class="bb-left-pane" style="width:${computedLeftW}px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+            <div class="bb-pal-tabs">
+              <button type="button" class="bb-pal-tab ${activeTab === 'common' ? 'active' : ''}" onclick="bbSetPaletteTab('common')">🧱 常用 (${commonCards.length})</button>
+              <button type="button" class="bb-pal-tab adv ${activeTab === 'advanced' ? 'active' : ''}" onclick="bbSetPaletteTab('advanced')">🔮 進階 (${advCards.length})</button>
             </div>
+            <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:0.88rem; font-weight:800; color:${BB_STATE.englishMode ? '#1D4ED8' : '#334155'}; background:${BB_STATE.englishMode ? '#DBEAFE' : '#F1F5F9'}; border:1px solid ${BB_STATE.englishMode ? '#60A5FA' : '#CBD5E1'}; padding:3px 8px; border-radius:999px;" title="切換所有積木僅顯示 2~4 碼英文短碼或純中文">
+              <input type="checkbox" ${BB_STATE.englishMode ? 'checked' : ''} onchange="bbToggleEnglishMode(this.checked)" style="cursor:pointer;">
+              <span>🔤 英文短碼</span>
+            </label>
           </div>
-          <div class="bb-poker-grid">
-            ${commonCards.map(mkPaletteCard).join('')}
-          </div>
-          ${BB_STATE.showAdvanced ? `
+          ${activeTab === 'common' ? `
+            <div class="bb-poker-grid">
+              ${commonCards.map(mkPaletteCard).join('')}
+            </div>
+          ` : `
             <div class="bb-adv-zone">
               <div class="bb-adv-zone-hdr">
                 <span style="font-size:0.92rem; font-weight:900; color:#5B21B6;">🔮 進階專用積木區</span>
-                <span style="font-size:0.93rem; font-weight:800; background:#7C3AED; color:#FFFFFF; padding:1px 8px; border-radius:999px;">進階專用</span>
+                <span style="font-size:0.88rem; font-weight:800; background:#7C3AED; color:#FFFFFF; padding:1px 8px; border-radius:999px;">進階專用</span>
               </div>
               <div class="bb-poker-grid">
                 ${advCards.map(mkPaletteCard).join('')}
               </div>
             </div>
-          ` : ''}
+          `}
         </div>
 
         <!-- 中間可左右拖曳調寬之分割桿 -->
