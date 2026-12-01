@@ -2435,12 +2435,12 @@ def run_all_verifications():
                   and "顯示／隱藏傳統 4 步驟表單精靈" not in index_html,
                   "v0.8.063 積木改名(SKU/PING)、新增設值/屬性積木、頂部回到積木調整與隱藏舊精靈切換鈕檢查通過")
 
-            check("bb-inst-grid" in cbb_62 and "bb-inst-card" in cbb_62
+            check(("bb-inst-split" in cbb_62 and "bb-inst-list-row" in cbb_62)
                   and "bbOpenNi6DiagramFromBuilder" in cbb_62
                   and "tswMountInline" in tsw_js and "tswMountInline" in cbb_62
                   and "mdOnBackdrop" in tsw_js
                   and "tsw-guard-chip" in tsw_js,
-                  "v0.8.063 儀器卡牌格網+NI6008圖解接線按鈕、同頁嵌入 Multi-SKU (免彈窗)、防誤關監聽與清晰跳測勾選 UI 檢查通過")
+                  "v0.8.063~v0.8.105 儀器清單+NI6008圖解接線按鈕、同頁嵌入 Multi-SKU (免彈窗)、防誤關監聽與清晰跳測勾選 UI 檢查通過")
 
             v63_ext = post_json("/api/generate_new_standalone", {
                 "project_name": "V63_BLK_PROJ",
@@ -3031,7 +3031,7 @@ def run_all_verifications():
                   and cbb_77.count("bb-adv-box") >= 5
                   and "util_cmd" in cbb_77
                   and "app_alias" in cbb_77
-                  and 'value="off"' in cbb_77,
+                  and ('value="off"' in cbb_77 or "['off'," in cbb_77),
                   "v0.8.077 Option A 進階設定顯著色塊 (.bb-adv-box/.bb-adv-badge) 與 Option B 前端選項檢查通過")
 
             v77_payload = {
@@ -4068,19 +4068,56 @@ def run_all_verifications():
                           and (res_102.get("audit_report") or {}).get("error_count") == 0,
                           "v0.8.102 中文積木代碼/3塊新積木/進階紫色區/小抄折疊全螢幕/全站字體22px連動通過")
 
-                    # [v0.8.103] 精簡 2~4 碼英文代碼 + 進階飽和淺紫底 #DDD6FE + 方案 2 同行併寫卡片排版
+                    # [v0.8.103~104] 精簡 2~4 碼英文代碼 + 進階飽和淺紫底 #DDD6FE + 蛇形欄寬隨字體比例縮放
                     check("codeTag: 'DEV'" in cb_100_src
                           and "codeTag: 'PSU'" in cb_100_src
                           and "codeTag: 'TCP'" in cb_100_src
                           and "codeTag: 'LED'" in cb_100_src
                           and "codeTag: 'MATH'" in cb_100_src
                           and "background:#DDD6FE" in cb_100_src
-                          and "bb-code-inline" in cb_100_src
+                          and "_blockLabelText" in cb_100_src
                           and "bb-adv-corner" in cb_100_src
                           and "bb-card-summary" not in cb_100_src
                           and "Math.round(112 * appScale)" in cb_100_src
                           and "bbRender()" in fg_102_src,
-                          "v0.8.104 右欄積木去多餘文字對齊左欄外觀 + 蛇形欄寬隨字體比例縮放 + 2~4碼代碼與淺紫底檢查通過")
+                          "v0.8.104 右欄積木對齊左欄外觀 + 蛇形欄寬隨字體比例縮放 + 2~4碼代碼與淺紫底檢查通過")
+
+                    # [v0.8.105] 中英短碼 Checkbox 切換 + 精簡工具列(恢復預設) + 方案 B 可摺疊儀器清單 & 人機優先 (RST/DIO6509/Feasa/PS2005 整併入儀器) + 全積木字體連動
+                    res_105_inst = post_json("/api/generate_new_standalone", {
+                        "project_name": "INST_B105",
+                        "station_name": "ZST",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "run_syntax_check": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": 3, "isn_pattern": "[0-9A-Z]"},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "INST_B105", "station": "ZST", "dut_count": 1}},
+                            {"kind": "isn", "config": {"enable_scan": True, "isn_len": 3}},
+                            {"kind": "inst", "config": {"inst_mode": "catalog", "inst_name": "RST", "title_name": "Acoustic Mic SPL", "ts_phase": "RECMIC", "ret_var": "TS_SPL", "dl_val": "52.0", "ul_val": "98.0"}},
+                            {"kind": "inst", "config": {"inst_mode": "catalog", "inst_name": "DIO6509", "title_name": "DIO P0.2 High", "dio_pin": "P0.2", "dio_action": "high"}},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_only"}},
+                        ],
+                    })
+                    wb_105 = openpyxl.load_workbook(res_105_inst["excel_path"], data_only=True) if res_105_inst.get("excel_path") else None
+                    zst_sends_105 = [str(r[6] or "") for r in wb_105["ZST"].iter_rows(values_only=True)] if (wb_105 and "ZST" in wb_105.sheetnames) else []
+                    check("bbToggleEnglishMode" in cb_100_src
+                          and "英文短碼" in cb_100_src
+                          and "🔄 恢復預設<" in cb_100_src
+                          and "恢復預設 6 塊" not in cb_100_src
+                          and "bbToggleInstListCollapse" in cb_100_src
+                          and "bb-inst-split" in cb_100_src
+                          and "bb-inst-list-row" in cb_100_src
+                          and "bb-inst-hmi-col" in cb_100_src
+                          and "bbToggleInstTraditional" in cb_100_src
+                          and "createBlockBuilderRoot label" in cb_100_src
+                          and res_105_inst.get("status") == "ok"
+                          and (res_105_inst.get("audit_report") or {}).get("error_count") == 0
+                          and any(':ObtainSubDevice,"RST"' in s for s in zst_sends_105)
+                          and any(':Dev.DO_Write,"P0.2","1"' in s for s in zst_sends_105),
+                          "v0.8.105 中英切換/工具列精簡/方案B可摺疊儀器人機介面(RST+DIO6509實產0 Error)/全積木字體連動檢查通過",
+                          f"res={res_105_inst.get('status')}, ar={res_105_inst.get('audit_report')}, sends={zst_sends_105}")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
