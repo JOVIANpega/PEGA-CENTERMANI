@@ -3915,6 +3915,84 @@ def run_all_verifications():
                       and op_map_99[1]["row_status"] == "control_skip",
                       "v0.8.099 OP 目視確認行對齊量測 TestID vs 動作引導保留 B7PL025 規則通過")
 
+                # [v0.8.100] 第二層：MTP Excel 匯入長骨架 (0->1) ＋ 既有腳本同步 Limit (1->N) + 腳本建立與編修中心介面整合
+                with tempfile.TemporaryDirectory() as tmp_mtp_dir:
+                    mtp_xl_path = os.path.join(tmp_mtp_dir, "Arlo_Sample_MTP.xlsx")
+                    wb_m100 = openpyxl.Workbook()
+                    ws_c100 = wb_m100.active
+                    ws_c100.title = "Cover"
+                    ws_c100.append(["History", "Note"])
+                    ws_a100 = wb_m100.create_sheet("Acoustic")
+                    ws_a100.append(["MTP Spec v3.0"])
+                    ws_a100.append(["Test Item", "Lower Limit", "Upper Limit", "Unit", "Description"])
+                    ws_a100.append(["SPK_FR_1600", 96.757, 112.757, "dBSPL", "Speaker FR 1.6k"])
+                    ws_a100.append(["VCC_5V", 4.75, 5.25, "V", "5V Voltage"])
+                    ws_a100.append(["Manual Check", None, None, "", "Placeholder Step"])
+                    wb_m100.save(mtp_xl_path)
+                    wb_m100.close()
+
+                    with open(mtp_xl_path, "rb") as mf100:
+                        mtp_up_res = post_multipart("/api/mtp/upload", "mtp_file", "Arlo_Sample_MTP.xlsx", mf100.read())
+                    mtp_blocks_res = post_json("/api/mtp/build_blocks", {
+                        "file_path": mtp_up_res.get("file_path", ""),
+                        "sheet_name": "Acoustic",
+                    })
+                    gen_mtp_res = post_json("/api/generate_new_standalone", {
+                        "project_name": "MTP_DEMO100",
+                        "station_name": "ACOUSTIC",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "run_syntax_check": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": 3, "isn_pattern": "[0-9A-Z]"},
+                        "builder_sequence": (
+                            [{"kind": "start", "config": {"project": "MTP_DEMO100", "station": "ACOUSTIC", "dut_count": 1}},
+                             {"kind": "isn", "config": {"enable_scan": True, "isn_len": 3}},
+                             {"kind": "sfis_route", "config": {"sfis_mode": "offline", "use_phase0": True}}]
+                            + (mtp_blocks_res.get("builder_blocks") or [])
+                            + [{"kind": "teardown", "config": {"teardown_mode": "97_only"}}]
+                        ),
+                    })
+                    ws_sync_100 = _ggm_v96("SYNC100", "MB")
+                    ws_sync_100["stations"]["MB"] = [
+                        {"Index": "000", "Phase": "0", "Title": "0,Init,1", "Send": ':ShowISN,"10"', "Reply": "0", "ExecMode": "0", "Description": "PC#-#ISN", "TestID": "B7PL025"},
+                        {"Index": "001", "Phase": "", "Title": "", "Send": ":SfCheckRoute", "Reply": "0", "ExecMode": "8", "Description": "SFIS#-#Route", "TestID": "B7PL025"},
+                        {"Index": "002", "Phase": "1", "Title": "0,Audio,1", "Send": ':Dev.Measure,"1"', "Ref": "$SPK_FR_1600", "Validation": "(SPK_FR_1600,%f,80.0,100.0)", "ExecMode": "1", "Description": "Audio#-#SPK FR 1600", "TestID": "ADOT001"},
+                        {"Index": "003", "Phase": "", "Title": "", "Send": ':CheckLimit,"*(VCC_5V)","4.00","6.00","%f"', "Reply": "0", "ExecMode": "1", "Description": "Power#-#5V", "TestID": "BRPW024"},
+                        {"Index": "004", "Phase": "97", "Title": "1,End,1", "Send": ':Disconnect,"UART"', "Reply": "0", "ExecMode": "3", "Description": "PC#-#End", "TestID": "B7PL025"},
+                    ]
+                    prev_sync_100 = post_json("/api/mtp/preview_sync", {
+                        "workspace": ws_sync_100,
+                        "station_name": "MB",
+                        "file_path": mtp_up_res.get("file_path", ""),
+                        "sheet_name": "Acoustic",
+                    })
+                    app_sync_100 = post_json("/api/mtp/apply_sync", {
+                        "workspace": ws_sync_100,
+                        "station_name": "MB",
+                        "updates": prev_sync_100.get("diffs") or [],
+                    })
+                    idx_100_html = open(os.path.join(STUDIO_DIR, "web", "index.html"), encoding="utf-8").read()
+                    cb_100_src = open(os.path.join(STUDIO_DIR, "web", "js", "create_block_builder.js"), encoding="utf-8").read()
+                    ae_100_src = open(os.path.join(STUDIO_DIR, "web", "js", "audit_editors.js"), encoding="utf-8").read()
+                    mw_100_src = open(os.path.join(STUDIO_DIR, "web", "js", "mtp_wizard.js"), encoding="utf-8").read()
+                    check(mtp_up_res.get("status") == "ok"
+                          and mtp_up_res.get("selected_sheet") == "Acoustic"
+                          and mtp_blocks_res.get("count") == 3
+                          and gen_mtp_res.get("status") == "ok"
+                          and (gen_mtp_res.get("audit_report") or {}).get("error_count") == 0
+                          and prev_sync_100.get("changed_count") == 2
+                          and app_sync_100.get("applied_count") == 2
+                          and app_sync_100["workspace"]["stations"]["MB"][2]["Validation"] == "(SPK_FR_1600,%f,96.757,112.757)"
+                          and '"4.75","5.25"' in app_sync_100["workspace"]["stations"]["MB"][3]["Send"]
+                          and 'id="mtpWizardModal"' in idx_100_html
+                          and 'id="btnBbImportMtp"' in cb_100_src
+                          and 'bbInsertImportedMtpBlocks' in cb_100_src
+                          and 'id="btnEditorMtpSync"' in ae_100_src
+                          and 'openMtpWizardModal' in mw_100_src,
+                          "v0.8.100 MTP Excel 匯入長骨架 (0->1 Builder -> standalone Excel) + 同步 Limit (1->N Validation/CheckLimit) 與腳本建立/編修中心按鈕檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

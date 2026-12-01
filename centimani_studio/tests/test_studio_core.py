@@ -316,6 +316,81 @@ class TestCentimaniStudioCore(unittest.TestCase):
         self.assertEqual(rows_by_idx[0]["reason_code"], "generic_placeholder")
         self.assertEqual(rows_by_idx[1]["row_status"], "control_skip")
 
+    def test_layer2_mtp_import_and_limit_sync(self):
+        from core.mtp_engine import (
+            inspect_mtp_excel,
+            build_builder_blocks_from_mtp,
+            plan_mtp_limit_sync,
+            apply_mtp_limit_sync,
+        )
+        from core.block_builder_engine import build_workspace_from_sequence
+
+        # Build sample MTP Excel with Cover sheet + Acoustic sheet (with IEEE754 float noise and one-sided limits)
+        mtp_xlsx = os.path.join(self.tmp_dir, "Sample_MTP_v3.0.xlsx")
+        wb = openpyxl.Workbook()
+        ws_cov = wb.active
+        ws_cov.title = "Cover_History"
+        ws_cov.append(["Revision", "Date", "Author"])
+        ws_cov.append(["v3.0", "2026-12-01", "Kevin"])
+
+        ws_ac = wb.create_sheet("Acoustic")
+        ws_ac.append(["Arlo Ziris MTP Specification"])
+        ws_ac.append(["No", "Test Item", "Lower Limit", "Upper Limit", "Unit", "Description"])
+        ws_ac.append(["1", "SPK_FR_1600", 96.757000000001, 112.757, "dBSPL", "Speaker 1.6kHz FR"])
+        ws_ac.append(["2", "VCC_5V", 4.75, 5.25, "V", "5V Rail Voltage"])
+        ws_ac.append(["3", "MIC_THD_1K", None, 3.0, "%", "THD Upper Limit Only"])
+        ws_ac.append(["4", "UART Check Prompt", None, None, "", "Manual verification placeholder"])
+        wb.save(mtp_xlsx)
+        wb.close()
+
+        # 1. Inspect auto-skips Cover_History and detects Acoustic + columns
+        info = inspect_mtp_excel(mtp_xlsx)
+        self.assertEqual(info["selected_sheet"], "Acoustic")
+        self.assertEqual(info["header_row"], 2)
+        self.assertEqual(len(info["items"]), 4)
+        self.assertEqual(info["items"][0]["dl"], "96.757")
+        self.assertEqual(info["items"][2]["dl"], "")
+        self.assertEqual(info["items"][2]["ul"], "3")
+
+        # 2. Convert MTP items to 0->1 Builder blocks and compile a real Station sheet
+        mtp_blocks = build_builder_blocks_from_mtp(info["items"])
+        self.assertEqual(len(mtp_blocks), 4)
+        self.assertEqual(mtp_blocks[0]["kind"], "var_check")
+        self.assertEqual(mtp_blocks[3]["kind"], "tbd_stub")
+
+        seq = (
+            [{"kind": "start", "config": {"project": "MTP100", "station": "ACOUSTIC", "dut_count": 1}}]
+            + [{"kind": "isn", "config": {"enable_scan": True, "isn_len": 3}}]
+            + [{"kind": "sfis_route", "config": {"sfis_mode": "offline", "use_phase0": True}}]
+            + mtp_blocks
+            + [{"kind": "teardown", "config": {"teardown_mode": "97_only"}}]
+        )
+        ws_built = get_golden_mother("MTP100", "ACOUSTIC")
+        build_workspace_from_sequence(ws_built, "ACOUSTIC", seq, {"isn_length": 3}, lambda *_a, **_k: [])
+        auto_fix_workspace(ws_built)
+        rep_built = audit_workspace(ws_built)
+        self.assertEqual(rep_built["error_count"], 0)
+        sends_built = [r.get("Send", "") for r in ws_built["stations"]["ACOUSTIC"]]
+        self.assertTrue(any("SPK_FR_1600" in s and "96.757" in s and "112.757" in s for s in sends_built))
+
+        # 3. 1->N Limit Sync against both Validation and :CheckLimit
+        ws_edit = get_golden_mother("EDIT100", "MB")
+        ws_edit["stations"]["MB"] = [
+            {"Index": "000", "Phase": "0", "Title": "0,Init,1", "Send": ':ShowISN,"10"', "Reply": "0", "ExecMode": "0", "Description": "PC#-#ISN", "TestID": "B7PL025"},
+            {"Index": "001", "Phase": "", "Title": "", "Send": ":SfCheckRoute", "Reply": "0", "ExecMode": "8", "Description": "SFIS#-#Route", "TestID": "B7PL025"},
+            {"Index": "002", "Phase": "1", "Title": "0,Audio & Power,1", "Send": ':Dev.Measure,"1"', "Ref": "$SPK_FR_1600", "Validation": "(SPK_FR_1600,%f,90.0,105.0)", "ExecMode": "1", "Description": "Audio#-#SPK FR 1600", "TestID": "ADOT001"},
+            {"Index": "003", "Phase": "", "Title": "", "Send": ':CheckLimit,"*(VCC_5V)","4.50","5.50","%f"', "Reply": "0", "ExecMode": "1", "Description": "Power#-#Check 5V", "TestID": "BRPW024"},
+            {"Index": "004", "Phase": "97", "Title": "1,End,1", "Send": ':Disconnect,"UART"', "Reply": "0", "ExecMode": "3", "Description": "PC#-#End", "TestID": "B7PL025"},
+        ]
+        plan = plan_mtp_limit_sync(ws_edit, "MB", info["items"])
+        self.assertEqual(plan["total_matched"], 2)
+        self.assertEqual(plan["changed_count"], 2)
+        applied = apply_mtp_limit_sync(ws_edit, "MB", plan["diffs"])
+        self.assertEqual(applied, 2)
+        self.assertEqual(ws_edit["stations"]["MB"][2]["Validation"], "(SPK_FR_1600,%f,96.757,112.757)")
+        self.assertIn('"4.75","5.25"', ws_edit["stations"]["MB"][3]["Send"])
+        self.assertEqual(len(ws_edit.get("_modified_cells", [])), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

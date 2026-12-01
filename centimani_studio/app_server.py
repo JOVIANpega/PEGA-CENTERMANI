@@ -1113,7 +1113,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             if last_f and not os.path.isfile(last_f):
                 last_f = ""
             self._send_json({
-                "server_build": "Build v0.8.099",
+                "server_build": "Build v0.8.100",
                 "blocks": STANDARD_BLOCKS,
                 "last_dir": get_last_opened_dir(),
                 "last_opened_file": last_f,
@@ -1425,6 +1425,30 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 })
             else:
                 self._send_json({"status": "error", "message": "Invalid content-type"}, 400)
+            return
+
+        if parsed.path == "/api/mtp/upload":
+            fields = _parse_multipart_form(self.headers, self.rfile)
+            if fields is None:
+                self._send_json({"status": "error", "message": "Invalid content-type"}, 400)
+                return
+            file_items = fields.get("mtp_file", []) or fields.get("excel_file", [])
+            if not file_items:
+                self._send_json({"status": "error", "message": "未收到上傳的 MTP Excel 檔案"}, 400)
+                return
+            orig_fname = fields.get("mtp_file__filename") or fields.get("excel_file__filename") or "Uploaded_MTP.xlsx"
+            orig_fname = os.path.basename(orig_fname).strip() or "Uploaded_MTP.xlsx"
+            mtp_dir = os.path.join(tempfile.gettempdir(), "centimani_mtp_uploads")
+            os.makedirs(mtp_dir, exist_ok=True)
+            mtp_tmp_path = os.path.join(mtp_dir, orig_fname)
+            try:
+                with open(mtp_tmp_path, "wb") as f_mtp:
+                    f_mtp.write(file_items[0])
+                from core.mtp_engine import inspect_mtp_excel
+                res = inspect_mtp_excel(mtp_tmp_path)
+                self._send_json({"status": "ok", **res})
+            except Exception as exc_mtp:
+                self._send_json({"status": "error", "message": f"解析 MTP Excel 失敗：{exc_mtp}"}, 400)
             return
 
         length = int(self.headers.get("Content-Length", 0))
@@ -1932,7 +1956,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 from core.golden_data import check_workspace_missing_dlls
                 from core.script_notes import generate_companion_logic_txt
                 dll_chk = check_workspace_missing_dlls(ws_re)
-                guide_txt_path = generate_companion_logic_txt(ws_re, actual_xlsx_path, dll_chk=dll_chk, fixed_logs=fixed_logs, build_ver="Build v0.8.099")
+                guide_txt_path = generate_companion_logic_txt(ws_re, actual_xlsx_path, dll_chk=dll_chk, fixed_logs=fixed_logs, build_ver="Build v0.8.100")
 
                 self._send_json({
                     "status": "ok",
@@ -2381,7 +2405,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 from core.golden_data import check_workspace_missing_dlls
                 from core.script_notes import generate_companion_logic_txt
                 dll_chk = check_workspace_missing_dlls(ws)
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, build_ver="Build v0.8.099")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, build_ver="Build v0.8.100")
 
                 self._send_json({
                     "status": "ok",
@@ -2635,7 +2659,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 from core.golden_data import check_workspace_missing_dlls
                 from core.script_notes import generate_companion_logic_txt
                 dll_chk = check_workspace_missing_dlls(ws)
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, fixed_logs=fix_logs, build_ver="Build v0.8.099")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, fixed_logs=fix_logs, build_ver="Build v0.8.100")
 
                 self._send_json({
                     "status": "ok",
@@ -2732,6 +2756,67 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                     "row_visuals": row_visuals,
                     "workspace": ws_out,
                     "companion_files": ws_out.get("_companion_files", {}),
+                })
+            elif parsed.path == "/api/mtp/inspect":
+                from core.mtp_engine import inspect_mtp_excel
+                file_path = str(payload.get("file_path") or "").strip()
+                sheet_name = str(payload.get("sheet_name") or "").strip()
+                header_row = payload.get("header_row")
+                mapping = payload.get("mapping")
+                if not file_path or not os.path.exists(file_path):
+                    self._send_json({"status": "error", "message": "找不到指定的 MTP Excel 檔案"}, 404)
+                    return
+                res = inspect_mtp_excel(file_path, sheet_name=sheet_name, header_row=header_row, mapping=mapping)
+                self._send_json({"status": "ok", **res})
+            elif parsed.path == "/api/mtp/build_blocks":
+                from core.mtp_engine import inspect_mtp_excel, build_builder_blocks_from_mtp
+                file_path = str(payload.get("file_path") or "").strip()
+                sheet_name = str(payload.get("sheet_name") or "").strip()
+                header_row = payload.get("header_row")
+                mapping = payload.get("mapping")
+                sel_indices = payload.get("selected_indices")
+                if not file_path or not os.path.exists(file_path):
+                    self._send_json({"status": "error", "message": "找不到指定的 MTP Excel 檔案"}, 404)
+                    return
+                res = inspect_mtp_excel(file_path, sheet_name=sheet_name, header_row=header_row, mapping=mapping)
+                items = res.get("items") or []
+                if isinstance(sel_indices, list) and sel_indices:
+                    sel_set = {int(i) for i in sel_indices}
+                    items = [it for it in items if it.get("idx") in sel_set]
+                blocks = build_builder_blocks_from_mtp(items)
+                self._send_json({
+                    "status": "ok",
+                    "selected_sheet": res.get("selected_sheet"),
+                    "builder_blocks": blocks,
+                    "count": len(blocks),
+                })
+            elif parsed.path == "/api/mtp/preview_sync":
+                from core.mtp_engine import inspect_mtp_excel, plan_mtp_limit_sync
+                ws = payload.get("workspace") or {}
+                st_name = str(payload.get("station_name") or "").strip() or next(iter((ws.get("stations") or {}).keys()), "MB")
+                file_path = str(payload.get("file_path") or "").strip()
+                sheet_name = str(payload.get("sheet_name") or "").strip()
+                header_row = payload.get("header_row")
+                mapping = payload.get("mapping")
+                if not file_path or not os.path.exists(file_path):
+                    self._send_json({"status": "error", "message": "找不到指定的 MTP Excel 檔案"}, 404)
+                    return
+                res = inspect_mtp_excel(file_path, sheet_name=sheet_name, header_row=header_row, mapping=mapping)
+                plan = plan_mtp_limit_sync(ws, st_name, res.get("items") or [])
+                self._send_json({"status": "ok", "mtp_info": res, **plan})
+            elif parsed.path == "/api/mtp/apply_sync":
+                from core.mtp_engine import apply_mtp_limit_sync
+                ws = payload.get("workspace") or {}
+                st_name = str(payload.get("station_name") or "").strip() or next(iter((ws.get("stations") or {}).keys()), "MB")
+                updates = payload.get("updates") or []
+                applied = apply_mtp_limit_sync(ws, st_name, updates)
+                rep = audit_workspace(ws)
+                self._send_json({
+                    "status": "ok",
+                    "applied_count": applied,
+                    "station_name": st_name,
+                    "workspace": ws,
+                    "report": rep,
                 })
             elif parsed.path == "/api/pick_file":
                 path_only = bool(payload.get("path_only", False))
@@ -3006,7 +3091,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 actual_xlsx = export_workspace_to_excel(ws, out_xlsx, active_sheet=st)
                 actual_name = os.path.basename(actual_xlsx)
                 sync_and_generate_inis(ws, actual_name, target_dir)
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, build_ver="Build v0.8.099")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, build_ver="Build v0.8.100")
                 open_folder_in_explorer(target_dir)
                 if bool(payload.get("open_excel", True)) and os.path.exists(actual_xlsx):
                     launch_excel_file_async(actual_xlsx)
@@ -3177,7 +3262,7 @@ def run_server(port=8765):
         # Port already in use (e.g. already running); open existing studio window instead of silent exit
         launch_fullscreen_browser(url)
         return
-    print(f"Centimani Studio V2.4 (Build v0.8.099) Server running at {url}")
+    print(f"Centimani Studio V2.4 (Build v0.8.100) Server running at {url}")
     launch_fullscreen_browser(url)
     server.serve_forever()
 

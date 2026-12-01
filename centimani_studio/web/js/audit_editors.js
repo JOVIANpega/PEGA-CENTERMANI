@@ -585,9 +585,14 @@ function _renderGlobalHubAccordionHtml(ws, usedVars, usedInstRefs) {
           <span style="font-weight:900; font-size:0.98rem; color:#0F172A;">🎯 單一測試站流程調整</span>
           <span style="font-size:0.84rem; color:#475569;">以下 3 項操作將套用於右側所選測試站：</span>
         </div>
-        <div style="display:flex; align-items:center; gap:8px; background:#EFF6FF; border:1px solid #93C5FD; padding:4px 10px; border-radius:8px;">
-          <span style="font-size:0.86rem; font-weight:800; color:#1E40AF;">目標站別：</span>
-          <select id="editorSheetSel" onchange="onEditorSheetChange()" style="padding:4px 9px; border:1.5px solid #2563EB; border-radius:6px; font-size:0.88rem; font-weight:900; color:#0F172A; background:#FFFFFF;">${stationOptsHtml}</select>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:8px; background:#EFF6FF; border:1px solid #93C5FD; padding:4px 10px; border-radius:8px;">
+            <span style="font-size:0.86rem; font-weight:800; color:#1E40AF;">目標站別：</span>
+            <select id="editorSheetSel" onchange="onEditorSheetChange()" style="padding:4px 9px; border:1.5px solid #2563EB; border-radius:6px; font-size:0.88rem; font-weight:900; color:#0F172A; background:#FFFFFF;">${stationOptsHtml}</select>
+          </div>
+          <button id="btnEditorMtpSync" type="button" onclick="if(typeof openMtpWizardModal==='function') openMtpWizardModal('sync')" class="btn" data-pop-tip="選擇產品 MTP Excel 並自動比對目前測試站之 Validation 與 CheckLimit 上下限差異" style="padding:5px 12px; font-size:0.85rem; font-weight:800; background:#FEFCE8; color:#854D0E; border:1.5px solid #EAB308;">
+            📏 匯入 MTP 同步 Limit
+          </button>
         </div>
       </div>
 

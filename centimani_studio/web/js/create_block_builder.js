@@ -1928,6 +1928,9 @@
   function _buildTopActionButtonsHtml() {
     const totalPages = _getQaNavList().length;
     return `
+      <button id="btnBbImportMtp" type="button" class="btn" data-pop-tip="匯入產品 MTP Excel 指定站別之測項清單與上下限，批次轉成待編排積木骨架" style="padding:5px 12px; font-size:0.86rem; background:#FEFCE8; color:#854D0E; border:1.5px solid #EAB308; font-weight:800;" onclick="if(typeof openMtpWizardModal==='function') openMtpWizardModal('create')">
+        📄 匯入 MTP 骨架
+      </button>
       <button type="button" class="btn" data-pop-tip="切換全螢幕與標準視窗大小，方便專心拖曳編排積木流程" style="padding:5px 12px; font-size:0.86rem; background:${BB_STATE.fullscreen ? '#1E293B' : '#F8FAFC'}; color:${BB_STATE.fullscreen ? '#FFFFFF' : '#0F172A'}; border:1.5px solid #94A3B8; font-weight:800;" onclick="bbToggleFullscreen()">
         ${BB_STATE.fullscreen ? '🗗 退出全螢幕' : '⛶ 全螢幕編排'}
       </button>
@@ -4026,6 +4029,21 @@
     } else {
       host.innerHTML = _renderStackView();
     }
+  };
+
+  window.bbInsertImportedMtpBlocks = function (importedBlocks, sheetLabel) {
+    if (!Array.isArray(importedBlocks) || !importedBlocks.length) return;
+    let insertPos = BB_STATE.stack.findIndex(b => b.kind === 'teardown' || b.kind === 'end' || b.kind === 'sfis_upload');
+    if (insertPos < 0) insertPos = BB_STATE.stack.length;
+    const newItems = importedBlocks.map(b => ({
+      uid: _newUid(),
+      kind: b.kind || 'var_check',
+      configured: b.configured !== false,
+      config: Object.assign(_defaultConfigForKind(b.kind || 'var_check'), b.config || {})
+    }));
+    BB_STATE.stack.splice(insertPos, 0, ...newItems);
+    BB_STATE.autoSortMsg = `✅ 已從 MTP 分頁「${sheetLabel || ''}」匯入 ${newItems.length} 顆測項積木至流程（可繼續拖曳調整或點選設定儀器）。`;
+    bbRender();
   };
 
   window.initCreateBlockBuilder = function () {
