@@ -790,26 +790,38 @@
         .bb-hmi-btn { cursor:pointer; border-radius:8px; padding:7px 12px; font-size:0.92rem; font-weight:800; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#0F172A; transition:all 0.12s ease; }
         .bb-hmi-btn:hover { background:#E0F2FE; border-color:#38BDF8; }
         .bb-hmi-btn.active { background:#2563EB; border-color:#1D4ED8; color:#FFFFFF; }
-        .bb-chk-step-card { background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:10px; padding:11px 14px; display:flex; flex-direction:column; gap:8px; }
+        .bb-chk-step-card { background:#FFFFFF; border:1.5px solid #CBD5E1; border-left:6px solid #2563EB; border-radius:11px; padding:13px 16px; display:flex; flex-direction:column; gap:9px; box-shadow:0 2px 6px rgba(15,23,42,0.06); }
+        .bb-chk-step-card.step-1 { background:#F0F9FF; border-color:#7DD3FC; border-left-color:#0284C7; }
+        .bb-chk-step-card.step-2 { background:#F0FDF4; border-color:#86EFAC; border-left-color:#16A34A; }
+        .bb-chk-step-card.step-3 { background:#EEF2FF; border-color:#A5B4FC; border-left-color:#4F46E5; }
         .bb-chk-step-hdr { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
-        .bb-chk-step-title { display:inline-flex; align-items:center; gap:8px; font-weight:900; font-size:0.98rem; color:#0F172A; }
-        .bb-chk-step-num { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:999px; background:#2563EB; color:#FFFFFF; font-family:Consolas, monospace; font-size:0.88rem; font-weight:900; flex-shrink:0; }
-        .bb-mode-pill { flex:1; min-width:220px; cursor:pointer; padding:10px 14px; border-radius:8px; border:1.5px solid #CBD5E1; background:#F8FAFC; font-weight:800; color:#1E293B; transition:all 0.14s ease; display:flex; align-items:center; gap:8px; }
+        .bb-chk-step-title { display:inline-flex; align-items:center; gap:9px; font-weight:900; font-size:1.00rem; color:#0F172A; }
+        .bb-chk-step-num { display:inline-flex; align-items:center; justify-content:center; padding:2px 9px; border-radius:999px; background:#0284C7; color:#FFFFFF; font-family:Consolas, monospace; font-size:0.84rem; font-weight:900; flex-shrink:0; letter-spacing:0.4px; }
+        .bb-chk-step-num.s1 { background:#0284C7; }
+        .bb-chk-step-num.s2 { background:#16A34A; }
+        .bb-chk-step-num.s3 { background:#4F46E5; }
+        .bb-chk-step-num.s4 { background:#B45309; }
+        .bb-mode-pill { flex:1; min-width:220px; cursor:pointer; padding:10px 14px; border-radius:8px; border:1.5px solid #CBD5E1; background:#FFFFFF; font-weight:800; color:#1E293B; transition:all 0.14s ease; display:flex; align-items:center; gap:8px; }
         .bb-mode-pill:hover { background:#E0F2FE !important; border-color:#38BDF8 !important; }
-        .bb-mode-pill.is-offline { background:#EFF6FF; border-color:#2563EB; color:#1E3A8A; }
-        .bb-mode-pill.is-online { background:#F0FDF4; border-color:#16A34A; color:#14532D; }
-        .bb-mode-pill.is-online:hover { background:#DCFCE7 !important; border-color:#22C55E !important; }
-        .bb-plant-pill { cursor:pointer; padding:6px 11px; border-radius:8px; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#1E293B; font-size:0.92rem; font-weight:800; transition:all 0.13s ease; text-align:left; }
+        .bb-mode-pill.is-offline { background:#DBEAFE; border:2px solid #2563EB; color:#1E3A8A; }
+        .bb-mode-pill.is-online { background:#DCFCE7; border:2px solid #16A34A; color:#14532D; }
+        .bb-mode-pill.is-online:hover { background:#BBF7D0 !important; border-color:#15803D !important; }
+        .bb-plant-pill { cursor:pointer; padding:6px 11px; border-radius:8px; border:1.5px solid #BBF7D0; background:#FFFFFF; color:#1E293B; font-size:0.92rem; font-weight:800; transition:all 0.13s ease; text-align:left; }
         .bb-plant-pill:hover { background:#E0F2FE; border-color:#38BDF8; color:#0369A1; }
-        .bb-plant-pill.active { background:#EFF6FF; border-color:#2563EB; color:#1D4ED8; box-shadow:0 2px 6px rgba(37,99,235,0.14); }
-        .bb-sfis-btn { cursor:pointer; padding:7px 13px; border-radius:8px; font-weight:800; font-size:0.93rem; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#0F172A; transition:all 0.13s ease; white-space:nowrap; }
-        .bb-sfis-btn.blue { background:#EFF6FF; border-color:#38BDF8; color:#0369A1; }
+        .bb-plant-pill.active { background:#DCFCE7; border:2px solid #16A34A; color:#14532D; box-shadow:0 2px 6px rgba(22,163,74,0.16); }
+        .bb-sfis-btn { cursor:pointer; padding:7px 13px; border-radius:8px; font-weight:800; font-size:0.93rem; border:1.5px solid #CBD5E1; background:#FFFFFF; color:#0F172A; transition:all 0.13s ease; white-space:nowrap; }
+        .bb-sfis-btn.blue { background:#E0F2FE; border-color:#38BDF8; color:#0369A1; }
         .bb-sfis-btn.blue:hover { background:#BAE6FD; border-color:#0284C7; color:#0C4A6E; }
-        .bb-sfis-btn.green { background:#F0FDF4; border-color:#4ADE80; color:#166534; }
+        .bb-sfis-btn.green { background:#DCFCE7; border-color:#4ADE80; color:#166534; }
         .bb-sfis-btn.green:hover { background:#BBF7D0; border-color:#16A34A; color:#14532D; }
-        .bb-tech-details { background:#F8FAFC; border:1.5px solid #CBD5E1; border-radius:9px; padding:8px 12px; }
-        .bb-tech-details summary { cursor:pointer; font-weight:800; font-size:0.93rem; color:#334155; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:2px 0; }
-        .bb-tech-details summary:hover { color:#0369A1; }
+        .bb-tech-details { background:#FFFBEB; border:1.5px solid #FCD34D; border-left:6px solid #D97706; border-radius:11px; padding:11px 16px; box-shadow:0 2px 6px rgba(217,119,6,0.07); }
+        .bb-tech-details summary { cursor:pointer; font-weight:800; font-size:0.95rem; color:#78350F; list-style:none; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:2px 0; }
+        .bb-tech-details summary::-webkit-details-marker { display:none; }
+        .bb-tech-details summary:hover { color:#B45309; }
+        .bb-tech-arrow { display:inline-block; font-size:0.86rem; padding:2px 8px; border-radius:6px; background:#FEF3C7; border:1px solid #F59E0B; color:#92400E; font-weight:900; transition:all 0.14s; }
+        .bb-tech-details summary:hover .bb-tech-arrow { background:#FDE68A; }
+        .bb-tech-details[open] .bb-tech-arrow-closed { display:none; }
+        .bb-tech-details:not([open]) .bb-tech-arrow-open { display:none; }
         #createBlockBuilderRoot label, #createBlockBuilderRoot input, #createBlockBuilderRoot select { font-size:0.95rem; }
       `;
       document.head.appendChild(st);
@@ -2792,7 +2804,7 @@
         const chkEnabled = c.enable_chkroute !== false;
         const techSummary = `${c.use_phase0 !== false ? 'Phase 0 預檢' : 'Phase 1+'} · ${c.require_uart !== false ? '自動 :Disconnect UART' : '不自動斷線 UART'} · LoginID: ${c.login_id ? _esc(c.login_id) : '現場輸入'}`;
         return `
-          <div style="display:flex; flex-direction:column; gap:11px;">
+          <div style="display:flex; flex-direction:column; gap:14px;">
             ${hasBundle ? `
               <div style="background:#EEF2FF; border:1.5px solid #818CF8; border-radius:8px; padding:10px 12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
@@ -2807,11 +2819,11 @@
                 </div>
               </div>
             ` : `
-              <!-- 步驟 1｜切換是否連線 SFIS -->
-              <div class="bb-chk-step-card">
+              <!-- 區塊 1｜切換是否連線 SFIS -->
+              <div class="bb-chk-step-card step-1">
                 <div class="bb-chk-step-hdr">
-                  <span class="bb-chk-step-title"><span class="bb-chk-step-num">1</span>切換 SFIS 執行模式</span>
-                  <span style="font-size:0.88rem; color:#475569;">決定 System.ini 內 <code>SFIS_Enable</code> 與 <code>DebugMode</code> 開關</span>
+                  <span class="bb-chk-step-title"><span class="bb-chk-step-num s1">STEP 1</span>切換 SFIS 執行模式</span>
+                  <span style="font-size:0.88rem; color:#0369A1; font-weight:700;">決定 System.ini 內 <code>SFIS_Enable</code> 與 <code>DebugMode</code> 開關</span>
                 </div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
                   <label class="bb-mode-pill ${c.sfis_mode !== 'online' ? 'is-offline' : ''}">
@@ -2825,13 +2837,13 @@
                 </div>
               </div>
 
-              <!-- 步驟 2｜選擇廠區自動帶入參數 -->
-              <div class="bb-chk-step-card">
+              <!-- 區塊 2｜選擇廠區自動帶入參數 -->
+              <div class="bb-chk-step-card step-2">
                 <div class="bb-chk-step-hdr">
-                  <span class="bb-chk-step-title"><span class="bb-chk-step-num">2</span>點選廠區環境帶入 WebLink 與 TSP</span>
-                  <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; font-size:0.92rem; color:#1E293B;">
+                  <span class="bb-chk-step-title"><span class="bb-chk-step-num s2">STEP 2</span>點選廠區環境帶入 WebLink 與 TSP</span>
+                  <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; font-size:0.92rem; color:#14532D;">
                     <span>SFIS_TSP 路由代碼</span>
-                    <input value="${_esc(c.tsp || 'PEGA,2')}" oninput="bbUpdateField(${idx},'tsp',this.value)" class="mono" style="width:128px; padding:4px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    <input value="${_esc(c.tsp || 'PEGA,2')}" oninput="bbUpdateField(${idx},'tsp',this.value)" class="mono" style="width:128px; padding:4px 8px; border:1.5px solid #4ADE80; background:#FFFFFF; border-radius:6px; box-sizing:border-box;">
                   </label>
                 </div>
                 ${plantBtns ? `
@@ -2841,33 +2853,33 @@
                 ` : ''}
               </div>
 
-              <!-- 步驟 3｜:SfCheckRoute 檢核設定與 WebLink 實測/儲存 -->
-              <div class="bb-chk-step-card">
+              <!-- 區塊 3｜:SfCheckRoute 檢核設定與 WebLink 實測/儲存 -->
+              <div class="bb-chk-step-card step-3">
                 <div class="bb-chk-step-hdr">
-                  <span class="bb-chk-step-title"><span class="bb-chk-step-num">3</span><code>:SfCheckRoute</code> 過站設定與網址實測</span>
-                  <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; font-size:0.92rem; color:${chkEnabled ? '#1E40AF' : '#64748B'}; cursor:pointer;">
+                  <span class="bb-chk-step-title"><span class="bb-chk-step-num s3">STEP 3</span><code>:SfCheckRoute</code> 過站設定與網址實測</span>
+                  <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; font-size:0.92rem; color:${chkEnabled ? '#312E81' : '#64748B'}; cursor:pointer;">
                     <input type="checkbox" ${chkEnabled ? 'checked' : ''} onchange="bbUpdateField(${idx},'enable_chkroute',this.checked,true)">
                     <span>寫入 <code>:SfCheckRoute</code> 途程檢核列</span>
                   </label>
                 </div>
 
-                <div style="background:${chkEnabled ? '#F8FAFC' : '#F1F5F9'}; border:1px solid ${chkEnabled ? '#CBD5E1' : '#E2E8F0'}; border-radius:8px; padding:8px 11px; display:flex; flex-direction:column; gap:6px;">
+                <div style="background:#FFFFFF; border:1px solid ${chkEnabled ? '#C7D2FE' : '#E2E8F0'}; border-radius:8px; padding:9px 12px; display:flex; flex-direction:column; gap:6px;">
                   ${chkEnabled ? `
                     <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
                       <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.91rem; font-weight:800; color:#334155;">Title:
-                        <input value="${_esc(c.chkroute_title || '0,CheckRoute')}" oninput="bbUpdateField(${idx},'chkroute_title',this.value)" class="mono" style="width:136px; padding:4px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                        <input value="${_esc(c.chkroute_title || '0,CheckRoute')}" oninput="bbUpdateField(${idx},'chkroute_title',this.value)" class="mono" style="width:136px; padding:4px 7px; border:1px solid #94A3B8; background:#FFFFFF; border-radius:5px;">
                       </label>
                       <span style="font-size:0.91rem; font-weight:800; color:#334155;">Send:
-                        <code style="background:#EFF6FF; border:1px solid #93C5FD; color:#1D4ED8; padding:3px 8px; border-radius:5px; font-weight:900;">:SfCheckRoute</code>
+                        <code style="background:#EEF2FF; border:1px solid #A5B4FC; color:#3730A3; padding:3px 8px; border-radius:5px; font-weight:900;">:SfCheckRoute</code>
                       </span>
                       <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.91rem; font-weight:800; color:#334155;">ExecMode:
-                        <select onchange="bbUpdateField(${idx},'chkroute_exec_mode',this.value,true)" class="mono" style="padding:4px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                        <select onchange="bbUpdateField(${idx},'chkroute_exec_mode',this.value,true)" class="mono" style="padding:4px 7px; border:1px solid #94A3B8; background:#FFFFFF; border-radius:5px;">
                           <option value="8" ${(c.chkroute_exec_mode || '8') === '8' ? 'selected' : ''}>8 (過站失敗退回重掃)</option>
                           <option value="0" ${c.chkroute_exec_mode === '0' ? 'selected' : ''}>0 (一般同步執行)</option>
                         </select>
                       </label>
                       <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.91rem; font-weight:800; color:#334155;">Waiting:
-                        <input value="${_esc(c.chkroute_waiting || '2000')}" oninput="bbUpdateField(${idx},'chkroute_waiting',this.value)" class="mono" style="width:72px; padding:4px 7px; border:1px solid #94A3B8; border-radius:5px;"> ms
+                        <input value="${_esc(c.chkroute_waiting || '2000')}" oninput="bbUpdateField(${idx},'chkroute_waiting',this.value)" class="mono" style="width:72px; padding:4px 7px; border:1px solid #94A3B8; background:#FFFFFF; border-radius:5px;"> ms
                       </label>
                     </div>
                   ` : `
@@ -2877,10 +2889,10 @@
                 </div>
 
                 <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
-                  <label style="flex:1; min-width:260px; font-weight:800; font-size:0.93rem; color:#0F172A;">
+                  <label style="flex:1; min-width:260px; font-weight:800; font-size:0.93rem; color:#1E1B4B;">
                     <span>SFIS_WebLink 網址 (.asmx)</span>
                     <span id="bbSfisUnsavedHint_${idx}" style="display:${isUnsaved ? 'inline-block' : 'none'}; margin-left:8px; font-size:0.85rem; color:#B45309; background:#FEF3C7; border:1px solid #F59E0B; padding:1px 7px; border-radius:999px;">已手動修改（按右側 💾 可永久寫入廠區設定）</span>
-                    <input value="${_esc(c.weblink || '')}" oninput="bbOnSfisWeblinkInput(${idx}, this.value)" class="mono" style="width:100%; margin-top:4px; padding:7px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    <input value="${_esc(c.weblink || '')}" oninput="bbOnSfisWeblinkInput(${idx}, this.value)" class="mono" style="width:100%; margin-top:4px; padding:7px 9px; border:1.5px solid #A5B4FC; background:#FFFFFF; border-radius:6px; box-sizing:border-box;">
                   </label>
                   <button type="button" class="bb-sfis-btn blue" data-pop-tip="向該 .asmx 網址發送測試連線，確認本機網路與廠區通道" onclick="bbTestSfisLink(${idx})">🔍 測連線</button>
                   <button type="button" class="bb-sfis-btn green" data-pop-tip="將目前 WebLink 與 TSP 永久儲存到所選廠區設定（或建立自訂廠區），重新開啟程式後仍保留" onclick="bbSaveSfisPlantUrl(${idx})">💾 儲存網址</button>
@@ -2888,13 +2900,20 @@
                 <div id="bbSfisLinkResult_${idx}" style="display:none; padding:7px 11px; border-radius:7px; border:1px solid #CBD5E1; font-size:0.93rem; font-weight:800;"></div>
               </div>
 
-              <!-- 底部可摺疊技術細項 -->
+              <!-- 區塊 4｜進階技術細項（預設摺疊） -->
               <details class="bb-tech-details" ${BB_STATE.chkRouteTechOpen ? 'open' : ''} ontoggle="BB_STATE.chkRouteTechOpen=this.open">
                 <summary>
-                  <span>⚙️ 進階技術細項（Phase 0 / UART 斷線 / LoginID / INI 連動預覽）</span>
-                  <span style="font-size:0.88rem; color:#475569; font-weight:700;">${techSummary}</span>
+                  <span class="bb-chk-step-title">
+                    <span class="bb-chk-step-num s4">STEP 4</span>
+                    <span>進階技術細項（Phase 0 / UART 斷線 / LoginID / INI 連動預覽）</span>
+                  </span>
+                  <span style="display:inline-flex; align-items:center; gap:8px;">
+                    <span style="font-size:0.88rem; color:#78350F; font-weight:700;">${techSummary}</span>
+                    <span class="bb-tech-arrow bb-tech-arrow-closed">▶ 點擊展開</span>
+                    <span class="bb-tech-arrow bb-tech-arrow-open">▼ 點擊收合</span>
+                  </span>
                 </summary>
-                <div style="margin-top:10px; display:flex; flex-direction:column; gap:10px; border-top:1px dashed #CBD5E1; padding-top:10px;">
+                <div style="margin-top:10px; display:flex; flex-direction:column; gap:10px; border-top:1px dashed #F59E0B; padding-top:10px; background:#FFFFFF; border-radius:8px; padding:10px 12px;">
                   <div style="display:flex; gap:14px; flex-wrap:wrap;">
                     <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.93rem; font-weight:800; color:#1E293B; cursor:pointer;">
                       <input type="checkbox" ${c.use_phase0 !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_phase0',this.checked,true)">
@@ -2906,7 +2925,7 @@
                     </label>
                   </div>
                   <label style="max-width:300px; font-weight:800; font-size:0.93rem; color:#1E293B;">作業員 / 預設工號 (LoginID)
-                    <input value="${_esc(c.login_id || '')}" placeholder="例 S09166390 (選填)" oninput="bbUpdateField(${idx},'login_id',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    <input value="${_esc(c.login_id || '')}" placeholder="例 S09166390 (選填)" oninput="bbUpdateField(${idx},'login_id',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1px solid #94A3B8; background:#FFFFFF; border-radius:6px; box-sizing:border-box;">
                   </label>
                   <div id="bbLinkedIniBadgeBox">${_renderLinkedIniBadge(item, idx)}</div>
                 </div>
