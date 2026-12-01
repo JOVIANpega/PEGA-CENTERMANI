@@ -4257,13 +4257,14 @@ def run_all_verifications():
                         elif os.path.exists(prof_file_109):
                             os.remove(prof_file_109)
 
-                    # [v0.8.110] STEP 1-4 四區不同底色 + 6px 左框線框列 + 明確點擊展開膠囊
-                    check("bb-chk-step-card step-1" in cb_107
-                          and "bb-chk-step-card step-2" in cb_107
-                          and "bb-chk-step-card step-3" in cb_107
+                    # [v0.8.111] STEP 1-4 統一工控石板粗外框 + 灰底標題橫列 (去五顏六色雜亂感) + 明確展開按鈕
+                    check("bb-chk-step-card" in cb_107
+                          and "bb-chk-step-hdr" in cb_107
+                          and "bb-chk-step-body" in cb_107
+                          and "bb-chk-step-card step-1" not in cb_107
                           and "STEP 4" in cb_107
                           and "bb-tech-arrow" in cb_107,
-                          "v0.8.110 STEP 1~4 分色大區塊框列與展開箭頭提示檢查通過")
+                          "v0.8.111 STEP 1~4 統一明確粗外框與去多色標題橫列檢查通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
