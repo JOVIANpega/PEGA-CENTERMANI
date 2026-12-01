@@ -4119,6 +4119,42 @@ def run_all_verifications():
                           "v0.8.105 中英切換/工具列精簡/方案B可摺疊儀器人機介面(RST+DIO6509實產0 Error)/全積木字體連動檢查通過",
                           f"res={res_105_inst.get('status')}, ar={res_105_inst.get('audit_report')}, sends={zst_sends_105}")
 
+                    # [v0.8.106] NI-DAQmx 驅動偵測 + 無硬體試跑自動卸載 NI6008 Mount 防錯 + 知識庫整理歸檔
+                    cat_106 = get_json("/api/instrument_catalog")
+                    ni_cat_106 = next((i for i in (cat_106.get("instruments") or []) if i.get("Name") == "NI6008"), {})
+                    expected_ni_106 = os.path.isfile(r"C:\Windows\System32\nicaiu.dll") or os.path.isfile(r"C:\Windows\SysWOW64\nicaiu.dll")
+                    res_106_pau = post_json("/api/generate_new_standalone", {
+                        "project_name": "NI_PAUSE106",
+                        "station_name": "MB",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "no_hw_phase_pause": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": 3, "isn_pattern": "[0-9A-Z]"},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "NI_PAUSE106", "station": "MB", "dut_count": 1}},
+                            {"kind": "isn", "config": {"enable_scan": True, "isn_len": 3}},
+                            {"kind": "inst", "config": {"inst_mode": "ni6009", "inst_name": "NI6008", "title_name": "Measure Voltage Test", "mode": "RSE", "channels": [{"ch": 0, "name": "VCC_5V", "dl": "4.75", "ul": "5.25"}]}},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_only"}},
+                        ],
+                    })
+                    wb_106 = openpyxl.load_workbook(res_106_pau["excel_path"], data_only=True)
+                    inst_mounts_106 = {str(r[1]): str(r[0] or "") for r in wb_106["Instrument"].iter_rows(min_row=2, values_only=True) if r and r[1]}
+                    mb_phases_106 = [str(r[1] or "").strip() for r in wb_106["MB"].iter_rows(min_row=2, values_only=True) if r and str(r[1] or "").strip()]
+                    wb_106.close()
+                    kb_chk_106 = os.path.join(PROJECT_ROOT, "完整知識庫文件清單")
+                    check(cat_106.get("ni_daqmx_installed") is expected_ni_106
+                          and ni_cat_106.get("driver_missing") is (not expected_ni_106)
+                          and "niDaqmxInstalled" in cb_100_src
+                          and inst_mounts_106.get("NI6008", "") == ""
+                          and "-1" in mb_phases_106
+                          and os.path.isfile(os.path.join(kb_chk_106, "00_INDEX.md"))
+                          and os.path.isfile(os.path.join(kb_chk_106, "CENTIMANI_Architecture_Summary.md"))
+                          and os.path.isdir(os.path.join(kb_chk_106, "archive_早期草稿")),
+                          "v0.8.106 NI-DAQmx缺驅動狀態偵測 + no_hw_phase_pause自動卸載NI6008 Mount(防LoadInstruments閃退) + 知識庫歸檔索引檢查通過",
+                          f"ni={cat_106.get('ni_daqmx_installed')}, drv_miss={ni_cat_106.get('driver_missing')}, mounts={inst_mounts_106}, phases={mb_phases_106}")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

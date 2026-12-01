@@ -845,6 +845,7 @@
       const res = await fetch('/api/instrument_catalog');
       const d = await res.json();
       if (d && Array.isArray(d.instruments)) BB_STATE.catalogInsts = d.instruments;
+      if (d && typeof d.ni_daqmx_installed === 'boolean') BB_STATE.niDaqmxInstalled = d.ni_daqmx_installed;
     } catch (_e) {
       BB_STATE.catalogInsts = [];
     }
@@ -3191,7 +3192,17 @@
         let hmiHtml = '';
         if (showHmi) {
           if (hmiKind === 'ni6009') {
+            const niDriverMissing = (BB_STATE.niDaqmxInstalled === false) || insts.some(x => (x.Name === selectedName || x.Name === 'NI6008') && x.driver_missing);
             hmiHtml = `
+              ${niDriverMissing ? `
+                <div style="background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:8px; padding:9px 12px; color:#92400E; font-size:0.93rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                  <div>
+                    <b>⚠️ 本機未安裝 NI-DAQmx 驅動（缺 <code>NationalInstruments.DAQmx.dll / nicaiu.dll</code>）：</b>
+                    直接在本機開啟 <code>CentimaniSystem.exe</code> 載入 <code>NI6008</code> 會立即報 <code>FileNotFoundException</code>。若要在無驅動電腦試跑，請於匯出頁勾選「<b>⏸️ 無硬體試跑</b>」或改選其他儀器。
+                  </div>
+                  <button type="button" class="bb-hmi-btn" style="background:#FFFFFF; border-color:#D97706; color:#92400E;" onclick="bbSelectBuilderInst(${idx},'Agilent34401A')">🔄 改用免驅動 Agilent34401A</button>
+                </div>
+              ` : ''}
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
                 <div style="font-weight:900; color:#1E3A8A; font-size:1.05rem;">⚡ NI-6008 / NI-6009 互動人機介面（多通道電壓卡）</div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -3504,18 +3515,21 @@
                       const nm = inst.Name || '';
                       const isSel = (selectedName === nm);
                       const missingDll = (inst.dll_exists === false);
+                      const missingDrv = !!inst.driver_missing;
+                      const statusColor = isSel ? '#DC2626' : (missingDll ? '#B91C1C' : (missingDrv ? '#B45309' : '#15803D'));
+                      const statusText = isSel ? '✓已選' : (missingDll ? '缺DLL' : (missingDrv ? '⚠️缺驅動' : '實機'));
                       return `
-                        <button type="button" class="bb-inst-list-row ${isSel ? 'selected' : ''} ${missingDll ? 'missing-dll' : ''}"
+                        <button type="button" class="bb-inst-list-row ${isSel ? 'selected' : ''} ${(missingDll || missingDrv) ? 'missing-dll' : ''}"
                           onclick="bbSelectBuilderInst(${idx},'${_esc(nm)}')"
-                          title="${_esc(inst.Desc || inst.Functions || nm)}">
+                          title="${_esc((inst.driver_note ? inst.driver_note + '｜' : '') + (inst.Desc || inst.Functions || nm))}">
                           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; width:100%;">
                             <span class="mono" style="font-weight:900; font-size:0.98rem; color:#0F172A;">${_esc(nm)}</span>
                             <span style="display:inline-flex; gap:4px; align-items:center; flex-shrink:0;">
-                              <span style="font-size:0.8rem; font-weight:800; padding:1px 6px; border-radius:999px; background:${missingDll ? '#FEE2E2' : '#EEF2FF'}; color:${missingDll ? '#B91C1C' : '#3730A3'};">${catBadge(nm)}</span>
-                              <span style="font-size:0.8rem; font-weight:900; color:${isSel ? '#DC2626' : (missingDll ? '#B91C1C' : '#15803D')};">${isSel ? '✓已選' : (missingDll ? '缺DLL' : '實機')}</span>
+                              <span style="font-size:0.86rem; font-weight:800; padding:1px 6px; border-radius:999px; background:${missingDll ? '#FEE2E2' : (missingDrv ? '#FEF3C7' : '#EEF2FF')}; color:${missingDll ? '#B91C1C' : (missingDrv ? '#92400E' : '#3730A3')};">${catBadge(nm)}</span>
+                              <span style="font-size:0.86rem; font-weight:900; color:${statusColor};">${statusText}</span>
                             </span>
                           </div>
-                          <div style="font-size:0.86rem; color:#64748B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(inst.Desc || inst.Functions || '')}</div>
+                          <div style="font-size:0.9rem; color:#64748B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(inst.driver_note || inst.Desc || inst.Functions || '')}</div>
                         </button>
                       `;
                     }).join('') || '<div style="text-align:center; padding:16px; color:#64748B;">找不到符合的儀器，請清除搜尋字或點「全部」</div>'}
@@ -4366,6 +4380,12 @@
     const stName = startCfg.station || isnCfg.station || 'MB';
     const totalPages = _getQaNavList().length;
     const checkSyntax = (BB_STATE.exportOpts.run_syntax_check !== false);
+    const hasNi6008Block = _allFlatBlocksInOrder().some(b => {
+      if (b.kind !== 'inst') return false;
+      const ic = b.config || {};
+      return ic.inst_mode === 'ni6009' || /ni6008/i.test(String(ic.inst_name || ''));
+    });
+    const niDrvWarn = hasNi6008Block && BB_STATE.niDaqmxInstalled === false && !BB_STATE.exportOpts.no_hw_phase_pause;
 
     return `
       <div style="background:#FFFFFF; border:2px solid #16A34A; border-radius:11px; padding:16px;">
@@ -4393,7 +4413,7 @@
             </select>
           </div>
           <label style="display:flex; align-items:center; gap:8px; background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:8px; padding:8px 12px; font-size:0.93rem; color:#92400E; font-weight:800; cursor:pointer;" title="勾選後匯出即為「無儀器試跑版」：自動把儀器測項改寫為 Phase = -1 並卸載 Mount，Office PC 直接試跑；回產線改回 1,2... 與 Mount 即可。">
-            <input type="checkbox" ${BB_STATE.exportOpts.no_hw_phase_pause ? 'checked' : ''} onchange="BB_STATE.exportOpts.no_hw_phase_pause=this.checked" style="width:16px; height:16px; cursor:pointer;">
+            <input type="checkbox" ${BB_STATE.exportOpts.no_hw_phase_pause ? 'checked' : ''} onchange="BB_STATE.exportOpts.no_hw_phase_pause=this.checked; bbRender();" style="width:16px; height:16px; cursor:pointer;">
             <span>⏸️ 無硬體試跑（儀器寫 <code>Phase = -1</code>）</span>
           </label>
           <label style="display:flex; align-items:center; gap:8px; background:#F0FDF4; border:1.5px solid #4ADE80; border-radius:8px; padding:8px 12px; font-size:0.93rem; color:#166534; font-weight:800; cursor:pointer;" title="預設開啟：產出 Excel 時同步執行 16 欄結構與語法檢查，於下方顯示 Error / Warning 與 INI 寫入明細。">
@@ -4401,6 +4421,16 @@
             <span>🔍 匯出同步執行語法檢查 (預設開啟)</span>
           </label>
         </div>
+
+        ${niDrvWarn ? `
+          <div style="margin-bottom:12px; background:#FEF2F2; border:1.5px solid #F87171; border-radius:9px; padding:10px 13px; color:#991B1B; font-size:0.94rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <b>⚠️ 本機缺 NI-DAQmx 系統驅動（<code>NationalInstruments.DAQmx.dll / nicaiu.dll</code>）：</b>
+              目前序列含 <code>NI6008</code>，直接在本機啟動 <code>CentimaniSystem.exe</code> 會在載入 <code>Instrument</code> 工作表時報錯（產線有裝驅動的機台可正常執行）。
+            </div>
+            <button type="button" class="bb-hmi-btn" style="background:#FFFBEB; border-color:#F59E0B; color:#92400E;" onclick="BB_STATE.exportOpts.no_hw_phase_pause=true; bbRender();">⏸️ 自動切換無硬體試跑 (暫卸載 NI6008)</button>
+          </div>
+        ` : ''}
 
         <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
           <button type="button" class="btn btn-primary-green" style="padding:10px 24px; font-size:0.97rem; font-weight:900;" onclick="bbExportExcel(false)">💾 匯出 16 欄測試包 + INI + Checksum（自動語法檢查並開啟 Excel 與目錄）</button>
@@ -4446,6 +4476,19 @@
           ${sysChips ? `<div style="margin-top:4px; display:flex; gap:4px; flex-wrap:wrap; align-items:center;"><b>System.ini：</b>${sysChips}</div>` : ''}
           ${setChips ? `<div style="margin-top:4px; display:flex; gap:4px; flex-wrap:wrap; align-items:center;"><b>Global.ini [Settings]：</b>${setChips}</div>` : ''}
           ${scrChips ? `<div style="margin-top:4px; display:flex; gap:4px; flex-wrap:wrap; align-items:center;"><b>Global.ini [Scripts]：</b>${scrChips}</div>` : ''}
+        </div>
+      `;
+    }
+    const missDrvs = Array.isArray(data && data.missing_drivers) ? data.missing_drivers : [];
+    const missDlls = Array.isArray(data && data.missing_dlls) ? data.missing_dlls : [];
+    if (missDrvs.length || missDlls.length) {
+      html += `
+        <div style="margin-top:8px; padding:8px 11px; border-radius:7px; border:1.5px solid #F87171; background:#FEF2F2; font-size:0.93rem; color:#991B1B;">
+          <b>⚠️ 本機實機驅動／DLL 相依性提醒：</b>
+          <ul style="margin:4px 0 0 18px; padding:0;">
+            ${missDrvs.map(d => `<li>${_esc(d)}</li>`).join('')}
+            ${missDlls.map(m => `<li>缺少 DLL <code>${_esc(m.dll)}</code>（${_esc(m.inst)}）</li>`).join('')}
+          </ul>
         </div>
       `;
     }

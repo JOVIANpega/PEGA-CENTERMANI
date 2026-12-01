@@ -375,6 +375,7 @@ TEMPLATED_INSTS = {
 
 def _sync_real_dll_versions(mother_dict):
     dll_vers = _get_local_dll_versions()
+    ni_daqmx_ok = os.path.isfile(r"C:\Windows\System32\nicaiu.dll") or os.path.isfile(r"C:\Windows\SysWOW64\nicaiu.dll")
     for sec in ("instruments", "switches"):
         for item in mother_dict.get(sec, []):
             dll_n = str(item.get("ControlDLL", "")).strip().lower()
@@ -389,6 +390,12 @@ def _sync_real_dll_versions(mother_dict):
             item["has_template"] = has_tpl
             # Only instruments whose DLL physically exists in local Centimani Device/Switch count as real usable!
             item["is_usable"] = bool(item["dll_exists"])
+            drv_miss = (dll_n == "daqusbni.dll" and not ni_daqmx_ok)
+            item["driver_missing"] = drv_miss
+            item["driver_note"] = (
+                "本機缺 NationalInstruments.DAQmx.dll / nicaiu.dll 驅動（CentimaniSystem 載入 Instrument 時會失敗）"
+                if drv_miss else ""
+            )
     return mother_dict
 
 

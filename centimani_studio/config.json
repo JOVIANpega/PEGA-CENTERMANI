@@ -14,16 +14,13 @@
   "centimani_dir": "D:/PYTHON/自動化編寫EXCEL/Centmimani_Altas_TRY",
   "recent_opened_files": [
     "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS\\DS_C3PO_TestFlow-0707_jackson.xlsx",
-    "D:\\PYTHON\\自動化編寫EXCEL\\Centmimani_Altas_TRY\\System\\MyCustom_Zebra_TestFlow_FIXED.xlsx",
-    "D:\\PYTHON\\自動化編寫EXCEL\\Centmimani_Altas_TRY\\System\\MyCustom_Zebra_TestFlow.XLSX",
+    "D:\\PYTHON\\自動化編寫EXCEL\\centimani_studio\\output_system\\MyCustom_Zebra_TestFlow_Uploaded\\System\\MyCustom_Zebra_TestFlow_FIXED.xlsx",
+    "D:\\PYTHON\\自動化編寫EXCEL\\centimani_studio\\output_system\\MyCustom_Zebra_TestFlow_Uploaded\\System\\MyCustom_Zebra_TestFlow.XLSX",
     "D:\\PYTHON\\自動化編寫EXCEL\\Centmimani_Altas_TRY\\System\\PEGA_NEW_TestFlow_MB.xlsx",
     "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS\\DS_C3PO_TestFlow-0707_jackson_Fixed_errorcode.xlsx",
     "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS\\GWTalk_TestFlow.xlsx",
     "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS\\MiniBox08051001_TestFlow_Kingsight - sfis.xlsx",
-    "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS\\DS_C3PO_TestFlow-0707_jackson_DryRun.xlsx",
-    "D:\\PYTHON\\自動化編寫EXCEL\\Centmimani_Altas_TRY\\System\\PEGA_NEW444_TestFlow_FUNCTION.xlsx",
-    "D:\\PYTHON\\自動化編寫EXCEL\\centimani_studio\\output_system\\MyCustom_Zebra_TestFlow_Uploaded\\System\\MyCustom_Zebra_TestFlow_FIXED.xlsx",
-    "D:\\PYTHON\\自動化編寫EXCEL\\centimani_studio\\output_system\\MyCustom_Zebra_TestFlow_Uploaded\\System\\MyCustom_Zebra_TestFlow.XLSX"
+    "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS\\DS_C3PO_TestFlow-0707_jackson_DryRun.xlsx"
   ],
   "last_opened_file": "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS\\DS_C3PO_TestFlow-0707_jackson.xlsx",
   "last_dir": "D:\\PYTHON\\自動化編寫EXCEL\\SCRIPTS",
@@ -63,7 +60,7 @@
       "EditorScriptTool.exe": true
     },
     "confirmed": true,
-    "scanned_at": "2026-12-01 15:18:40"
+    "scanned_at": "2026-12-01 17:03:59"
   },
   "centimani_profile_confirmed": true
 }
