@@ -1408,7 +1408,11 @@
     if (!entry || !entry.item) return;
     const nextVal = !!checked;
     entry.item._showAdv = nextVal;
-    if (entry.parentGrp) entry.parentGrp._showAdv = nextVal;
+    if (entry.parentGroup) {
+      entry.parentGroup._showAdv = nextVal;
+      const chs = entry.parentGroup.config && entry.parentGroup.config.children;
+      if (Array.isArray(chs)) chs.forEach(ch => { if (ch) ch._showAdv = nextVal; });
+    }
     bbRender();
   };
 
@@ -1637,10 +1641,12 @@
     const newCfg = (k === 'comm_cmd' && commRef)
       ? _cloneInheritedCommConfig(commRef)
       : _defaultConfigForKind(k);
+    const inheritAdv = !!(src._showAdv || (ent.parentGroup && ent.parentGroup._showAdv));
     const newChild = {
       uid: _newUid(),
       kind: k,
       configured: (k === 'comm_cmd'),
+      _showAdv: inheritAdv,
       config: newCfg
     };
     if (ent.parentGroup && Array.isArray(ent.parentGroup.config && ent.parentGroup.config.children)) {
@@ -1656,6 +1662,7 @@
       uid: _newUid(),
       kind: 'group',
       configured: true,
+      _showAdv: inheritAdv,
       config: {
         title: grpTitle,
         collapsed: false,
@@ -2435,34 +2442,37 @@
     window.bbUpdateField(idx, 'test_id', tid, true);
   };
 
-  function _renderTestIdAdvPicker(item, idx) {
-    if (!item._showAdv) return '';
+  function _renderTestIdAdvPicker(item, idx, asSubSection = false, forceOpen = false) {
+    if (!item._showAdv && !forceOpen) return '';
     if (['start', 'end', 'isn', 'multi_sku', 'group'].includes(item.kind)) return '';
     const c = item.config || {};
-    return `
-      <div class="bb-adv-box" style="margin-top:10px;">
-        <div style="font-size:0.88rem; font-weight:900; color:#312E81; margin-bottom:7px; display:flex; align-items:center; flex-wrap:wrap; gap:6px;"><span class="bb-adv-badge">⚙️ 進階設定</span><span>🏷️ TestID（7 碼錯誤碼即時搜尋套用）：</span></div>
+    const inner = `
+      <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:10px 12px;">
+        <div style="font-size:0.96rem; font-weight:900; color:#1E293B; margin-bottom:7px; display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+          <span>🏷️ TestID 錯誤碼（7 碼即時搜尋套用）</span>
+        </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <input value="${_esc(c.test_id || '')}" placeholder="自動 (例 BRME027)" oninput="bbUpdateField(${idx},'test_id',this.value,false)" class="mono" style="min-width:175px; flex:0 1 210px; padding:6px 10px; border:1.5px solid #6366F1; border-radius:6px; font-size:0.88rem; font-weight:800; color:#312E81; background:#FFFFFF;">
-          <input value="${_esc(item._tidQuery || '')}" placeholder="輸入關鍵字搜代碼，例：電流 / 電壓 / LED" oninput="bbSearchTestIdAdv(${idx}, this.value)" style="flex:1; min-width:220px; padding:6px 10px; border:1.5px solid #818CF8; border-radius:6px; font-size:0.88rem; background:#FFFFFF; color:#0F172A;">
+          <input value="${_esc(c.test_id || '')}" placeholder="自動 (例 BRME027)" oninput="bbUpdateField(${idx},'test_id',this.value,false)" class="mono" style="min-width:175px; flex:0 1 210px; padding:6px 10px; border:1.5px solid #94A3B8; border-radius:6px; font-weight:800; color:#1E293B; background:#FFFFFF;">
+          <input value="${_esc(item._tidQuery || '')}" placeholder="輸入關鍵字搜代碼，例：電流 / 電壓 / LED" oninput="bbSearchTestIdAdv(${idx}, this.value)" style="flex:1; min-width:220px; padding:6px 10px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF; color:#0F172A;">
           ${c.test_id ? `<button type="button" class="btn" data-pop-tip="清除手動指定的 TestID，改回匯出時依測項類型自動帶入" style="padding:5px 10px; font-size:0.93rem;" onclick="bbUpdateField(${idx},'test_id','',true)">清除改自動</button>` : ''}
         </div>
-        <div id="bbTidAdvRes_${idx}" style="margin-top:7px; display:flex; gap:6px; flex-wrap:wrap; font-size:0.93rem; color:#4338CA;">
+        <div id="bbTidAdvRes_${idx}" style="margin-top:7px; display:flex; gap:6px; flex-wrap:wrap; font-size:0.92rem; color:#475569;">
           <span>輸入關鍵字即列出官方 TestID，點一下自動寫入本積木</span>
         </div>
       </div>
     `;
+    return asSubSection ? inner : `<div class="bb-adv-box" style="margin-top:10px;">${inner}</div>`;
   }
 
-  function _renderExecModeAdvPicker(item, idx) {
-    if (!item._showAdv) return '';
+  function _renderExecModeAdvPicker(item, idx, asSubSection = false, inGroup = false, forceOpen = false) {
+    if (!item._showAdv && !forceOpen) return '';
     if (['start', 'end', 'isn', 'multi_sku', 'group', 'teardown'].includes(item.kind)) return '';
     const c = item.config || {};
     const curEm = String(c.exec_mode || '');
     const curTm = c.title_run_mode == null ? '' : String(c.title_run_mode);
     const curRetry = c.title_retry == null ? '' : String(c.title_retry);
     const curPhaseRole = String(c.phase_role || 'normal');
-    const allowPhaseRole = (item.kind !== 'sfis_route');
+    const allowPhaseRole = (!inGroup && item.kind !== 'sfis_route');
     const presets = [
       ['', '預設自動', '交由系統依指令類型自動填入最適合的 ExecMode（如 UART 為 1、SFIS 為 8）'],
       ['0', '0 失敗即停', 'ExecMode=0：此步驟 Fail 時立刻停止整個測試站並報錯'],
@@ -2472,43 +2482,76 @@
       ['4:P,F', '4:P,F 分支跳轉', 'ExecMode=4:P,F：依結果跳到 PASS 指定步驟或 FAIL 指定步驟（P/F 請改為步驟序號）'],
       ['*$(DelayTimeExe)', '*$(INI開關)', '由 Global.ini [Scripts] DelayTimeExe 動態決定此步驟執行或略過'],
     ];
-    return `
-      <div class="bb-adv-box">
-        <div style="font-size:0.88rem; font-weight:900; color:#312E81; margin-bottom:7px; display:flex; align-items:center; flex-wrap:wrap; gap:6px;"><span class="bb-adv-badge">⚙️ 進階設定</span><span>🧭 Phase 角色 / ExecMode 執行模式 / Title 前綴：</span></div>
+    const inner = `
+      <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:10px 12px;">
+        <div style="font-size:0.96rem; font-weight:900; color:#1E293B; margin-bottom:7px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+          <span>🔁 ExecMode 失敗處理控制</span>
+          ${inGroup ? '<span style="font-size:0.86rem; font-weight:700; color:#92400E;">（Phase 角色與共用 Title 前綴統一於上方 📦 群組列設定）</span>' : ''}
+        </div>
+        <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center; ${allowPhaseRole ? 'margin-bottom:8px; padding-bottom:8px; border-bottom:1px dashed #E2E8F0;' : ''}">
+          <input value="${_esc(curEm)}" placeholder="自動 (如 6 / 4:P,F)" oninput="bbUpdateField(${idx},'exec_mode',this.value,false)" class="mono" style="min-width:195px; flex:0 1 220px; padding:6px 10px; border:1.5px solid #94A3B8; border-radius:6px; font-weight:800; color:#1E293B; background:#FFFFFF;">
+          ${presets.map(([v, lbl, tip]) => `
+            <button type="button" data-pop-tip="${_esc(tip)}" onclick="bbUpdateField(${idx},'exec_mode','${_esc(v)}',true)" class="bb-opt-pill ${curEm === v ? 'active' : ''}" style="padding:5px 10px; font-size:0.93rem;">${lbl}</button>
+          `).join('')}
+        </div>
         ${allowPhaseRole ? `
-          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:8px; padding-bottom:8px; border-bottom:1px dashed #A5B4FC;">
-            <label style="font-size:0.86rem; font-weight:800; color:#312E81;" data-pop-tip="決定這顆積木歸屬的執行階段：Phase 0 會在開頭預檢先跑、Phase -1 暫停略過不跑">階段位置 (Phase)：
-              <select onchange="bbUpdateField(${idx},'phase_role',this.value,true)" style="margin-left:4px; padding:4px 8px; border:1.5px solid #6366F1; border-radius:6px; font-size:0.86rem; font-weight:800; background:#FFFFFF; color:#312E81;">
+          <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
+            <label style="font-size:0.94rem; font-weight:800; color:#334155;" data-pop-tip="決定這顆積木歸屬的執行階段：Phase 0 會在開頭預檢先跑、Phase -1 暫停略過不跑">階段位置 (Phase)：
+              <select onchange="bbUpdateField(${idx},'phase_role',this.value,true)" style="margin-left:4px; padding:4px 8px; border:1.5px solid #94A3B8; border-radius:6px; font-size:0.94rem; font-weight:800; background:#FFFFFF; color:#0F172A;">
                 <option value="normal" ${curPhaseRole === 'normal' || !curPhaseRole ? 'selected' : ''}>一般測項 (自動順編 Phase 1+)</option>
-                <option value="0" ${curPhaseRole === '0' ? 'selected' : ''}>Phase 0 (開頭 Pretest：不計CT / 失敗退重掃)</option>
+                <option value="0" ${curPhaseRole === '0' ? 'selected' : ''}>Phase 0 (Pretest 不計CT/Fail退重掃)</option>
                 <option value="-1" ${curPhaseRole === '-1' ? 'selected' : ''}>Phase -1 (暫停略過不執行)</option>
                 <option value="same" ${curPhaseRole === 'same' ? 'selected' : ''}>沿用前一塊 Phase (留空不換號)</option>
               </select>
             </label>
-            ${curPhaseRole === '0' ? '<span style="font-size:0.93rem; color:#4338CA; font-weight:700;">💡 Phase 0 匯出時將自動排在最上方開頭 PrepareTest</span>' : ''}
+            <label style="font-size:0.94rem; font-weight:800; color:#334155;" data-pop-tip="控制此 Title 在前段失敗時是否還要執行（0=必跑、1=前Fail則略過、2=前Fail仍跑）">Title 前綴：
+              <select onchange="bbUpdateField(${idx},'title_run_mode',this.value||null,true)" style="margin-left:4px; padding:4px 8px; border:1.5px solid #94A3B8; border-radius:6px; font-size:0.94rem; font-weight:700; background:#FFFFFF; color:#0F172A;">
+                <option value="" ${curTm === '' ? 'selected' : ''}>維持預設 (0,)</option>
+                <option value="0" ${curTm === '0' ? 'selected' : ''}>0, (必跑不略過)</option>
+                <option value="1" ${curTm === '1' ? 'selected' : ''}>1, (前 Fail 則略過)</option>
+                <option value="2" ${curTm === '2' ? 'selected' : ''}>2, (前 Fail 仍跑)</option>
+                <option value="*$(TitleStatus)" ${curTm === '*$(TitleStatus)' ? 'selected' : ''}>*$(TitleStatus), (INI開關)</option>
+                <option value="none" ${curTm === 'none' ? 'selected' : ''}>無前綴 (僅 Title 名稱)</option>
+              </select>
+            </label>
+            <label style="font-size:0.94rem; font-weight:800; color:#334155;" data-pop-tip="設定整個 Title 失敗時最多重試幾次（留空或 0 表示不額外重跑）">Title 重試次：
+              <input value="${_esc(curRetry)}" placeholder="不改(留空)" oninput="bbUpdateField(${idx},'title_retry',this.value===''?null:this.value,false)" class="mono" style="width:105px; margin-left:4px; padding:4px 8px; border:1.5px solid #94A3B8; border-radius:6px; font-size:0.94rem; background:#FFFFFF;">
+            </label>
           </div>
         ` : ''}
-        <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
-          <input value="${_esc(curEm)}" placeholder="自動 (如 6 / 4:P,F)" oninput="bbUpdateField(${idx},'exec_mode',this.value,false)" class="mono" style="min-width:195px; flex:0 1 230px; padding:6px 10px; border:1.5px solid #6366F1; border-radius:6px; font-size:0.88rem; font-weight:800; color:#312E81; background:#FFFFFF;">
-          ${presets.map(([v, lbl, tip]) => `
-            <button type="button" data-pop-tip="${_esc(tip)}" onclick="bbUpdateField(${idx},'exec_mode','${_esc(v)}',true)" style="cursor:pointer; padding:5px 10px; border-radius:6px; border:1.5px solid ${curEm === v ? '#4F46E5' : '#A5B4FC'}; background:${curEm === v ? '#4F46E5' : '#FFFFFF'}; color:${curEm === v ? '#FFFFFF' : '#312E81'}; font-size:0.93rem; font-weight:800; transition:background 0.15s;" onmouseenter="if('${_esc(v)}' !== '${_esc(curEm)}') this.style.background='#C7D2FE'" onmouseleave="if('${_esc(v)}' !== '${_esc(curEm)}') this.style.background='#FFFFFF'">${lbl}</button>
-          `).join('')}
-        </div>
-        <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; border-top:1px dashed #A5B4FC; padding-top:8px;">
-          <label style="font-size:0.86rem; font-weight:800; color:#312E81;" data-pop-tip="控制此 Title 在前段失敗時是否還要執行（0=必跑、1=前Fail則略過、2=前Fail仍跑）">Title RunMode 前綴：
-            <select onchange="bbUpdateField(${idx},'title_run_mode',this.value||null,true)" style="margin-left:4px; padding:4px 8px; border:1.5px solid #6366F1; border-radius:6px; font-size:0.86rem; font-weight:700; background:#FFFFFF; color:#0F172A;">
-              <option value="" ${curTm === '' ? 'selected' : ''}>維持預設 (0,)</option>
-              <option value="0" ${curTm === '0' ? 'selected' : ''}>0, (必跑不略過)</option>
-              <option value="1" ${curTm === '1' ? 'selected' : ''}>1, (前 Fail 則略過)</option>
-              <option value="2" ${curTm === '2' ? 'selected' : ''}>2, (前 Fail 仍跑)</option>
-              <option value="*$(TitleStatus)" ${curTm === '*$(TitleStatus)' ? 'selected' : ''}>*$(TitleStatus), (INI開關)</option>
-              <option value="none" ${curTm === 'none' ? 'selected' : ''}>無前綴 (僅 Title 名稱)</option>
-            </select>
-          </label>
-          <label style="font-size:0.86rem; font-weight:800; color:#312E81;" data-pop-tip="設定整個 Title 失敗時最多重試幾次（留空或 0 表示不額外重跑）">Title 重試次：
-            <input value="${_esc(curRetry)}" placeholder="不改(留空)" oninput="bbUpdateField(${idx},'title_retry',this.value===''?null:this.value,false)" class="mono" style="min-width:110px; margin-left:4px; padding:5px 8px; border:1.5px solid #6366F1; border-radius:6px; font-size:0.86rem; background:#FFFFFF;">
-          </label>
-        </div>
+      </div>
+    `;
+    return asSubSection ? inner : `<div class="bb-adv-box">${inner}</div>`;
+  }
+
+  function _getAdvStepMeta(item) {
+    const k = item && item.kind;
+    const c = (item && item.config) || {};
+    if (k === 'comm_cmd') return { label: 'STEP 4', tinted: true };
+    if (k === 'sfis_route') return { label: 'STEP 5', tinted: false };
+    if (k === 'delay' || k === 'prompt_box' || k === 'var_check' || k === 'psu_ps2005' || k === 'sfis_upload' || k === 'math_opr' || k === 'dll_call') {
+      return { label: 'STEP 3', tinted: false };
+    }
+    if ((k === 'fixture' && c.fixture_type !== 'none') || (k === 'sfis_rw' && c.rw_mode !== 'save_link')) {
+      return { label: 'STEP 3', tinted: false };
+    }
+    return { label: 'STEP 2', tinted: true };
+  }
+
+  function _renderUnifiedAdvCard(item, idx, inGroup = false, advActive = false) {
+    if (!item || (!item._showAdv && !advActive)) return '';
+    const tidHtml = _renderTestIdAdvPicker(item, idx, true, advActive);
+    const emHtml = _renderExecModeAdvPicker(item, idx, true, inGroup, advActive);
+    if (!tidHtml && !emHtml) return '';
+    const sm = _getAdvStepMeta(item);
+    return `
+      <div class="bb-step-stack" style="margin-top:26px;">
+        ${_bbStepBox(sm.label, '<span class="bb-adv-badge">⚙️ 進階設定</span> 錯誤碼 TestID 與 ExecMode 失敗處理', `
+          <div class="bb-adv-box" style="padding:10px 12px; gap:10px;">
+            ${tidHtml}
+            ${emHtml}
+          </div>
+        `, { tinted: sm.tinted })}
       </div>
     `;
   }
@@ -2960,7 +3003,8 @@
 
   function _renderQaBody(item, idx) {
     const c = item.config || {};
-    const showAdv = !!BB_STATE.qaShowAdv;
+    const _qaEnt = _resolveNavEntry(idx);
+    const showAdv = !!(item._showAdv || (_qaEnt && _qaEnt.parentGroup && _qaEnt.parentGroup._showAdv) || BB_STATE.qaShowAdv);
     switch (item.kind) {
       case 'start':
         return `
@@ -5013,15 +5057,14 @@
                 : (meta.popDesc ? `<span style="font-size:0.90rem; color:#1E40AF; font-weight:700;">💡 ${_esc(meta.popDesc)}</span>` : '')}
             </div>
           </div>
-          <label class="bb-adv-toggle" data-pop-tip="僅展開或收合「目前這一顆積木」的進階細項設定（Phase、ExecMode、TestID），預設皆關閉，不會影響其他積木。" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:5px 12px; border-radius:999px; border:1.5px solid ${item._showAdv ? '#4F46E5' : '#94A3B8'}; background:${item._showAdv ? '#E0E7FF' : '#FFFFFF'}; font-size:0.92rem; font-weight:900; color:${item._showAdv ? '#312E81' : '#334155'};">
-            <input type="checkbox" ${item._showAdv ? 'checked' : ''} onchange="bbToggleItemAdv(${navIdx}, this.checked)" style="cursor:pointer;">
+          <label class="bb-adv-toggle" data-pop-tip="展開或收合目前積木／同組的進階設定（STEP 3 通訊細項、TestID 錯誤碼與 ExecMode），預設皆關閉，不影響其他獨立積木。" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:5px 12px; border-radius:999px; border:1.5px solid ${(item._showAdv || (parentGrp && parentGrp._showAdv)) ? '#4F46E5' : '#94A3B8'}; background:${(item._showAdv || (parentGrp && parentGrp._showAdv)) ? '#E0E7FF' : '#FFFFFF'}; font-size:0.92rem; font-weight:900; color:${(item._showAdv || (parentGrp && parentGrp._showAdv)) ? '#312E81' : '#334155'};">
+            <input type="checkbox" ${(item._showAdv || (parentGrp && parentGrp._showAdv)) ? 'checked' : ''} onchange="bbToggleItemAdv(${navIdx}, this.checked)" style="cursor:pointer;">
             <span>⚙️ 顯示進階細項設定（僅本積木）</span>
           </label>
         </div>
         <div style="min-height:175px;">
           ${_renderQaBody(item, navIdx)}
-          ${_renderTestIdAdvPicker(item, navIdx)}
-          ${_renderExecModeAdvPicker(item, navIdx)}
+          ${_renderUnifiedAdvCard(item, navIdx, !!parentGrp, !!(parentGrp && parentGrp._showAdv))}
           ${item.kind === 'sfis_route' ? '' : `<div id="bbLinkedIniBadgeBox">${_renderLinkedIniBadge(item, navIdx)}</div>`}
           ${_renderPostDelayBar(item, navIdx)}
         </div>

@@ -4353,6 +4353,16 @@ def run_all_verifications():
                           and "#2563EB" in cb_107
                           and "#DBEAFE" in cb_107,
                           "v0.8.122 全積木設定頁 B2 晴空霧藍大Title橫條與編號方塊檢查通過")
+
+                    # [v0.8.123] 修正進階開關在 +同Phase加指令 後遺失與 STEP 3 舊變數脫鉤 Bug，並整合為單一統一進階 STEP 卡（群組內隱藏重複 Phase/Title）
+                    check("_renderUnifiedAdvCard" in cb_107
+                          and "_getAdvStepMeta" in cb_107
+                          and "inheritAdv" in cb_107
+                          and "entry.parentGroup" in cb_107
+                          and "entry.parentGrp" not in cb_107
+                          and "_qaEnt.parentGroup" in cb_107
+                          and "統一於上方 📦 群組列設定" in cb_107,
+                          "v0.8.123 進階狀態繼承、STEP3正確連動展開與統一進階步驟卡（群組去重）檢查通過")
                     v118_res = post_json("/api/generate_new_standalone", {
                         "project_name": "V118_GRP_MIX",
                         "station_name": "MB",
