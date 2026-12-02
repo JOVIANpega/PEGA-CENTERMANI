@@ -4266,6 +4266,12 @@ def run_all_verifications():
                           and "bb-tech-arrow" in cb_107,
                           "v0.8.111 STEP 1~4 統一明確粗外框與去多色標題橫列檢查通過")
 
+                    # [v0.8.112] STEP 1/3 維持純白底 + STEP 2/4 柔和霧藍底交替 + 區塊間距加大(gap:26px)
+                    check("bb-chk-step-card is-tinted" in cb_107
+                          and "gap:26px" in cb_107
+                          and "#F4F7FC" in cb_107,
+                          "v0.8.112 STEP 1/3白底與2/4柔和霧藍交替 + 區塊呼吸間距檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

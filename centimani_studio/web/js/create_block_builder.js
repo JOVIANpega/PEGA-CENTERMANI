@@ -793,6 +793,10 @@
         .bb-chk-step-card { background:#FFFFFF; border:2px solid #94A3B8; border-radius:10px; overflow:hidden; box-shadow:0 2px 5px rgba(15,23,42,0.06); }
         .bb-chk-step-hdr { background:#F1F5F9; border-bottom:1.5px solid #CBD5E1; padding:8px 14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
         .bb-chk-step-body { padding:12px 14px; display:flex; flex-direction:column; gap:9px; background:#FFFFFF; }
+        .bb-chk-step-card.is-tinted { background:#F4F7FC; border-color:#7E95B5; }
+        .bb-chk-step-card.is-tinted .bb-chk-step-hdr { background:#E7EEF8; border-bottom-color:#B6C6DC; }
+        .bb-chk-step-card.is-tinted .bb-chk-step-body { background:#F4F7FC; }
+        .bb-chk-step-card.is-tinted .bb-plant-pill { background:#FFFFFF; }
         .bb-chk-step-title { display:inline-flex; align-items:center; gap:9px; font-weight:900; font-size:0.99rem; color:#0F172A; }
         .bb-chk-step-num { display:inline-flex; align-items:center; justify-content:center; padding:2px 9px; border-radius:6px; background:#1E293B; color:#FFFFFF; font-family:Consolas, monospace; font-size:0.84rem; font-weight:900; flex-shrink:0; letter-spacing:0.4px; }
         .bb-chk-step-num.s4 { background:#475569; }
@@ -801,18 +805,19 @@
         .bb-mode-pill.is-offline, .bb-mode-pill.is-online { background:#EFF6FF; border:2px solid #2563EB; color:#1E3A8A; }
         .bb-mode-pill.is-offline:hover, .bb-mode-pill.is-online:hover { background:#DBEAFE !important; border-color:#1D4ED8 !important; }
         .bb-plant-pill { cursor:pointer; padding:6px 11px; border-radius:8px; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#1E293B; font-size:0.92rem; font-weight:800; transition:all 0.13s ease; text-align:left; }
-        .bb-plant-pill:hover { background:#E0F2FE; border-color:#38BDF8; color:#0369A1; }
-        .bb-plant-pill.active { background:#EFF6FF; border:2px solid #2563EB; color:#1E3A8A; box-shadow:0 2px 5px rgba(37,99,235,0.14); }
+        .bb-plant-pill:hover { background:#E0F2FE !important; border-color:#38BDF8; color:#0369A1; }
+        .bb-plant-pill.active { background:#EFF6FF !important; border:2px solid #2563EB; color:#1E3A8A; box-shadow:0 2px 5px rgba(37,99,235,0.14); }
         .bb-sfis-btn { cursor:pointer; padding:7px 13px; border-radius:8px; font-weight:800; font-size:0.93rem; border:1.5px solid #94A3B8; background:#F8FAFC; color:#0F172A; transition:all 0.13s ease; white-space:nowrap; }
         .bb-sfis-btn.blue { background:#EFF6FF; border-color:#38BDF8; color:#0369A1; }
         .bb-sfis-btn.blue:hover { background:#BAE6FD; border-color:#0284C7; color:#0C4A6E; }
         .bb-sfis-btn.green { background:#F0FDF4; border-color:#4ADE80; color:#166534; }
         .bb-sfis-btn.green:hover { background:#BBF7D0; border-color:#16A34A; color:#14532D; }
-        .bb-tech-details { background:#FFFFFF; border:2px solid #94A3B8; border-radius:10px; overflow:hidden; box-shadow:0 2px 5px rgba(15,23,42,0.06); }
-        .bb-tech-details summary { cursor:pointer; font-weight:800; font-size:0.95rem; color:#0F172A; list-style:none; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:8px 14px; background:#F1F5F9; }
-        .bb-tech-details[open] summary { border-bottom:1.5px solid #CBD5E1; }
+        .bb-tech-details { background:#F4F7FC; border:2px solid #7E95B5; border-radius:10px; overflow:hidden; box-shadow:0 2px 5px rgba(15,23,42,0.06); }
+        .bb-tech-details summary { cursor:pointer; font-weight:800; font-size:0.95rem; color:#0F172A; list-style:none; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:9px 14px; background:#E7EEF8; transition:background 0.14s ease; }
+        .bb-tech-details[open] summary { border-bottom:1.5px solid #B6C6DC; }
         .bb-tech-details summary::-webkit-details-marker { display:none; }
-        .bb-tech-details summary:hover { background:#E2E8F0; }
+        .bb-tech-details summary:hover { background:#DCE6F5; }
+        .bb-tech-details .bb-chk-step-body { background:#F4F7FC; }
         .bb-tech-arrow { display:inline-block; font-size:0.86rem; padding:2px 9px; border-radius:6px; background:#FFFFFF; border:1.5px solid #94A3B8; color:#334155; font-weight:900; transition:all 0.14s; }
         .bb-tech-details summary:hover .bb-tech-arrow { background:#E0F2FE; border-color:#38BDF8; color:#0369A1; }
         .bb-tech-details[open] .bb-tech-arrow-closed { display:none; }
@@ -2799,7 +2804,7 @@
         const chkEnabled = c.enable_chkroute !== false;
         const techSummary = `${c.use_phase0 !== false ? 'Phase 0 預檢' : 'Phase 1+'} · ${c.require_uart !== false ? '自動 :Disconnect UART' : '不自動斷線 UART'} · LoginID: ${c.login_id ? _esc(c.login_id) : '現場輸入'}`;
         return `
-          <div style="display:flex; flex-direction:column; gap:14px;">
+          <div style="display:flex; flex-direction:column; gap:26px;">
             ${hasBundle ? `
               <div style="background:#EEF2FF; border:1.5px solid #818CF8; border-radius:8px; padding:10px 12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
@@ -2835,7 +2840,7 @@
               </div>
 
               <!-- 區塊 2｜選擇廠區自動帶入參數 -->
-              <div class="bb-chk-step-card">
+              <div class="bb-chk-step-card is-tinted">
                 <div class="bb-chk-step-hdr">
                   <span class="bb-chk-step-title"><span class="bb-chk-step-num">STEP 2</span>點選廠區環境帶入 WebLink 與 TSP</span>
                   <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; font-size:0.92rem; color:#1E293B;">
