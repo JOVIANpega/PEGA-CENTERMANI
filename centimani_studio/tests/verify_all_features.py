@@ -4337,6 +4337,14 @@ def run_all_verifications():
                           and "＋ 同 Phase 加指令" in cb_107
                           and "_cloneInheritedCommConfig" in cb_107,
                           "v0.8.119 精簡版 + 指令自動包成同 Phase 群組與簡潔子步驟切換列檢查通過")
+
+                    # [v0.8.120] 紅色膠囊 +同Phase加指令、移除 comm_cmd 冗餘說明、修正 textarea/label 1rem 字體放大縮放、進度條群組預設摺疊
+                    check("bb-red-pill-btn" in cb_107
+                          and "#createBlockBuilderRoot label, #createBlockBuilderRoot input, #createBlockBuilderRoot select, #createBlockBuilderRoot textarea" in cb_107
+                          and "stripExpandGroups" in cb_107
+                          and "bbToggleStripGroups" in cb_107
+                          and "item.kind === 'comm_cmd'" in cb_107,
+                          "v0.8.120 紅色膠囊加指令鈕、1rem全元件字體縮放、去冗餘說明與進度條群組預設摺疊檢查通過")
                     v118_res = post_json("/api/generate_new_standalone", {
                         "project_name": "V118_GRP_MIX",
                         "station_name": "MB",
