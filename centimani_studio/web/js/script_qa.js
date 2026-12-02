@@ -103,6 +103,32 @@ const QA_SCENARIOS = [
     sourceRef: 'perter_SCRIPT_11102026（02. RF Phase 5 掛 24 個 Title；08. UF Phase 5 掛 5 個 Title；09. ACOUSTIC Phase 4 掛 6 個 Title）'
   },
   {
+    id: 'qa_group_same_phase',
+    badge: '📦 群組 & 同 Phase',
+    cardTitle: '想在同一個 Phase 塞「連續 5 道指令」或「下指令＋延遲＋量電壓」怎麼排？',
+    cardHint: '直接把多塊積木放進同一個「📦 群組」：只佔 1 個 Phase 並自動剔除重複 :Connect',
+    theme: '#FEF3C7',
+    accent: '#B45309',
+    chipText: '連續多指令/量電壓放同 Phase',
+    keywords: '群組 group 同一個 phase 連續 指令 5個 多指令 延遲 儀器 量電壓 connect 去重 共用 title',
+    directSteps: [
+      { col: '步驟①：放進同一個「📦 群組」', what: '不論是要連送 5 個指令，或是「指令 ➔ 延遲 ➔ 電錶量電壓 ➔ 指令」，全部拖進同一個群組黃框（或用黃框右上角 ＋ 加入子積木）', ex: '同組內的積木匯出時自動合併寫進單一 Phase 與單一 Title' },
+      { col: '步驟②：填寫群組共用 Title', what: '在金色群組標題列設定一次測項名稱（如 PA_Voltage_Check），下面所有子積木就會歸在同一個測項之下', ex: '僅第 1 列填入 Phase 與 0,PA_Voltage_Check,3，其餘列自動留空' },
+      { col: '步驟③：UART 自動去重 :Connect', what: '群組內有多塊 UART 指令時，引擎只保留第 1 次 :Connect,"UART"，自動省略中間重複連線與空換行預檢', ex: '不需為了合併 Phase 而把指令硬擠在同一欄，每塊專注寫一件事即可' }
+    ],
+    previewCols: ['Phase', 'Title', 'Instrument', 'Send', 'Ref / Validation'],
+    highlightCols: ['Phase', 'Title', 'Send'],
+    sampleRows: [
+      { Phase: '1', Title: '0,PA_Voltage_Check,3', Instrument: '', Send: ':Connect,"UART"', 'Ref / Validation': '' },
+      { Phase: '', Title: '', Instrument: '', Send: 'UART@cat /etc/version\\r\\n', 'Ref / Validation': '$DUT_FW:WithinString,...' },
+      { Phase: '', Title: '', Instrument: '', Send: 'UART@set_pa_on\\r\\n', 'Ref / Validation': '@OK' },
+      { Phase: '', Title: '', Instrument: '', Send: ':Delay,"500"', 'Ref / Validation': '' },
+      { Phase: '', Title: '', Instrument: 'Voltage', Send: ':ObtainDevice / :Dev.VOLTAGE / :ReleaseDevice', 'Ref / Validation': '$VCC_3V3 (3.15~3.45)' }
+    ],
+    tip: '💡 一塊積木專心做一件事（指令 / 延遲 / 量電壓），需要跑在同一個 Phase 時再用「📦 群組」框起來即可，維護最清晰！',
+    sourceRef: 'Centimani Studio 0→1 積木建構器（_dedup_group_steps 與群組共用 Phase 編譯器）'
+  },
+  {
     id: 'qa_vars_validation',
     badge: '💾 變數 & 上下限',
     cardTitle: 'Ref 變數 ($ 全域) 與 Validation 上下限怎麼寫？',

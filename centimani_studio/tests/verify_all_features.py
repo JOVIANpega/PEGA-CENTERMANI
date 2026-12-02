@@ -4321,6 +4321,14 @@ def run_all_verifications():
                           and "金色膠囊" in agents_txt_113,
                           "v0.8.116 STEP 1/2/3/4 金色膠囊徽章與 AGENTS.md 規範同步檢查通過")
 
+                    # [v0.8.117] Q&A 知識庫寫入「📦 群組合併同 Phase (連續指令＋延遲＋量電壓)」操作技巧
+                    sqa_117 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "script_qa.js"), "r", encoding="utf-8").read()
+                    check("qa_group_same_phase" in sqa_117
+                          and "連續 5 道指令" in sqa_117
+                          and "下指令＋延遲＋量電壓" in sqa_117
+                          and "UART 自動去重 :Connect" in sqa_117,
+                          "v0.8.117 語法小抄 Q&A 寫入群組共用 Phase 技巧檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
