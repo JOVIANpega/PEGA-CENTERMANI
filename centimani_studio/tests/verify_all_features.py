@@ -4329,6 +4329,56 @@ def run_all_verifications():
                           and "UART 自動去重 :Connect" in sqa_117,
                           "v0.8.117 語法小抄 Q&A 寫入群組共用 Phase 技巧檢查通過")
 
+                    # [v0.8.118] 方案 C 同 Phase 複合子步驟列 + 進階收合觸發鈕 + 指令+延遲+儀器+指令同群組單 Phase 實產 0 Error
+                    check("bb-substep-bar" in cb_107
+                          and "bb-substep-pill" in cb_107
+                          and "bbToggleSamePhaseDrawer" in cb_107
+                          and "bbAddSamePhaseStep" in cb_107
+                          and "_cloneInheritedCommConfig" in cb_107
+                          and "同 Phase 續加" in cb_107,
+                          "v0.8.118 方案C 同 Phase 複合步驟列與低干擾進階抽屜按鈕檢查通過")
+                    v118_res = post_json("/api/generate_new_standalone", {
+                        "project_name": "V118_GRP_MIX",
+                        "station_name": "MB",
+                        "dut_count": 1,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": 6, "isn_pattern": "[0-9A-Z]"},
+                        "builder_sequence": [
+                            {"uid": "s0", "kind": "start", "config": {"project": "V118_GRP_MIX", "station": "MB", "dut_count": 1}},
+                            {"uid": "s1", "kind": "isn", "config": {"enable_scan": True, "isn_len": 6, "isn_pattern": "[0-9A-Z]"}},
+                            {"uid": "s2", "kind": "group", "config": {
+                                "title": "PA_Cmd_Delay_Volt",
+                                "phase_role": "normal",
+                                "title_run_mode": "0",
+                                "retry": "3",
+                                "children": [
+                                    {"uid": "c1", "kind": "comm_cmd", "config": {"protocol": "uart", "port": "COM4", "title": "Cmd1", "command": "set_pa_on", "extract_mode": "reply_only", "reply_keyword": "OK"}},
+                                    {"uid": "c2", "kind": "delay", "config": {"ms": "500"}},
+                                    {"uid": "c3", "kind": "inst", "config": {"inst_name": "Agilent34401A", "title_name": "Measure PA Volt", "dmm_func": "DCV", "dmm_ch": "1", "dl_val": "3.15", "ul_val": "3.45"}},
+                                    {"uid": "c4", "kind": "comm_cmd", "config": {"protocol": "uart", "port": "COM4", "title": "Cmd2", "command": "set_pa_off", "skip_connect": True, "extract_mode": "reply_only", "reply_keyword": "OK"}},
+                                ],
+                            }},
+                            {"uid": "s3", "kind": "teardown", "config": {"teardown_mode": "97_only"}},
+                            {"uid": "s4", "kind": "end", "config": {}},
+                        ],
+                    })
+                    v118_ws = _parse_v50(v118_res["excel_path"])
+                    v118_st = v118_ws.get("stations", {}).get("MB") or []
+                    v118_grp_rows = [r for r in v118_st if str(r.get("Phase") or "") != "97" and ":ObtainDevice" in str(r.get("Send") or "") or "UART@set_pa" in str(r.get("Send") or "") or ':Delay,"500"' in str(r.get("Send") or "") or ':Connect,"UART"' in str(r.get("Send") or "")]
+                    v118_phases = [str(r.get("Phase") or "") for r in v118_st if str(r.get("Phase") or "") not in ("", "0", "97")]
+                    v118_titles = [str(r.get("Title") or "") for r in v118_st if "PA_Cmd_Delay_Volt" in str(r.get("Title") or "")]
+                    v118_conns = sum(1 for r in v118_st if str(r.get("Send") or "").strip() == ':Connect,"UART"')
+                    v118_ar = v118_res.get("audit_report") or {}
+                    check(v118_phases == ["1"]
+                          and len(v118_titles) == 1
+                          and v118_conns == 1
+                          and any(":Delay,\"500\"" in str(r.get("Send") or "") for r in v118_st)
+                          and any(":Dev.Measure" in str(r.get("Send") or "") for r in v118_st)
+                          and v118_ar.get("error_count") == 0,
+                          "v0.8.118 指令+延遲+儀器量電壓+指令 包進同群組共用單一 Phase=1 / 單一 Title / 單次 :Connect 且 0 Error 通過",
+                          f"phases={v118_phases}, titles={v118_titles}, conns={v118_conns}, errs={v118_ar.get('errors')}")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

@@ -821,6 +821,10 @@
         .bb-chk-step-title { display:inline-flex; align-items:center; gap:9px; font-weight:900; font-size:0.99rem; color:#0F172A; }
         .bb-chk-step-num { display:inline-flex; align-items:center; justify-content:center; padding:3px 12px; border-radius:999px; background:linear-gradient(135deg, #FEF08A, #FACC15); color:#713F12; border:1.5px solid #D97706; font-family:Consolas, monospace; font-size:0.84rem; font-weight:900; flex-shrink:0; letter-spacing:0.4px; box-shadow:0 1px 2px rgba(180,83,9,0.16); }
         .bb-chk-step-num.s4 { background:linear-gradient(135deg, #FEF08A, #FDE047); color:#713F12; border-color:#D97706; }
+        .bb-substep-bar { background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:8px; padding:8px 11px; margin-bottom:12px; display:flex; flex-direction:column; gap:7px; }
+        .bb-substep-pill { cursor:pointer; display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:8px; border:1.5px solid #CBD5E1; background:#FFFFFF; color:#1E293B; font-size:0.86rem; font-weight:800; transition:all 0.12s ease; }
+        .bb-substep-pill:hover { background:#E0F2FE !important; border-color:#38BDF8 !important; color:#0369A1 !important; }
+        .bb-substep-pill.active { background:#2563EB !important; border-color:#1D4ED8 !important; color:#FFFFFF !important; box-shadow:0 1px 4px rgba(37,99,235,0.22); }
         .bb-mode-pill { flex:1; min-width:220px; cursor:pointer; padding:10px 14px; border-radius:8px; border:1.5px solid #CBD5E1; background:#F8FAFC; font-weight:800; color:#1E293B; transition:all 0.14s ease; display:flex; align-items:center; gap:8px; }
         .bb-mode-pill:hover { background:#E0F2FE !important; border-color:#38BDF8 !important; }
         .bb-mode-pill.is-offline, .bb-mode-pill.is-online { background:#EFF6FF; border:2px solid #2563EB; color:#1E3A8A; }
@@ -1571,12 +1575,9 @@
     bbRender();
   };
 
-  window.bbDuplicateNextCommBlock = function (idx) {
-    const ent = _resolveNavEntry(idx);
-    if (!ent || !ent.item) return;
-    const src = ent.item;
-    const sc = src.config || {};
-    const cfg = Object.assign(_defaultConfigForKind('comm_cmd'), {
+  function _cloneInheritedCommConfig(srcItem) {
+    const sc = (srcItem && srcItem.config) || {};
+    return Object.assign(_defaultConfigForKind('comm_cmd'), {
       protocol: sc.protocol || 'uart',
       title: 'Next Command',
       command: '',
@@ -1599,7 +1600,82 @@
       extract_mode: 'reply_only',
       reply_keyword: 'PASS'
     });
-    const newItem = { uid: _newUid(), kind: 'comm_cmd', configured: true, config: cfg };
+  }
+
+  function _getSubStepShortLabel(ch) {
+    const cfg = (ch && ch.config) || {};
+    const m = META_BY_KIND[ch && ch.kind] || {};
+    let txt = '';
+    if (ch.kind === 'comm_cmd') {
+      txt = String(cfg.command || cfg.title || '指令').trim();
+    } else if (ch.kind === 'delay') {
+      txt = `${cfg.ms || '2000'}ms`;
+    } else if (ch.kind === 'inst') {
+      txt = String(cfg.inst_name || cfg.title_name || '儀器').trim();
+    } else {
+      txt = String(cfg.title || _blockLabelText(m) || ch.kind).trim();
+    }
+    if (txt.length > 15) txt = txt.slice(0, 14) + '…';
+    return `${m.icon || ''} ${txt}`.trim();
+  }
+
+  window.bbToggleSamePhaseDrawer = function (navIdx) {
+    const ent = _resolveNavEntry(navIdx);
+    if (!ent || !ent.item) return;
+    ent.item._samePhaseDrawerOpen = !ent.item._samePhaseDrawerOpen;
+    bbRender();
+  };
+
+  window.bbAddSamePhaseStep = function (navIdx, addKind) {
+    const ent = _resolveNavEntry(navIdx);
+    if (!ent || !ent.item || !addKind || _GROUP_FORBIDDEN.has(addKind)) return;
+    const src = ent.item;
+    let commRef = (src.kind === 'comm_cmd') ? src : null;
+    if (!commRef && ent.parentGroup && Array.isArray(ent.parentGroup.config && ent.parentGroup.config.children)) {
+      const prevs = ent.parentGroup.config.children.slice(0, ent.subIdx + 1).reverse();
+      commRef = prevs.find(x => x && x.kind === 'comm_cmd') || null;
+    }
+    const newCfg = (addKind === 'comm_cmd' && commRef)
+      ? _cloneInheritedCommConfig(commRef)
+      : _defaultConfigForKind(addKind);
+    const newChild = {
+      uid: _newUid(),
+      kind: addKind,
+      configured: (addKind === 'comm_cmd' || addKind === 'delay'),
+      config: newCfg
+    };
+    src._samePhaseDrawerOpen = false;
+    if (ent.parentGroup && Array.isArray(ent.parentGroup.config && ent.parentGroup.config.children)) {
+      ent.parentGroup.config.children.splice(ent.subIdx + 1, 0, newChild);
+      bbJumpQa(ent.stackIdx, ent.subIdx + 1, false);
+      return;
+    }
+    if (_GROUP_FORBIDDEN.has(src.kind)) return;
+    const sc = src.config || {};
+    const grpTitle = String(sc.title || sc.title_name || (META_BY_KIND[src.kind] && META_BY_KIND[src.kind].shortName) || '同 Phase 步驟組').trim();
+    const grpRole = (sc.phase_role === '0' || sc.phase_role === '-1') ? sc.phase_role : 'normal';
+    const grpItem = {
+      uid: _newUid(),
+      kind: 'group',
+      configured: true,
+      config: {
+        title: grpTitle,
+        collapsed: false,
+        phase_role: grpRole,
+        same_phase: false,
+        title_run_mode: '0',
+        retry: String(sc.retry || '0'),
+        children: [src, newChild]
+      }
+    };
+    BB_STATE.stack.splice(ent.stackIdx, 1, grpItem);
+    bbJumpQa(ent.stackIdx, 1, false);
+  };
+
+  window.bbDuplicateNextCommBlock = function (idx) {
+    const ent = _resolveNavEntry(idx);
+    if (!ent || !ent.item) return;
+    const newItem = { uid: _newUid(), kind: 'comm_cmd', configured: true, config: _cloneInheritedCommConfig(ent.item) };
     if (ent.parentGroup && Array.isArray(ent.parentGroup.config && ent.parentGroup.config.children)) {
       ent.parentGroup.config.children.splice(ent.subIdx + 1, 0, newItem);
       bbJumpQa(ent.stackIdx, ent.subIdx + 1, false);
@@ -3247,14 +3323,11 @@
                   ` : ''}
                 </div>
               `}
-              <div style="font-size:0.86rem; color:#475569; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:6px 10px;">
-                💡 建議<b>一道指令一塊積木</b>（自動各別記錄 Pass/Fail）；按右上「<b>＋ 接續下一道指令</b>」可沿用本連線直接往下寫。若多道指令要共用同一個測項 Phase，請放進「📦 群組」。
-              </div>
             `, {
               rightHtml: `
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                   <span style="font-size:0.85rem; color:#475569; font-weight:700;">自動註冊 DUTs 與產生腳本</span>
-                  <button type="button" class="bb-sfis-btn blue" style="padding:3px 10px; font-size:0.86rem;" onclick="bbDuplicateNextCommBlock(${idx})" title="沿用目前串口/連線設定，在下方插入下一道指令積木（自動勾選略過 :Connect）">＋ 接續下一道指令</button>
+                  <button type="button" class="bb-sfis-btn blue" style="padding:3px 10px; font-size:0.86rem;" onclick="bbDuplicateNextCommBlock(${idx})" title="沿用連線參數，在後方接續下一道指令積木">＋ 接續指令</button>
                 </div>
               `
             })}
@@ -4818,20 +4891,38 @@
     const isLast = (navIdx === nav.length - 1);
     const parentGrp = entry.parentGroup;
 
+    const isGroupable = !_GROUP_FORBIDDEN.has(item.kind);
+    const chList = (parentGrp && Array.isArray(parentGrp.config && parentGrp.config.children)) ? parentGrp.config.children : [];
+
     return `
       <div style="background:#FFFFFF; border:2px solid ${meta.exclusivePage ? '#EF4444' : (parentGrp ? '#D97706' : '#3B82F6')}; border-radius:11px; padding:16px;">
         ${parentGrp ? `
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:8px; padding:6px 11px;">
-            <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; font-size:0.93rem; font-weight:900; color:#92400E;">
-              <span class="mono" style="background:#D97706; color:#FFF; padding:1px 7px; border-radius:999px;">${_esc(entry.numLabel)}</span>
-              <span>📦 所屬群組方框 · 此群組內所有積木將合併寫入同一個 Phase</span>
+          <div class="bb-substep-bar">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                <span class="mono" style="background:#D97706; color:#FFF; padding:2px 8px; border-radius:999px; font-size:0.86rem; font-weight:900;">📦 同 Phase 群組</span>
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.86rem; font-weight:800; color:#78350F;">
+                  <span>Title：</span>
+                  <input value="${_esc((parentGrp.config && parentGrp.config.title) || '自訂機能群組')}" oninput="bbGroupSetField(${entry.stackIdx},'title',this.value)" style="padding:3px 8px; border:1px solid #F59E0B; border-radius:5px; font-size:0.86rem; font-weight:800; min-width:155px; background:#FFFFFF;">
+                </label>
+              </div>
+              <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                <button type="button" class="bb-sfis-btn blue" style="padding:3px 9px; font-size:0.84rem;" onclick="bbAddSamePhaseStep(${navIdx},'comm_cmd')">＋ 指令</button>
+                <button type="button" class="bb-sfis-btn green" style="padding:3px 9px; font-size:0.84rem;" onclick="bbAddSamePhaseStep(${navIdx},'delay')">＋ 延遲</button>
+                <button type="button" class="bb-sfis-btn" style="padding:3px 9px; font-size:0.84rem; border-color:#EC4899; background:#FDF2F8; color:#9D174D;" onclick="bbAddSamePhaseStep(${navIdx},'inst')">＋ 儀器量電壓</button>
+              </div>
             </div>
-            <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.85rem; font-weight:800; color:#78350F;">
-              <span>共用 Title：</span>
-              <input value="${_esc((parentGrp.config && parentGrp.config.title) || '自訂機能群組')}" oninput="bbGroupSetField(${entry.stackIdx},'title',this.value)" style="padding:4px 8px; border:1px solid #F59E0B; border-radius:5px; font-size:0.85rem; font-weight:800; min-width:165px;">
-            </label>
+            <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+              ${chList.map((ch, ci) => `
+                ${ci > 0 ? '<span style="color:#D97706; font-weight:900; font-size:0.88rem;">➔</span>' : ''}
+                <button type="button" class="bb-substep-pill ${ci === entry.subIdx ? 'active' : ''}" onclick="bbJumpQa(${entry.stackIdx}, ${ci}, false)">
+                  <span class="mono" style="opacity:0.82;">#${ci + 1}</span>
+                  <span>${_esc(_getSubStepShortLabel(ch))}</span>
+                </button>
+              `).join('')}
+            </div>
             ${(parentGrp._showAdv || item._showAdv) ? `
-              <div class="bb-adv-box" style="width:100%; margin-top:6px; padding:9px 12px;">
+              <div class="bb-adv-box" style="width:100%; margin-top:2px; padding:9px 12px;">
                 <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
                   <span class="bb-adv-badge">⚙️ 進階設定</span>
                   <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.86rem; font-weight:800; color:#312E81;" data-pop-tip="決定這整組積木寫入哪個階段（Phase 0 預檢 / Phase -1 略過 / 97~99 收尾）">
@@ -4871,11 +4962,31 @@
         ` : ''}
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
           <span style="font-weight:900; font-size:1.15rem; color:${meta.exclusivePage ? '#991B1B' : '#0F172A'};">${_esc(meta.popTitle || meta.name || item.kind)}</span>
-          <label class="bb-adv-toggle" data-pop-tip="僅展開或收合「目前這一顆積木」的進階細項設定（Phase、ExecMode、TestID），預設皆關閉，不會影響其他積木。" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:5px 12px; border-radius:999px; border:1.5px solid ${item._showAdv ? '#4F46E5' : '#CBD5E1'}; background:${item._showAdv ? '#E0E7FF' : '#F8FAFC'}; font-size:0.92rem; font-weight:900; color:${item._showAdv ? '#312E81' : '#334155'};">
-            <input type="checkbox" ${item._showAdv ? 'checked' : ''} onchange="bbToggleItemAdv(${navIdx}, this.checked)" style="cursor:pointer;">
-            <span>⚙️ 顯示進階細項設定（僅本積木）</span>
-          </label>
+          <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+            ${(!parentGrp && isGroupable) ? `
+              <button type="button" class="bb-opt-pill ${item._samePhaseDrawerOpen ? 'active' : ''}" style="padding:4px 11px; border-radius:999px; font-size:0.86rem; ${item._samePhaseDrawerOpen ? 'border-color:#D97706 !important; background:#FFFBEB !important; color:#92400E !important;' : ''}"
+                data-pop-tip="進階共用 Phase：自動打包進群組並接續指令、延遲或儀器量電壓（預設收合以保持畫面精簡）"
+                onclick="bbToggleSamePhaseDrawer(${navIdx})">
+                📦 同 Phase 續加 <span style="font-size:0.78rem; color:#64748B;">(進階)</span> ${item._samePhaseDrawerOpen ? '▴' : '▾'}
+              </button>
+            ` : ''}
+            <label class="bb-adv-toggle" data-pop-tip="僅展開或收合「目前這一顆積木」的進階細項設定（Phase、ExecMode、TestID），預設皆關閉，不會影響其他積木。" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:5px 12px; border-radius:999px; border:1.5px solid ${item._showAdv ? '#4F46E5' : '#CBD5E1'}; background:${item._showAdv ? '#E0E7FF' : '#F8FAFC'}; font-size:0.92rem; font-weight:900; color:${item._showAdv ? '#312E81' : '#334155'};">
+              <input type="checkbox" ${item._showAdv ? 'checked' : ''} onchange="bbToggleItemAdv(${navIdx}, this.checked)" style="cursor:pointer;">
+              <span>⚙️ 顯示進階細項設定（僅本積木）</span>
+            </label>
+          </div>
         </div>
+        ${(!parentGrp && isGroupable && item._samePhaseDrawerOpen) ? `
+          <div class="bb-substep-bar" style="flex-direction:row; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+            <span style="font-size:0.86rem; font-weight:900; color:#92400E;">📦 共用 1 Phase 續加：</span>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="bb-sfis-btn blue" style="padding:3px 10px; font-size:0.85rem;" onclick="bbAddSamePhaseStep(${navIdx},'comm_cmd')">＋ 指令</button>
+              <button type="button" class="bb-sfis-btn green" style="padding:3px 10px; font-size:0.85rem;" onclick="bbAddSamePhaseStep(${navIdx},'delay')">＋ 延遲</button>
+              <button type="button" class="bb-sfis-btn" style="padding:3px 10px; font-size:0.85rem; border-color:#EC4899; background:#FDF2F8; color:#9D174D;" onclick="bbAddSamePhaseStep(${navIdx},'inst')">＋ 儀器量電壓</button>
+              <button type="button" class="bb-sfis-btn" style="padding:3px 10px; font-size:0.85rem;" onclick="bbAddSamePhaseStep(${navIdx},'var_check')">＋ 檢查變數</button>
+            </div>
+          </div>
+        ` : ''}
         <div style="font-size:0.94rem; color:#475569; margin-bottom:14px;">💡 ${_esc(meta.popDesc || '')}</div>
         <div style="min-height:175px;">
           ${_renderQaBody(item, navIdx)}
