@@ -4469,6 +4469,17 @@ def run_all_verifications():
                           and "控制這整包群組寫進 Excel 第一列的" in cb_107,
                           "v0.8.125 getSFIS專職讀取(去save_link)、SFIS與群組即時Excel腳本列預覽表及群組進階說明檢查通過")
 
+                    # [v0.8.126] 總覽確認與產出 Excel 頁全面改版：Style B2 頂欄 + STEP 1 緊湊橫流與群組摘要 + STEP 2 統一雙白卡(不折行啟動站別) + 底部實色主 CTA
+                    check("_renderExportCompactFlowHtml" in cb_107
+                          and "_getExportCardDetail" in cb_107
+                          and "bb-exp-flow-wrap" in cb_107
+                          and "bb-exp-subcard" in cb_107
+                          and "bb-exp-step2-grid" in cb_107
+                          and "bb-exp-cta" in cb_107
+                          and "已收集變數：" in cb_107
+                          and "測試流程與積木摘要確認" in cb_107,
+                          "v0.8.126 總覽確認頁 B2頂欄、STEP1緊湊流群組欄位摘要、STEP2雙白卡與底部實色CTA檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
