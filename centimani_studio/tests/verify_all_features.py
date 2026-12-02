@@ -4345,6 +4345,13 @@ def run_all_verifications():
                           and "bbToggleStripGroups" in cb_107
                           and "item.kind === 'comm_cmd'" in cb_107,
                           "v0.8.120 紅色膠囊加指令鈕、1rem全元件字體縮放、去冗餘說明與進度條群組預設摺疊檢查通過")
+
+                    # [v0.8.121] 全積木設定頁 B3 工控冷銀青大 Title 樣式 (.bb-qa-title-bar / #ECFEFF / #0891B2)
+                    check("bb-qa-title-bar" in cb_107
+                          and "bb-qa-title-num" in cb_107
+                          and "#ECFEFF" in cb_107
+                          and "#0891B2" in cb_107,
+                          "v0.8.121 全積木設定頁 B3 工控冷銀青大Title橫條與編號方塊檢查通過")
                     v118_res = post_json("/api/generate_new_standalone", {
                         "project_name": "V118_GRP_MIX",
                         "station_name": "MB",
