@@ -13,7 +13,13 @@ let APP_SETTINGS = {
 try {
   const cached = localStorage.getItem('centimani_app_settings');
   if (cached) APP_SETTINGS = Object.assign({}, APP_SETTINGS, JSON.parse(cached));
+  if (!APP_SETTINGS.intro_font_size) {
+    const legacyFs = parseInt(localStorage.getItem('centimani_intro_font_size') || '0', 10);
+    if ([13, 15, 17, 19, 22].includes(legacyFs)) APP_SETTINGS.intro_font_size = legacyFs;
+  }
 } catch (e) {}
+
+let _settingsSaveSeq = 0;
 
 (function _bootApplyCachedFontSize() {
   try {
@@ -341,11 +347,21 @@ function applyLoadedSettings(s) {
   if (bbRoot && typeof bbRender === 'function') {
     bbRender();
   }
+  const spEl = document.getElementById('panelSettings');
+  if (spEl && spEl.style.display === 'block' && typeof renderSettingsPanel === 'function') {
+    renderSettingsPanel();
+  }
 }
 
 async function saveAppSettings(patch, showToast = true) {
+  const mySeq = ++_settingsSaveSeq;
   APP_SETTINGS = Object.assign({}, APP_SETTINGS, patch || {});
-  try { localStorage.setItem('centimani_app_settings', JSON.stringify(APP_SETTINGS)); } catch (e) {}
+  try {
+    localStorage.setItem('centimani_app_settings', JSON.stringify(APP_SETTINGS));
+    if (APP_SETTINGS.intro_font_size) {
+      localStorage.setItem('centimani_intro_font_size', String(APP_SETTINGS.intro_font_size));
+    }
+  } catch (e) {}
 
   let okServer = false;
   try {
@@ -357,8 +373,12 @@ async function saveAppSettings(patch, showToast = true) {
     if (res.ok) {
       const data = await res.json();
       if (data.status === 'ok' && data.settings) {
-        APP_SETTINGS = data.settings;
         okServer = true;
+        // 若期間使用者又切換了更新的設定，不可用較早回傳的舊回應蓋回 APP_SETTINGS
+        if (mySeq === _settingsSaveSeq) {
+          APP_SETTINGS = data.settings;
+          try { localStorage.setItem('centimani_app_settings', JSON.stringify(APP_SETTINGS)); } catch (e) {}
+        }
       }
     }
   } catch (e) {
@@ -615,11 +635,11 @@ function renderSettingsPanel() {
             <div style="font-size:0.85rem; color:#64748B;">切換後立即等比放大 / 縮小全站文字、功能說明、流程教學與儀器介紹頁</div>
           </div>
           <div style="display:inline-flex; gap:6px; flex-wrap:wrap;">
-            <button onclick="saveAppSettings({intro_font_size:13}); applyLoadedSettings({intro_font_size:13}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===13?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">小 (13px)</button>
-            <button onclick="saveAppSettings({intro_font_size:15}); applyLoadedSettings({intro_font_size:15}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===15?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">中 (15px)</button>
-            <button onclick="saveAppSettings({intro_font_size:17}); applyLoadedSettings({intro_font_size:17}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===17?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">大 (17px)</button>
-            <button onclick="saveAppSettings({intro_font_size:19}); applyLoadedSettings({intro_font_size:19}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===19?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">特大 (19px)</button>
-            <button onclick="saveAppSettings({intro_font_size:22}); applyLoadedSettings({intro_font_size:22}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===22?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">超大 (22px)</button>
+            <button onclick="applyLoadedSettings({intro_font_size:13}); saveAppSettings({intro_font_size:13}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===13?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">小 (13px)</button>
+            <button onclick="applyLoadedSettings({intro_font_size:15}); saveAppSettings({intro_font_size:15}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===15?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">中 (15px)</button>
+            <button onclick="applyLoadedSettings({intro_font_size:17}); saveAppSettings({intro_font_size:17}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===17?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">大 (17px)</button>
+            <button onclick="applyLoadedSettings({intro_font_size:19}); saveAppSettings({intro_font_size:19}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===19?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">特大 (19px)</button>
+            <button onclick="applyLoadedSettings({intro_font_size:22}); saveAppSettings({intro_font_size:22}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===22?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">超大 (22px)</button>
           </div>
         </div>
 
@@ -642,14 +662,16 @@ function renderSettingsPanel() {
 
 async function confirmAndSaveSettingsBtn() {
   const showRef = document.getElementById('setChkTopRefresh') ? document.getElementById('setChkTopRefresh').checked : true;
+  const curFs = parseInt(APP_SETTINGS.intro_font_size, 10) || 15;
   await saveAppSettings({
     auto_fullscreen: document.getElementById('setChkFullscreen').checked,
     show_flow_guide: document.getElementById('setChkFlowGuide').checked,
     show_top_refresh: showRef,
     auto_open_folder: document.getElementById('setChkOpenFolder').checked,
-    tic_generic_only: document.getElementById('setChkTicGeneric').checked
+    tic_generic_only: document.getElementById('setChkTicGeneric').checked,
+    intro_font_size: curFs
   }, true);
-  applyLoadedSettings({ show_top_refresh: showRef });
+  applyLoadedSettings({ show_top_refresh: showRef, intro_font_size: curFs });
 }
 
 async function resetAllSkipGuides() {

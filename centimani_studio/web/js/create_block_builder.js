@@ -603,6 +603,7 @@
     englishMode: false,
     qaShowAdv: false,
     chkRouteTechOpen: false,
+    commMoreProtoOpen: false,
     sfisProfilesLoaded: false,
     fullscreen: false,
     splitLeftPx: 320,
@@ -1554,6 +1555,61 @@
     window.bbAutoInferExtract(idx);
   };
 
+  function _buildIniVarHint(c) {
+    const vRaw = String(c.var_name || 'DUT_FW').replace(/^\$/, '').trim() || 'DUT_FW';
+    if (c.val_type === '%s') {
+      const ex = String(c.expect_min || '1.0.0_release');
+      return `例：匯出為 <code>*$(${_esc(vRaw)}_SPEC)</code>，換版本只需改 Global.ini <code>${_esc(vRaw)}_SPEC=${_esc(ex)}</code>（免改 Excel）`;
+    }
+    const dl = String(c.expect_min || '20.0');
+    const ul = String(c.expect_max || '65.0');
+    return `例：匯出為 <code>*$(${_esc(vRaw)}_DL)~*$(${_esc(vRaw)}_UL)</code>，調上下限只需改 Global.ini（<code>${_esc(dl)}~${_esc(ul)}</code>，免改 Excel）`;
+  }
+
+  window.bbToggleCommMoreProto = function () {
+    BB_STATE.commMoreProtoOpen = !BB_STATE.commMoreProtoOpen;
+    bbRender();
+  };
+
+  window.bbDuplicateNextCommBlock = function (idx) {
+    const ent = _resolveNavEntry(idx);
+    if (!ent || !ent.item) return;
+    const src = ent.item;
+    const sc = src.config || {};
+    const cfg = Object.assign(_defaultConfigForKind('comm_cmd'), {
+      protocol: sc.protocol || 'uart',
+      title: 'Next Command',
+      command: '',
+      port: sc.port || 'COM4',
+      alias: sc.alias || 'UART',
+      baud_rate: sc.baud_rate || '115200',
+      char_mode: sc.char_mode || '',
+      app_alias: sc.app_alias || 'CmdConsole',
+      app_conn: sc.app_conn || '',
+      dut_ip: sc.dut_ip || '192.168.11.143',
+      ssh_user: sc.ssh_user || 'root',
+      end_prompt: sc.end_prompt ?? '#',
+      waiting: sc.waiting || '5000',
+      retry: sc.retry || '3',
+      skip_connect: (sc.protocol !== 'util_cmd'),
+      skip_prompt_check: !!sc.skip_prompt_check,
+      close_after: !!sc.close_after,
+      keep_open: !!sc.keep_open,
+      comm_scenario: 'reply_only',
+      extract_mode: 'reply_only',
+      reply_keyword: 'PASS'
+    });
+    const newItem = { uid: _newUid(), kind: 'comm_cmd', configured: true, config: cfg };
+    if (ent.parentGroup && Array.isArray(ent.parentGroup.config && ent.parentGroup.config.children)) {
+      ent.parentGroup.config.children.splice(ent.subIdx + 1, 0, newItem);
+      bbJumpQa(ent.stackIdx, ent.subIdx + 1, false);
+    } else {
+      const insertPos = Math.min(ent.stackIdx + 1, Math.max(1, BB_STATE.stack.length - 1));
+      BB_STATE.stack.splice(insertPos, 0, newItem);
+      bbJumpQa(insertPos, -1, false);
+    }
+  };
+
   window.bbRefreshExtractPreview = function (idx) {
     const it = window.bbGetBlockByNavIdx(idx);
     if (!it) return;
@@ -1561,6 +1617,8 @@
     const res = _simulateExtract(c);
     const anat = document.getElementById(`bbExtractAnatomy_${idx}`);
     if (anat) anat.innerHTML = _buildExtractAnatomyHtml(c, res);
+    const iniHint = document.getElementById(`bbIniVarHint_${idx}`);
+    if (iniHint) iniHint.innerHTML = _buildIniVarHint(c);
     const box = document.getElementById('bbExtractSimBox');
     if (box) {
       const passDesc = c.extract_mode === 'reply_only'
@@ -3105,21 +3163,35 @@
 
       case 'comm_cmd': {
         const sim = _simulateExtract(c);
+        const mainProtos = [
+          ['uart', '🔌 UART 串口'],
+          ['adb', '🤖 ADB 指令'],
+          ['ssh', '🔐 SSH 連線']
+        ];
+        const extraProtos = [
+          ['cmd', '💻 Windows CMD / APP'],
+          ['util_cmd', '⚡ Utility.CMD (單次執行)'],
+          ['telnet', '📡 Telnet']
+        ];
+        const extraActive = extraProtos.some(([v]) => c.protocol === v);
+        const showExtraProto = !!BB_STATE.commMoreProtoOpen || extraActive;
+        const multiCount = Array.isArray(c.multi_refs) ? c.multi_refs.length : 0;
         return `
           <div class="bb-step-stack">
             ${_bbStepBox('STEP 1', '選擇通訊方式與送出指令', `
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                ${[
-                  ['uart', '🔌 UART 串口'],
-                  ['adb', '🤖 ADB 指令'],
-                  ['ssh', '🔐 SSH 連線'],
-                  ['cmd', '💻 Windows CMD / APP'],
-                  ['util_cmd', '⚡ Utility.CMD (單次執行)'],
-                  ['telnet', '📡 Telnet']
-                ].map(([val, lbl]) => `
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                ${mainProtos.map(([val, lbl]) => `
                   <button type="button" class="bb-opt-pill ${c.protocol === val ? 'active' : ''}" onclick="bbUpdateField(${idx},'protocol','${val}',true)">${lbl}</button>
                 `).join('')}
+                <button type="button" class="bb-opt-pill ${extraActive ? 'active' : ''}" style="border-style:dashed; color:#475569;" onclick="bbToggleCommMoreProto()">${showExtraProto ? '▾ 收合其他方式' : '▸ 更多方式 (CMD / Utility / Telnet)'}</button>
               </div>
+              ${showExtraProto ? `
+                <div style="display:flex; gap:8px; flex-wrap:wrap; padding:8px 10px; background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:7px;">
+                  ${extraProtos.map(([val, lbl]) => `
+                    <button type="button" class="bb-opt-pill ${c.protocol === val ? 'active' : ''}" onclick="bbUpdateField(${idx},'protocol','${val}',true)">${lbl}</button>
+                  `).join('')}
+                </div>
+              ` : ''}
               ${c.protocol === 'util_cmd' ? `
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
                   <label style="font-weight:800; font-size:0.93rem;">測項名稱 (Title)
@@ -3175,7 +3247,17 @@
                   ` : ''}
                 </div>
               `}
-            `, { subtitle: '自動註冊 DUTs 連線與產生通訊腳本' })}
+              <div style="font-size:0.86rem; color:#475569; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:6px 10px;">
+                💡 建議<b>一道指令一塊積木</b>（自動各別記錄 Pass/Fail）；按右上「<b>＋ 接續下一道指令</b>」可沿用本連線直接往下寫。若多道指令要共用同一個測項 Phase，請放進「📦 群組」。
+              </div>
+            `, {
+              rightHtml: `
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span style="font-size:0.85rem; color:#475569; font-weight:700;">自動註冊 DUTs 與產生腳本</span>
+                  <button type="button" class="bb-sfis-btn blue" style="padding:3px 10px; font-size:0.86rem;" onclick="bbDuplicateNextCommBlock(${idx})" title="沿用目前串口/連線設定，在下方插入下一道指令積木（自動勾選略過 :Connect）">＋ 接續下一道指令</button>
+                </div>
+              `
+            })}
 
             ${_bbStepBox('STEP 2', '回傳檢查與字串擷取設定', (() => {
               const scen = _detectCommScenario(c);
@@ -3306,9 +3388,12 @@
                           ${c.val_type !== '%s' ? `<input value="${_esc(c.expect_max ?? '')}" placeholder="上限 UL" oninput="bbUpdateField(${idx},'expect_max',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="flex:1; min-width:72px; padding:6px 7px; border:1.5px solid #94A3B8; border-radius:6px;">` : ''}
                         </div>
                       </div>
-                      <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.88rem; font-weight:800; color:#334155; cursor:pointer; margin-top:auto;">
-                        <input type="checkbox" ${c.use_ini_var ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_ini_var',this.checked); bbRefreshExtractPreview(${idx});"> 抽出門檻到 Global.ini
-                      </label>
+                      <div style="grid-column:1 / -1; background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:6px; padding:6px 10px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                        <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.88rem; font-weight:800; color:#1E293B; cursor:pointer;">
+                          <input type="checkbox" ${c.use_ini_var ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_ini_var',this.checked); bbRefreshExtractPreview(${idx});"> 抽出門檻到 Global.ini <span style="font-weight:700; color:#64748B;">（將標準值/上下限改成 INI 變數）</span>
+                        </label>
+                        <span id="bbIniVarHint_${idx}" style="font-size:0.84rem; color:#475569;">${_buildIniVarHint(c)}</span>
+                      </div>
                     </div>
                   </div>
                 `}
@@ -3322,133 +3407,157 @@
               `;
             })(), { tinted: true, subtitle: '先選右下方情境 ➔ 再依 ① ➔ ② ➔ ③ 檢查並雙向連動' })}
 
-            ${showAdv ? _bbStepBox('STEP 3', '<span class="bb-adv-badge">⚙️ 進階設定</span> 通訊控制與擷取邊界微調', `
+            ${showAdv ? _bbStepBox('STEP 3', '<span class="bb-adv-badge">⚙️ 進階設定</span> 通訊控制、重試機制與 Multi-Ref 微調', `
               <div class="bb-adv-box">
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:9px;">
-                ${c.protocol === 'uart' ? `
-                  <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">連線別名 (Alias，預設 UART)
-                    <input value="${_esc(c.alias || 'UART')}" placeholder="例 LinuxUART / LUART" oninput="bbUpdateField(${idx},'alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                  </label>
-                  <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">BaudRate (速率)
-                    <select onchange="bbUpdateField(${idx},'baud_rate',this.value,true)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px;">
-                      <option value="115200" ${(c.baud_rate || '115200') === '115200' ? 'selected' : ''}>115200</option>
-                      <option value="9600" ${c.baud_rate === '9600' ? 'selected' : ''}>9600 (Modbus/氣密)</option>
-                      <option value="19200" ${c.baud_rate === '19200' ? 'selected' : ''}>19200</option>
-                      <option value="57600" ${c.baud_rate === '57600' ? 'selected' : ''}>57600</option>
-                    </select>
-                  </label>
-                  <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">CharMode (Hex/文字)
-                    <select onchange="bbUpdateField(${idx},'char_mode',this.value,true)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px;">
-                      <option value="" ${!c.char_mode ? 'selected' : ''}>預設 ASCII</option>
-                      <option value="Hex" ${c.char_mode === 'Hex' ? 'selected' : ''}>Hex (自動免換行)</option>
-                      <option value="Mix" ${c.char_mode === 'Mix' ? 'selected' : ''}>Mix</option>
-                    </select>
-                  </label>
-                ` : ''}
-                ${c.protocol === 'cmd' ? `
-                  <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">APP ConnectString
-                    <input value="${_esc(c.app_conn || '')}" placeholder="cmd.exe,1,5000," oninput="bbUpdateField(${idx},'app_conn',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                  </label>
-                ` : ''}
-                ${c.protocol !== 'util_cmd' ? `
-                  <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">連線動作
-                    <select onchange="bbUpdateField(${idx},'conn_action',this.value,true)" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px;">
-                      <option value="send" ${(c.conn_action || 'send') === 'send' ? 'selected' : ''}>一般送出指令</option>
-                      <option value="connect_only" ${c.conn_action === 'connect_only' ? 'selected' : ''}>僅開啟連線 (:Connect)</option>
-                      <option value="disconnect_only" ${c.conn_action === 'disconnect_only' ? 'selected' : ''}>僅關閉連線 (:Disconnect)</option>
-                    </select>
-                  </label>
-                ` : ''}
-                <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">Reply 比對模式
-                  <select onchange="bbUpdateField(${idx},'reply_mode',this.value,true)" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px;">
-                    <option value="contains" ${(c.reply_mode || 'contains') === 'contains' ? 'selected' : ''}>含關鍵字 (@kw)</option>
-                    <option value="exact" ${c.reply_mode === 'exact' ? 'selected' : ''}>精確原字 (0 或 @$||@&)</option>
-                    <option value="raw" ${c.reply_mode === 'raw' ? 'selected' : ''}>空白/Raw (Hex 專用)</option>
-                  </select>
-                </label>
-                <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">結尾提示符 (EndPrompt)
-                  <input value="${_esc(c.end_prompt ?? '#')}" oninput="bbUpdateField(${idx},'end_prompt',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                </label>
-                <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">超時等待 Waiting (ms)
-                  <input value="${_esc(c.waiting || '5000')}" oninput="bbUpdateField(${idx},'waiting',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                </label>
-                <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">Prompt 串流欄位 (如 !)
-                  <input value="${_esc(c.prompt || '')}" placeholder="留空或填 !" oninput="bbUpdateField(${idx},'prompt',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                </label>
-                <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">重試次數 (Retry)
-                  <input type="number" min="0" max="50" value="${_esc(c.retry || '3')}" oninput="bbUpdateField(${idx},'retry',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                </label>
-              </div>
-              ${c.protocol !== 'util_cmd' ? `
-                <div style="display:flex; gap:14px; flex-wrap:wrap; padding-top:4px;">
-                  <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.92rem; font-weight:800; color:#1E293B; cursor:pointer;">
-                    <input type="checkbox" ${c.skip_connect ? 'checked' : ''} onchange="bbUpdateField(${idx},'skip_connect',this.checked,true)"> 略過 :Connect (沿用已開連線)
-                  </label>
-                  <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.92rem; font-weight:800; color:#1E293B; cursor:pointer;">
-                    <input type="checkbox" ${c.keep_open ? 'checked' : ''} onchange="bbUpdateField(${idx},'keep_open',this.checked,true)"> 不自動 :Disconnect (保持開啟)
-                  </label>
-                  <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.92rem; font-weight:800; color:#1E293B; cursor:pointer;">
-                    <input type="checkbox" ${c.skip_prompt_check ? 'checked' : ''} onchange="bbUpdateField(${idx},'skip_prompt_check',this.checked,true)"> 略過 Prompt 空換行預檢
-                  </label>
-                </div>
-              ` : ''}
-              ${c.extract_mode !== 'reply_only' ? `
-                <div style="border-top:1px dashed #CBD5E1; padding-top:9px; display:flex; flex-direction:column; gap:8px;">
-                  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:8px;">
-                    ${c.extract_mode === 'split' ? `
-                      <label style="font-size:0.92rem; font-weight:700;">分隔符號 (例 : 或 =)
-                        <input value="${_esc(c.split_sep || ':')}" oninput="bbUpdateField(${idx},'split_sep',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                <!-- 群組 A：連線與串口屬性 -->
+                <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:10px 12px;">
+                  <div style="font-size:0.90rem; font-weight:900; color:#1E293B; margin-bottom:8px;">🔌 連線控制與串口屬性 <span style="font-weight:600; color:#64748B; font-size:0.83rem;">（平時採預設即可；連續下指令建議在第二塊勾「略過 :Connect」）</span></div>
+                  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:9px;">
+                    ${c.protocol === 'uart' ? `
+                      <label style="font-size:0.90rem; font-weight:700; color:#1E293B;">連線別名 (Alias，預設 UART)
+                        <input value="${_esc(c.alias || 'UART')}" placeholder="例 LinuxUART / LUART" oninput="bbUpdateField(${idx},'alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
                       </label>
-                      <label style="font-size:0.92rem; font-weight:700;">取第幾段 (0起算)
-                        <input type="number" value="${_esc(c.split_idx || '1')}" oninput="bbUpdateField(${idx},'split_idx',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                      </label>
-                    ` : c.extract_mode === 'sub' ? `
-                      <label style="font-size:0.92rem; font-weight:700;">起始索引 (0起算)
-                        <input type="number" value="${_esc(c.sub_start || '0')}" oninput="bbUpdateField(${idx},'sub_start',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                      </label>
-                      <label style="font-size:0.92rem; font-weight:700;">截取長度
-                        <input type="number" value="${_esc(c.sub_len || '8')}" oninput="bbUpdateField(${idx},'sub_len',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                      </label>
-                    ` : `
-                      <label style="font-size:0.92rem; font-weight:700;">左邊界關鍵字
-                        <input value="${_esc(c.left_delim ?? '')}" oninput="bbUpdateField(${idx},'left_delim',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                      </label>
-                      <label style="font-size:0.92rem; font-weight:700;">右邊界關鍵字 (例 \\n 或空白)
-                        <input value="${_esc(c.right_delim ?? '\\n')}" oninput="bbUpdateField(${idx},'right_delim',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                      </label>
-                    `}
-                  </div>
-                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.92rem; font-weight:700; cursor:pointer;">
-                      <input type="checkbox" ${c.use_ini_var ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_ini_var',this.checked)"> 將目標值/上下限抽出到 Global.ini [Scripts]
-                    </label>
-                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.92rem; font-weight:700; cursor:pointer;"><input type="checkbox" ${c.trim ? 'checked' : ''} onchange="bbUpdateField(${idx},'trim',this.checked)"> :Trim</label>
-                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.92rem; font-weight:700; cursor:pointer;"><input type="checkbox" ${c.rm_mac ? 'checked' : ''} onchange="bbUpdateField(${idx},'rm_mac',this.checked)"> :rmMAC</label>
-                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.92rem; font-weight:700; cursor:pointer;"><input type="checkbox" ${c.up_string ? 'checked' : ''} onchange="bbUpdateField(${idx},'up_string',this.checked)"> :upString</label>
-                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.92rem; font-weight:700; cursor:pointer;"><input type="checkbox" ${c.rp_space ? 'checked' : ''} onchange="bbUpdateField(${idx},'rp_space',this.checked)"> :rpString去空白</label>
-                  </div>
-                  <div style="border-top:1px dashed #CBD5E1; padding-top:8px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                      <span style="font-size:0.92rem; font-weight:900; color:#1E40AF;">🧬 單筆指令同時擷取多個變數（多行 Ref，如 mfg sysinfo）：</span>
-                      <button type="button" class="bb-sfis-btn blue" style="padding:3px 10px; font-size:0.92rem;" onclick="bbCmdAddRefRow(${idx})">＋ 新增同時擷取變數</button>
-                    </div>
-                    ${(Array.isArray(c.multi_refs) && c.multi_refs.length) ? c.multi_refs.map((mr, mi) => `
-                      <div style="display:grid; grid-template-columns:110px 95px 1fr 1fr auto 28px; gap:5px; align-items:center; margin-top:4px;">
-                        <input value="${_esc(mr.var_name || '')}" placeholder="變數名" oninput="bbCmdUpdateRefRow(${idx},${mi},'var_name',this.value)" class="mono" style="padding:3px 6px; border:1px solid #94A3B8; border-radius:4px; font-size:0.93rem;">
-                        <select onchange="bbCmdUpdateRefRow(${idx},${mi},'extract_mode',this.value)" style="padding:3px; border:1px solid #94A3B8; border-radius:4px; font-size:0.93rem;">
-                          <option value="within" ${mr.extract_mode !== 'split' && mr.extract_mode !== 'sub' ? 'selected' : ''}>Within</option>
-                          <option value="split" ${mr.extract_mode === 'split' ? 'selected' : ''}>Split</option>
-                          <option value="sub" ${mr.extract_mode === 'sub' ? 'selected' : ''}>Sub</option>
+                      <label style="font-size:0.90rem; font-weight:700; color:#1E293B;">BaudRate <span style="color:#64748B; font-weight:600;">(通訊速率)</span>
+                        <select onchange="bbUpdateField(${idx},'baud_rate',this.value,true)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                          <option value="115200" ${(c.baud_rate || '115200') === '115200' ? 'selected' : ''}>115200 (一般 Linux)</option>
+                          <option value="9600" ${c.baud_rate === '9600' ? 'selected' : ''}>9600 (Modbus/氣密)</option>
+                          <option value="19200" ${c.baud_rate === '19200' ? 'selected' : ''}>19200</option>
+                          <option value="57600" ${c.baud_rate === '57600' ? 'selected' : ''}>57600</option>
                         </select>
-                        <input value="${_esc(mr.extract_mode === 'split' ? (mr.split_sep || ':') : (mr.extract_mode === 'sub' ? (mr.sub_start || '0') : (mr.left_delim ?? '')))}" placeholder="左界/分隔/起" oninput="bbCmdUpdateRefRow(${idx},${mi},'${mr.extract_mode === 'split' ? 'split_sep' : (mr.extract_mode === 'sub' ? 'sub_start' : 'left_delim')}',this.value)" class="mono" style="padding:3px 6px; border:1px solid #94A3B8; border-radius:4px; font-size:0.93rem;">
-                        <input value="${_esc(mr.extract_mode === 'split' ? (mr.split_idx || '1') : (mr.extract_mode === 'sub' ? (mr.sub_len || '8') : (mr.right_delim ?? '\\n')))}" placeholder="右界/段數/長" oninput="bbCmdUpdateRefRow(${idx},${mi},'${mr.extract_mode === 'split' ? 'split_idx' : (mr.extract_mode === 'sub' ? 'sub_len' : 'right_delim')}',this.value)" class="mono" style="padding:3px 6px; border:1px solid #94A3B8; border-radius:4px; font-size:0.93rem;">
-                        <label style="font-size:0.93rem; font-weight:700;"><input type="checkbox" ${mr.trim ? 'checked' : ''} onchange="bbCmdUpdateRefRow(${idx},${mi},'trim',this.checked)">Trim</label>
-                        <button type="button" style="border:1px solid #FCA5A5; background:#FFF; color:#DC2626; border-radius:4px; cursor:pointer; font-weight:900;" onclick="bbCmdDelRefRow(${idx},${mi})">✕</button>
-                      </div>
-                    `).join('') : '<div style="font-size:0.92rem; color:#64748B;">（未新增多行 Ref 時，只擷取上方單一變數）</div>'}
+                      </label>
+                      <label style="font-size:0.90rem; font-weight:700; color:#1E293B;">CharMode <span style="color:#64748B; font-weight:600;">(資料編碼)</span>
+                        <select onchange="bbUpdateField(${idx},'char_mode',this.value,true)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                          <option value="" ${!c.char_mode ? 'selected' : ''}>預設 ASCII (純文字指令)</option>
+                          <option value="Hex" ${c.char_mode === 'Hex' ? 'selected' : ''}>Hex (自動免換行，例 01 03)</option>
+                          <option value="Mix" ${c.char_mode === 'Mix' ? 'selected' : ''}>Mix (文字+Hex混合)</option>
+                        </select>
+                      </label>
+                    ` : ''}
+                    ${c.protocol === 'cmd' ? `
+                      <label style="font-size:0.90rem; font-weight:700; color:#1E293B;">APP ConnectString <span style="color:#64748B; font-weight:600;">(連線字串)</span>
+                        <input value="${_esc(c.app_conn || '')}" placeholder="cmd.exe,1,5000," oninput="bbUpdateField(${idx},'app_conn',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                      </label>
+                    ` : ''}
+                    ${c.protocol !== 'util_cmd' ? `
+                      <label style="font-size:0.90rem; font-weight:700; color:#1E293B;">執行動作 <span style="color:#64748B; font-weight:600;">(生命週期)</span>
+                        <select onchange="bbUpdateField(${idx},'conn_action',this.value,true)" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                          <option value="send" ${(c.conn_action || 'send') === 'send' ? 'selected' : ''}>一般送出指令 (連線+送指令)</option>
+                          <option value="connect_only" ${c.conn_action === 'connect_only' ? 'selected' : ''}>僅開啟連線 (:Connect)</option>
+                          <option value="disconnect_only" ${c.conn_action === 'disconnect_only' ? 'selected' : ''}>僅關閉連線 (:Disconnect)</option>
+                        </select>
+                      </label>
+                    ` : ''}
                   </div>
+                  ${c.protocol !== 'util_cmd' ? `
+                    <div style="display:flex; gap:14px; flex-wrap:wrap; margin-top:9px; padding-top:7px; border-top:1px dashed #E2E8F0;">
+                      <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.89rem; font-weight:800; color:#1E293B; cursor:pointer;">
+                        <input type="checkbox" ${c.skip_connect ? 'checked' : ''} onchange="bbUpdateField(${idx},'skip_connect',this.checked,true)"> 略過 :Connect <span style="font-weight:600; color:#64748B;">(沿用上塊已開連線)</span>
+                      </label>
+                      ${c.protocol === 'uart' ? `
+                        <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.89rem; font-weight:800; color:#1E293B; cursor:pointer;">
+                          <input type="checkbox" ${c.close_after ? 'checked' : ''} onchange="bbUpdateField(${idx},'close_after',this.checked,true)"> 送完立即 :Disconnect UART <span style="font-weight:600; color:#64748B;">(預設保持開啟至收尾)</span>
+                        </label>
+                      ` : `
+                        <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.89rem; font-weight:800; color:#1E293B; cursor:pointer;">
+                          <input type="checkbox" ${c.keep_open ? 'checked' : ''} onchange="bbUpdateField(${idx},'keep_open',this.checked,true)"> 不自動 :Disconnect <span style="font-weight:600; color:#64748B;">(保持開啟供下塊沿用)</span>
+                        </label>
+                      `}
+                      <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.89rem; font-weight:800; color:#1E293B; cursor:pointer;">
+                        <input type="checkbox" ${c.skip_prompt_check ? 'checked' : ''} onchange="bbUpdateField(${idx},'skip_prompt_check',this.checked,true)"> 略過開頭空換行預檢 <span style="font-weight:600; color:#64748B;">(無 # 提示字元時勾)</span>
+                      </label>
+                    </div>
+                  ` : ''}
                 </div>
-              ` : ''}
+
+                <!-- 群組 B：回傳判定與超時重試 -->
+                <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:10px 12px;">
+                  <div style="font-size:0.90rem; font-weight:900; color:#1E293B; margin-bottom:8px;">⏱️ 回傳判定、提示符與重試 <span style="font-weight:600; color:#64748B; font-size:0.83rem;">（控制等待多久判斷結束、失敗重試幾次與字串清洗）</span></div>
+                  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:9px;">
+                    <label style="font-size:0.90rem; font-weight:700; color:#1E293B;">Reply 比對模式
+                      <select onchange="bbUpdateField(${idx},'reply_mode',this.value,true)" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                        <option value="contains" ${(c.reply_mode || 'contains') === 'contains' ? 'selected' : ''}>含關鍵字 (例 @PASS / @OK)</option>
+                        <option value="exact" ${c.reply_mode === 'exact' ? 'selected' : ''}>精確原字 (0 或 @$||@&)</option>
+                        <option value="raw" ${c.reply_mode === 'raw' ? 'selected' : ''}>空白/Raw (Hex 專用)</option>
+                      </select>
+                    </label>
+                    <label style="font-size:0.90rem; font-weight:700; color:#1E293B;">結尾提示符 EndPrompt <span style="color:#64748B; font-weight:600;">(例 # 或 &gt;)</span>
+                      <input value="${_esc(c.end_prompt ?? '#')}" oninput="bbUpdateField(${idx},'end_prompt',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                    </label>
+                    <label style="font-size:0.90rem; font-weight:700; color:#1E293B;">等待超時 Waiting <span style="color:#64748B; font-weight:600;">(ms，例 5000=5秒)</span>
+                      <input value="${_esc(c.waiting || '5000')}" oninput="bbUpdateField(${idx},'waiting',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                    </label>
+                    <label style="font-size:0.90rem; font-weight:700; color:#1E293B;">重試次數 Retry <span style="color:#64748B; font-weight:600;">(失敗重送上限)</span>
+                      <input type="number" min="0" max="50" value="${_esc(c.retry || '3')}" oninput="bbUpdateField(${idx},'retry',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                    </label>
+                    <label style="font-size:0.90rem; font-weight:700; color:#1E293B;">Prompt 串流欄位 <span style="color:#64748B; font-weight:600;">(一般留空或填 !)</span>
+                      <input value="${_esc(c.prompt || '')}" placeholder="留空或填 !" oninput="bbUpdateField(${idx},'prompt',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                    </label>
+                  </div>
+                  ${c.extract_mode !== 'reply_only' ? `
+                    <div style="border-top:1px dashed #E2E8F0; margin-top:9px; padding-top:9px; display:flex; flex-direction:column; gap:8px;">
+                      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:8px;">
+                        ${c.extract_mode === 'split' ? `
+                          <label style="font-size:0.90rem; font-weight:700;">分隔符號 (例 : 或 =)
+                            <input value="${_esc(c.split_sep || ':')}" oninput="bbUpdateField(${idx},'split_sep',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                          </label>
+                          <label style="font-size:0.90rem; font-weight:700;">取第幾段 (0起算)
+                            <input type="number" value="${_esc(c.split_idx || '1')}" oninput="bbUpdateField(${idx},'split_idx',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                          </label>
+                        ` : c.extract_mode === 'sub' ? `
+                          <label style="font-size:0.90rem; font-weight:700;">起始索引 (0起算)
+                            <input type="number" value="${_esc(c.sub_start || '0')}" oninput="bbUpdateField(${idx},'sub_start',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                          </label>
+                          <label style="font-size:0.90rem; font-weight:700;">截取長度
+                            <input type="number" value="${_esc(c.sub_len || '8')}" oninput="bbUpdateField(${idx},'sub_len',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                          </label>
+                        ` : `
+                          <label style="font-size:0.90rem; font-weight:700;">左邊界關鍵字
+                            <input value="${_esc(c.left_delim ?? '')}" oninput="bbUpdateField(${idx},'left_delim',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                          </label>
+                          <label style="font-size:0.90rem; font-weight:700;">右邊界關鍵字 (例 \\n 或空白)
+                            <input value="${_esc(c.right_delim ?? '\\n')}" oninput="bbUpdateField(${idx},'right_delim',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                          </label>
+                        `}
+                      </div>
+                      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                        <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.89rem; font-weight:700; cursor:pointer;" title="去除擷取結果前後多餘空白或換行"><input type="checkbox" ${c.trim ? 'checked' : ''} onchange="bbUpdateField(${idx},'trim',this.checked)"> :Trim 去空白</label>
+                        <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.89rem; font-weight:700; cursor:pointer;" title="移除 MAC 位址冒號（例 AA:BB:CC ➔ AABBCC）"><input type="checkbox" ${c.rm_mac ? 'checked' : ''} onchange="bbUpdateField(${idx},'rm_mac',this.checked)"> :rmMAC 去冒號</label>
+                        <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.89rem; font-weight:700; cursor:pointer;" title="全部轉為大寫英文字母"><input type="checkbox" ${c.up_string ? 'checked' : ''} onchange="bbUpdateField(${idx},'up_string',this.checked)"> :upString 轉大寫</label>
+                        <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.89rem; font-weight:700; cursor:pointer;" title="消除字串中間空白"><input type="checkbox" ${c.rp_space ? 'checked' : ''} onchange="bbUpdateField(${idx},'rp_space',this.checked)"> :rpString 去空白</label>
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <!-- 群組 C：單行指令多變數 (Multi-Ref 可收合) -->
+                ${c.extract_mode !== 'reply_only' ? `
+                  <details ${multiCount > 0 ? 'open' : ''} style="background:#FFFFFF; border:1.5px dashed #93C5FD; border-radius:8px; padding:8px 12px;">
+                    <summary style="cursor:pointer; font-size:0.90rem; font-weight:900; color:#1E40AF; display:flex; align-items:center; justify-content:space-between; list-style:none;">
+                      <span>🧬 單行指令同時擷取多個變數 Multi-Ref <span style="font-weight:600; color:#64748B; font-size:0.83rem;">（例 mfg sysinfo 一次吐出 MAC＋FW 時使用，目前 ${multiCount} 筆）</span></span>
+                      <span style="font-size:0.82rem; color:#2563EB; font-weight:800;">點擊展開 / 收合 ▾</span>
+                    </summary>
+                    <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #CBD5E1;">
+                      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; flex-wrap:wrap; gap:6px;">
+                        <span style="font-size:0.85rem; color:#475569;">若只抓單一變數可忽略此區；有新增時會自動在同一列加上多筆 Ref 擷取。</span>
+                        <button type="button" class="bb-sfis-btn blue" style="padding:3px 10px; font-size:0.88rem;" onclick="bbCmdAddRefRow(${idx})">＋ 新增同時擷取變數</button>
+                      </div>
+                      ${multiCount ? c.multi_refs.map((mr, mi) => `
+                        <div style="display:grid; grid-template-columns:110px 95px 1fr 1fr auto 28px; gap:5px; align-items:center; margin-top:4px;">
+                          <input value="${_esc(mr.var_name || '')}" placeholder="變數名" oninput="bbCmdUpdateRefRow(${idx},${mi},'var_name',this.value)" class="mono" style="padding:3px 6px; border:1px solid #94A3B8; border-radius:4px; font-size:0.90rem;">
+                          <select onchange="bbCmdUpdateRefRow(${idx},${mi},'extract_mode',this.value)" style="padding:3px; border:1px solid #94A3B8; border-radius:4px; font-size:0.90rem;">
+                            <option value="within" ${mr.extract_mode !== 'split' && mr.extract_mode !== 'sub' ? 'selected' : ''}>Within</option>
+                            <option value="split" ${mr.extract_mode === 'split' ? 'selected' : ''}>Split</option>
+                            <option value="sub" ${mr.extract_mode === 'sub' ? 'selected' : ''}>Sub</option>
+                          </select>
+                          <input value="${_esc(mr.extract_mode === 'split' ? (mr.split_sep || ':') : (mr.extract_mode === 'sub' ? (mr.sub_start || '0') : (mr.left_delim ?? '')))}" placeholder="左界/分隔/起" oninput="bbCmdUpdateRefRow(${idx},${mi},'${mr.extract_mode === 'split' ? 'split_sep' : (mr.extract_mode === 'sub' ? 'sub_start' : 'left_delim')}',this.value)" class="mono" style="padding:3px 6px; border:1px solid #94A3B8; border-radius:4px; font-size:0.90rem;">
+                          <input value="${_esc(mr.extract_mode === 'split' ? (mr.split_idx || '1') : (mr.extract_mode === 'sub' ? (mr.sub_len || '8') : (mr.right_delim ?? '\\n')))}" placeholder="右界/段數/長" oninput="bbCmdUpdateRefRow(${idx},${mi},'${mr.extract_mode === 'split' ? 'split_idx' : (mr.extract_mode === 'sub' ? 'sub_len' : 'right_delim')}',this.value)" class="mono" style="padding:3px 6px; border:1px solid #94A3B8; border-radius:4px; font-size:0.90rem;">
+                          <label style="font-size:0.88rem; font-weight:700;"><input type="checkbox" ${mr.trim ? 'checked' : ''} onchange="bbCmdUpdateRefRow(${idx},${mi},'trim',this.checked)">Trim</label>
+                          <button type="button" style="border:1px solid #FCA5A5; background:#FFF; color:#DC2626; border-radius:4px; cursor:pointer; font-weight:900;" onclick="bbCmdDelRefRow(${idx},${mi})">✕</button>
+                        </div>
+                      `).join('') : '<div style="font-size:0.88rem; color:#64748B;">（未新增多行 Ref 時，只擷取 STEP 2 設定的單一變數）</div>'}
+                    </div>
+                  </details>
+                ` : ''}
               </div>
             `) : ''}
           </div>

@@ -4292,6 +4292,27 @@ def run_all_verifications():
                           and "多站切換：開程式先跳站別選單" in cb_107,
                           "v0.8.114 comm_cmd 方案B+C雙向連動介面與測試結束白話說明檢查通過")
 
+                    # [v0.8.115] 開局字體早載入與存檔防競態 + comm_cmd 常用3協議折疊/接續指令/Global.ini範例/UART close_after修正
+                    app_css_115 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "css", "app.css"), "r", encoding="utf-8").read()
+                    idx_html_115 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "index.html"), "r", encoding="utf-8").read()
+                    fg_js_115 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "flow_guide.js"), "r", encoding="utf-8").read()
+                    srv_py_115 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "app_server.py"), "r", encoding="utf-8").read()
+                    check("--app-font-size: 1rem" not in app_css_115
+                          and "--app-font-size:1rem" not in app_css_115
+                          and "centimani_app_settings" in idx_html_115
+                          and "_settingsSaveSeq" in fg_js_115
+                          and "_CONFIG_LOCK" in srv_py_115,
+                          "v0.8.115 字體開局快取即刻套用與設定寫入序列化防護檢查通過")
+                    check("bbDuplicateNextCommBlock" in cb_107
+                          and "commMoreProtoOpen" in cb_107
+                          and "bbToggleCommMoreProto" in cb_107
+                          and "_buildIniVarHint" in cb_107
+                          and "c.close_after" in cb_107
+                          and "連線控制與串口屬性" in cb_107
+                          and "回傳判定、提示符與重試" in cb_107
+                          and "Multi-Ref" in cb_107,
+                          "v0.8.115 comm_cmd 精簡常用協議、接續下一道指令、INI 範例與分區進階設定檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
