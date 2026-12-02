@@ -824,8 +824,8 @@
         .bb-chk-step-num.s4 { background:linear-gradient(135deg, #FEF08A, #FDE047); color:#713F12; border-color:#D97706; }
         .bb-red-pill-btn { cursor:pointer; display:inline-flex; align-items:center; gap:5px; padding:4px 13px; border-radius:999px; font-weight:900; font-size:0.95rem; border:1.5px solid #DC2626; background:#FEE2E2; color:#991B1B; transition:all 0.13s ease; white-space:nowrap; }
         .bb-red-pill-btn:hover { background:#FCA5A5 !important; border-color:#B91C1C !important; color:#7F1D1D !important; }
-        .bb-qa-title-bar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 14px; margin-bottom:14px; background:#ECFEFF; border:1.5px solid #A5F3FC; border-left:6px solid #0891B2; border-radius:9px; }
-        .bb-qa-title-num { display:inline-flex; align-items:center; justify-content:center; min-width:42px; height:40px; padding:0 10px; border-radius:8px; background:#CFFAFE; border:1.5px solid #67E8F9; color:#0E7490; font-family:Consolas, monospace; font-size:1.05rem; font-weight:900; flex-shrink:0; }
+        .bb-qa-title-bar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 14px; margin-bottom:14px; background:#EFF6FF; border:1.5px solid #BFDBFE; border-left:6px solid #2563EB; border-radius:9px; }
+        .bb-qa-title-num { display:inline-flex; align-items:center; justify-content:center; min-width:42px; height:40px; padding:0 10px; border-radius:8px; background:#DBEAFE; border:1.5px solid #93C5FD; color:#1E40AF; font-family:Consolas, monospace; font-size:1.05rem; font-weight:900; flex-shrink:0; }
         .bb-substep-bar { background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:8px; padding:8px 11px; margin-bottom:12px; display:flex; flex-direction:column; gap:7px; }
         .bb-substep-pill { cursor:pointer; display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:8px; border:1.5px solid #CBD5E1; background:#FFFFFF; color:#1E293B; font-size:0.94rem; font-weight:800; transition:all 0.12s ease; }
         .bb-substep-pill:hover { background:#E0F2FE !important; border-color:#38BDF8 !important; color:#0369A1 !important; }
@@ -5009,8 +5009,8 @@
             <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
               <span style="font-weight:900; font-size:1.18rem; color:${meta.exclusivePage ? '#991B1B' : '#0F172A'}; line-height:1.25;">${_esc(meta.popTitle || meta.name || item.kind)}</span>
               ${item.kind === 'comm_cmd'
-                ? `<span style="font-size:0.88rem; color:#0E7490; font-weight:700;">${_esc(meta.icon || '')} ${_esc(_blockLabelText(meta) || item.kind)} · 第 ${navIdx + 1} / ${nav.length} 頁</span>`
-                : (meta.popDesc ? `<span style="font-size:0.90rem; color:#155E75; font-weight:700;">💡 ${_esc(meta.popDesc)}</span>` : '')}
+                ? `<span style="font-size:0.88rem; color:#1E40AF; font-weight:700;">${_esc(meta.icon || '')} ${_esc(_blockLabelText(meta) || item.kind)} · 第 ${navIdx + 1} / ${nav.length} 頁</span>`
+                : (meta.popDesc ? `<span style="font-size:0.90rem; color:#1E40AF; font-weight:700;">💡 ${_esc(meta.popDesc)}</span>` : '')}
             </div>
           </div>
           <label class="bb-adv-toggle" data-pop-tip="僅展開或收合「目前這一顆積木」的進階細項設定（Phase、ExecMode、TestID），預設皆關閉，不會影響其他積木。" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:5px 12px; border-radius:999px; border:1.5px solid ${item._showAdv ? '#4F46E5' : '#94A3B8'}; background:${item._showAdv ? '#E0E7FF' : '#FFFFFF'}; font-size:0.92rem; font-weight:900; color:${item._showAdv ? '#312E81' : '#334155'};">
