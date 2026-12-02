@@ -4329,14 +4329,14 @@ def run_all_verifications():
                           and "UART 自動去重 :Connect" in sqa_117,
                           "v0.8.117 語法小抄 Q&A 寫入群組共用 Phase 技巧檢查通過")
 
-                    # [v0.8.118] 方案 C 同 Phase 複合子步驟列 + 進階收合觸發鈕 + 指令+延遲+儀器+指令同群組單 Phase 實產 0 Error
+                    # [v0.8.118 -> v0.8.119] 精簡化方案 C：只保留「＋ 同 Phase 加指令 / ＋ 指令」自動成組與群組子步驟切換列（移除複雜多按鈕抽屜）
                     check("bb-substep-bar" in cb_107
                           and "bb-substep-pill" in cb_107
-                          and "bbToggleSamePhaseDrawer" in cb_107
                           and "bbAddSamePhaseStep" in cb_107
-                          and "_cloneInheritedCommConfig" in cb_107
-                          and "同 Phase 續加" in cb_107,
-                          "v0.8.118 方案C 同 Phase 複合步驟列與低干擾進階抽屜按鈕檢查通過")
+                          and "bbToggleSamePhaseDrawer" not in cb_107
+                          and "＋ 同 Phase 加指令" in cb_107
+                          and "_cloneInheritedCommConfig" in cb_107,
+                          "v0.8.119 精簡版 + 指令自動包成同 Phase 群組與簡潔子步驟切換列檢查通過")
                     v118_res = post_json("/api/generate_new_standalone", {
                         "project_name": "V118_GRP_MIX",
                         "station_name": "MB",
