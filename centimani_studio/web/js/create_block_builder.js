@@ -819,8 +819,8 @@
         .bb-anatomy { display:flex; align-items:center; gap:5px; flex-wrap:wrap; background:#F8FAFC; border:1.5px solid #CBD5E1; border-radius:7px; padding:7px 9px; }
         .bb-tok { padding:2px 7px; border-radius:5px; font-family:Consolas, monospace; font-size:0.89rem; font-weight:800; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .bb-chk-step-title { display:inline-flex; align-items:center; gap:9px; font-weight:900; font-size:0.99rem; color:#0F172A; }
-        .bb-chk-step-num { display:inline-flex; align-items:center; justify-content:center; padding:2px 9px; border-radius:6px; background:#1E293B; color:#FFFFFF; font-family:Consolas, monospace; font-size:0.84rem; font-weight:900; flex-shrink:0; letter-spacing:0.4px; }
-        .bb-chk-step-num.s4 { background:#475569; }
+        .bb-chk-step-num { display:inline-flex; align-items:center; justify-content:center; padding:3px 12px; border-radius:999px; background:linear-gradient(135deg, #FEF08A, #FACC15); color:#713F12; border:1.5px solid #D97706; font-family:Consolas, monospace; font-size:0.84rem; font-weight:900; flex-shrink:0; letter-spacing:0.4px; box-shadow:0 1px 2px rgba(180,83,9,0.16); }
+        .bb-chk-step-num.s4 { background:linear-gradient(135deg, #FEF08A, #FDE047); color:#713F12; border-color:#D97706; }
         .bb-mode-pill { flex:1; min-width:220px; cursor:pointer; padding:10px 14px; border-radius:8px; border:1.5px solid #CBD5E1; background:#F8FAFC; font-weight:800; color:#1E293B; transition:all 0.14s ease; display:flex; align-items:center; gap:8px; }
         .bb-mode-pill:hover { background:#E0F2FE !important; border-color:#38BDF8 !important; }
         .bb-mode-pill.is-offline, .bb-mode-pill.is-online { background:#EFF6FF; border:2px solid #2563EB; color:#1E3A8A; }

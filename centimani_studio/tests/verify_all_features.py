@@ -4313,6 +4313,14 @@ def run_all_verifications():
                           and "Multi-Ref" in cb_107,
                           "v0.8.115 comm_cmd 精簡常用協議、接續下一道指令、INI 範例與分區進階設定檢查通過")
 
+                    # [v0.8.116] STEP 1/2/3/4 金色膠囊底色徽章 (.bb-chk-step-num)
+                    check("#FEF08A" in cb_107
+                          and "#FACC15" in cb_107
+                          and "#713F12" in cb_107
+                          and "border-radius:999px" in cb_107
+                          and "金色膠囊" in agents_txt_113,
+                          "v0.8.116 STEP 1/2/3/4 金色膠囊徽章與 AGENTS.md 規範同步檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
