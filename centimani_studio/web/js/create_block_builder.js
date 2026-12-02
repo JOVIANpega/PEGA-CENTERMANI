@@ -1089,6 +1089,7 @@
     it.config = it.config || {};
     it.config[key] = val;
     it.configured = true;
+    if (typeof window.bbRefreshLiveScriptPreview === 'function') window.bbRefreshLiveScriptPreview(BB_STATE.qaIdx);
   };
 
   window.bbGroupAddChild = function (groupIdx, kind) {
@@ -1406,6 +1407,7 @@
     if (!rerender) {
       const iniBox = document.getElementById('bbLinkedIniBadgeBox');
       if (iniBox) iniBox.innerHTML = _renderLinkedIniBadge(it, idx);
+      if (typeof window.bbRefreshLiveScriptPreview === 'function') window.bbRefreshLiveScriptPreview(idx);
     }
     if (rerender) bbRender();
   };
@@ -1765,8 +1767,6 @@
       Object.assign(it.config, { rw_mode: 'get_version', table_name: 'ISN_BASEINFO', field_name: 'BT1,sn3', var_name: 'sfBT_ID', ref_col_idx: '2', chk_data2: '', ref_slice_mode: 'split', ref_split_sep: ';', ref_split_idx: '0', sample_sfis_reply: '41947326;60641373' });
     } else if (scenId === 'within_tag') {
       Object.assign(it.config, { rw_mode: 'get_version', table_name: 'ASSIGN_SSN', field_name: '', var_name: 'sfSSN', ref_col_idx: '2', chk_data2: '', ref_slice_mode: 'split', ref_split_sep: ']', ref_split_idx: '1', sample_sfis_reply: '[ITEM2,CUSTITEMNM,1]001335U000004' });
-    } else if (scenId === 'save_link') {
-      Object.assign(it.config, { rw_mode: 'save_link', field_name: 'SN1', save_value: it.config.save_value || '*(sfMAC)' });
     }
     it.configured = true;
     bbRender();
@@ -2137,6 +2137,157 @@
     `;
   }
 
+  function _buildPreviewTitleStr(baseTitle, runMode, retry) {
+    const nm = String(baseTitle || '').trim() || 'Step';
+    const rm = (runMode == null || runMode === '') ? '0' : String(runMode).trim();
+    const rt = (retry == null || retry === '' || String(retry).trim() === '0') ? '' : String(retry).trim();
+    if (rm === 'none') return rt ? `${nm},${rt}` : nm;
+    return rt ? `${rm},${nm},${rt}` : `${rm},${nm}`;
+  }
+
+  function _compilePreviewRowsForItem(it) {
+    const c = (it && it.config) || {};
+    const out = [];
+    if (it.kind === 'sfis_rw') {
+      const rwMode = String(c.rw_mode || 'get_version').toLowerCase();
+      const tbl = String(c.table_name || 'ISN_BASEINFO').trim() || 'ISN_BASEINFO';
+      let fn = c.field_name == null ? 'MAC1' : String(c.field_name).trim();
+      if (!fn && tbl !== 'ASSIGN_SSN') fn = 'MAC1';
+      const outVar = String(c.var_name || `sf_${fn || tbl}` || 'sfMAC').replace(/^\$/, '').trim() || 'sfMAC';
+      const titleNm = String(c.title || `SFIS ${fn || tbl}`).trim();
+      const sfSim = _simulateSfisExtract(c);
+      if (rwMode === 'save_link') {
+        out.push({ titleBase: titleNm, defRm: '0', defRt: '', send: `:SfSaveLinkData,"${fn}","${String(c.save_value || `*(${outVar})`).trim()}"`, reply: '0', ref: '', val: '', em: c.exec_mode || '8', tid: c.test_id || 'OTFX085' });
+      } else if (rwMode === 'get_imac') {
+        out.push({ titleBase: titleNm, defRm: '0', defRt: '', send: ':SfGetiMAC,"*(ISN)","1","1","2"', reply: '', ref: sfSim.expr, val: `(${outVar},%len,12,12);`, em: c.exec_mode || '8', tid: c.test_id || 'OTFX085' });
+      } else if (rwMode === 'scan_label') {
+        const ll = String(c.label_len || '12').trim() || '12';
+        out.push({ titleBase: titleNm, defRm: '0', defRt: '3', send: ':Delay,"10"', reply: '0', ref: sfSim.expr, val: `(${outVar},%len,${ll},${ll});`, em: c.exec_mode || '1', tid: c.test_id || 'CACK180' });
+      } else {
+        const colIdx = String(c.ref_col_idx || '2').trim() || '2';
+        const chkD2 = String(c.chk_data2 || '').trim();
+        out.push({ titleBase: titleNm, defRm: '0', defRt: '', send: `:SfGetVersion,"*(ISN)","${tbl}","${colIdx}","${fn}","${chkD2}"`, reply: '', ref: sfSim.expr, val: `(${outVar},%len,1,64);`, em: c.exec_mode || '8', tid: c.test_id || 'OTFX085' });
+      }
+    } else if (it.kind === 'sfis_upload') {
+      const titleNm = String(c.title || 'Update SFIS').trim() || 'Update SFIS';
+      const rows = (Array.isArray(c.items) && c.items.length) ? c.items : [{ field: c.field_name || 'SN1', var_name: c.var_name || 'gCmdOut' }];
+      rows.forEach((rw, ri) => {
+        const fNm = String((rw && rw.field) || 'SN1').trim() || 'SN1';
+        const rVar = String((rw && rw.var_name) || 'gCmdOut').trim();
+        const uExpr = (rVar.startsWith('*(') || rVar.startsWith('*$(')) ? rVar : `*(${rVar.replace(/^\$/, '') || 'gCmdOut'})`;
+        out.push({ titleBase: ri === 0 ? titleNm : '', hideTitle: ri > 0, defRm: '0', defRt: '', send: `:SfSaveLinkData,"${fNm}","${uExpr}"`, reply: '0', ref: '', val: '', em: c.exec_mode || '8', tid: c.test_id || 'OTFX063' });
+      });
+    } else if (it.kind === 'comm_cmd') {
+      const p = String(c.protocol || 'uart').toLowerCase();
+      const alias = p === 'uart' ? (c.alias || 'UART') : (p === 'ssh' ? 'SSH1' : (p === 'telnet' ? 'TELNET1' : (c.app_alias || 'CmdConsole')));
+      const cmdTxt = String(c.command || '').trim();
+      const sendTxt = p === 'util_cmd' ? `:Utility.CMD,"${cmdTxt}"` : `${alias}@${cmdTxt}`;
+      const rSim = _simulateExtract(c);
+      out.push({ titleBase: String(c.title || 'Command').trim(), defRm: '0', defRt: c.retry || '3', send: sendTxt, reply: (c.extract_mode === 'reply_only') ? `@${c.reply_keyword || 'PASS'}` : '', ref: (c.extract_mode === 'reply_only') ? '' : rSim.expr, val: '', em: c.exec_mode || '1', tid: c.test_id || 'BRME027' });
+    } else if (it.kind === 'delay') {
+      out.push({ titleBase: 'Delay', defRm: '0', defRt: '', send: `:Delay,"${c.ms || '2000'}"`, reply: '0', ref: '', val: '', em: c.exec_mode || '0', tid: c.test_id || 'B7PL025' });
+    } else {
+      const m = META_BY_KIND[it.kind] || {};
+      out.push({ titleBase: String(c.title || c.title_name || m.shortName || it.kind), defRm: '0', defRt: '', send: `:${it.kind}`, reply: '', ref: '', val: '', em: c.exec_mode || '', tid: c.test_id || '' });
+    }
+    if (c.post_delay_enabled) {
+      const secNum = Number(c.post_delay_sec !== undefined && c.post_delay_sec !== '' ? c.post_delay_sec : 0.5);
+      const msOut = Math.max(1, Math.round((Number.isFinite(secNum) && secNum > 0 ? secNum : 0.5) * 1000));
+      out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Delay,"${msOut}"`, reply: '0', ref: '', val: '', em: '0', tid: 'B7PL025' });
+    }
+    return out;
+  }
+
+  function _renderLiveScriptPreviewHtml(entry, navIdx) {
+    if (!entry || !entry.item) return '';
+    const item = entry.item;
+    const parentGrp = entry.parentGroup;
+    const showPreview = (item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || !!parentGrp);
+    if (!showPreview) return '';
+
+    const rows = [];
+    if (parentGrp && Array.isArray(parentGrp.config && parentGrp.config.children)) {
+      const gc = parentGrp.config || {};
+      const chList = gc.children || [];
+      const grpPhase = gc.same_phase
+        ? '"" (沿用前 Phase)'
+        : (gc.phase_role === '0' ? '0' : (gc.phase_role === '-1' ? '-1' : ((gc.phase_role && gc.phase_role !== 'normal') ? gc.phase_role : '1+ (自動)')));
+      const grpTitle = _buildPreviewTitleStr(gc.title || 'Custom Group', gc.title_run_mode || '0', gc.retry || '0');
+      chList.forEach((ch, ci) => {
+        const subRows = _compilePreviewRowsForItem(ch);
+        subRows.forEach(sr => {
+          const isFirstOverall = (rows.length === 0);
+          rows.push(Object.assign({}, sr, {
+            phaseCell: isFirstOverall ? grpPhase : '""',
+            titleCell: isFirstOverall ? grpTitle : '""',
+            isCurrentSub: (ci === entry.subIdx)
+          }));
+        });
+      });
+    } else {
+      const c = item.config || {};
+      const phRole = String(c.phase_role || 'normal');
+      const phDisp = phRole === 'same' ? '"" (沿用前 Phase)' : (phRole === '0' ? '0' : (phRole === '-1' ? '-1' : '1+ (自動)'));
+      const subRows = _compilePreviewRowsForItem(item);
+      subRows.forEach((sr, si) => {
+        const rm = (c.title_run_mode != null && c.title_run_mode !== '') ? c.title_run_mode : sr.defRm;
+        const rt = (c.title_retry != null && c.title_retry !== '') ? c.title_retry : sr.defRt;
+        rows.push(Object.assign({}, sr, {
+          phaseCell: si === 0 ? phDisp : '""',
+          titleCell: (si === 0 && !sr.hideTitle) ? _buildPreviewTitleStr(sr.titleBase, rm, rt) : '""',
+          isCurrentSub: true
+        }));
+      });
+    }
+
+    return `
+      <div style="margin-top:12px; background:#FFFFFF; border:1.5px solid #93C5FD; border-left:4px solid #2563EB; border-radius:8px; padding:8px 12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <span style="font-size:0.92rem; font-weight:900; color:#1E3A8A;">📄 即時 Excel 腳本列預覽（Station Sheet 寫入格式，修改欄位即時連動）</span>
+          <span style="font-size:0.84rem; color:#475569; font-weight:700;">共 ${rows.length} 列${parentGrp ? ' · 藍底為目前編輯子步驟' : ''}</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="mono" style="width:100%; border-collapse:collapse; font-size:0.86rem; background:#F8FAFC;">
+            <thead>
+              <tr style="background:#1E293B; color:#FFFFFF; text-align:left;">
+                <th style="padding:5px 8px; border:1px solid #334155;">Phase</th>
+                <th style="padding:5px 8px; border:1px solid #334155;">Title</th>
+                <th style="padding:5px 8px; border:1px solid #334155;">Send</th>
+                <th style="padding:5px 8px; border:1px solid #334155;">Reply</th>
+                <th style="padding:5px 8px; border:1px solid #334155;">Ref</th>
+                <th style="padding:5px 8px; border:1px solid #334155;">Validation</th>
+                <th style="padding:5px 8px; border:1px solid #334155;">ExecMode</th>
+                <th style="padding:5px 8px; border:1px solid #334155;">TestID</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr style="background:${(parentGrp && r.isCurrentSub) ? '#EFF6FF' : '#FFFFFF'}; color:#0F172A;">
+                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; font-weight:800; color:#1D4ED8;">${_esc(r.phaseCell)}</td>
+                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; font-weight:700;">${_esc(r.titleCell)}</td>
+                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; color:#0F172A;">${_esc(r.send)}</td>
+                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; color:#475569;">${_esc(r.reply || '""')}</td>
+                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; color:#B45309; font-weight:700;">${_esc(r.ref || '""')}</td>
+                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; color:#0369A1;">${_esc(r.val || '""')}</td>
+                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; text-align:center;">${_esc(r.em)}</td>
+                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; text-align:center;">${_esc(r.tid)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  window.bbRefreshLiveScriptPreview = function (idx) {
+    const box = document.getElementById('bbLiveScriptPreviewBox');
+    if (!box) return;
+    const ent = _resolveNavEntry(idx);
+    if (!ent) return;
+    box.innerHTML = _renderLiveScriptPreviewHtml(ent, idx);
+  };
+
   window.bbAutoInferExtract = function (idx) {
     const it = window.bbGetBlockByNavIdx(idx);
     if (!it) return;
@@ -2310,6 +2461,7 @@
     it.configured = true;
     const iniBox = document.getElementById('bbLinkedIniBadgeBox');
     if (iniBox) iniBox.innerHTML = _renderLinkedIniBadge(it, idx);
+    if (typeof window.bbRefreshLiveScriptPreview === 'function') window.bbRefreshLiveScriptPreview(idx);
     if (rerender) bbRender();
   };
 
@@ -2620,10 +2772,10 @@
     const c = (item && item.config) || {};
     if (k === 'comm_cmd') return { label: 'STEP 4', tinted: true };
     if (k === 'sfis_route') return { label: 'STEP 5', tinted: false };
-    if (k === 'delay' || k === 'prompt_box' || k === 'var_check' || k === 'psu_ps2005' || k === 'sfis_upload' || k === 'math_opr' || k === 'dll_call') {
+    if (k === 'delay' || k === 'prompt_box' || k === 'var_check' || k === 'psu_ps2005' || k === 'sfis_upload' || k === 'math_opr' || k === 'dll_call' || k === 'sfis_rw') {
       return { label: 'STEP 3', tinted: false };
     }
-    if ((k === 'fixture' && c.fixture_type !== 'none') || (k === 'sfis_rw' && c.rw_mode !== 'save_link')) {
+    if (k === 'fixture' && c.fixture_type !== 'none') {
       return { label: 'STEP 3', tinted: false };
     }
     return { label: 'STEP 2', tinted: true };
@@ -4554,12 +4706,12 @@
         const sfSim = _simulateSfisExtract(c);
         const sfSliceMode = String(c.ref_slice_mode || 'raw').toLowerCase();
         const sfScen = String(c.sfis_scenario || '');
+        const isLegacySaveLink = (c.rw_mode === 'save_link');
         const sfPresetBtns = [
           ['raw_mac', '單欄位直讀 (MAC1/69MO)'],
           ['imac_12', '前12碼 iMAC'],
           ['multi_bt', '多值分段 (BT1,sn3)'],
-          ['within_tag', '夾字取段 ([ITEM]...)'],
-          ['save_link', '寫回 SFIS (SaveLink)']
+          ['within_tag', '夾字取段 ([ITEM]...)']
         ];
         const sfSliceBtns = [
           ['raw', '整段直接存 ($變數;)'],
@@ -4587,6 +4739,11 @@
               </div>
             ` : `
               ${_bbStepBox('STEP 1', '選擇 SFIS 查詢情境與目標欄位', `
+                ${isLegacySaveLink ? `
+                  <div style="margin-bottom:10px; background:#FEF3C7; border:1.5px solid #F59E0B; border-radius:7px; padding:7px 10px; font-size:0.89rem; color:#92400E; font-weight:800;">
+                    ℹ️ 寫回 SFIS (:SfSaveLinkData) 已獨立為專用「📤 wSFIS」積木，建議改用 wSFIS 上傳；或於下方切換為讀取模式。
+                  </div>
+                ` : ''}
                 <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
                   <span style="font-size:0.92rem; font-weight:800; color:#475569;">常用情境：</span>
                   ${sfPresetBtns.map(([sid, slbl]) => `
@@ -4594,15 +4751,14 @@
                   `).join('')}
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">
-                  <label style="font-weight:800; font-size:0.93rem;">SFIS 過站動作類型
+                  <label style="font-weight:800; font-size:0.93rem;">SFIS 查詢類型
                     <select onchange="bbUpdateField(${idx},'rw_mode',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF;">
-                      <option value="get_version" ${(!c.rw_mode || c.rw_mode === 'get_version') ? 'selected' : ''}>讀取 SFIS 欄位 (:SfGetVersion)</option>
+                      <option value="get_version" ${(!c.rw_mode || c.rw_mode === 'get_version' || isLegacySaveLink) ? 'selected' : ''}>讀取 SFIS 欄位 (:SfGetVersion)</option>
                       <option value="get_imac" ${c.rw_mode === 'get_imac' ? 'selected' : ''}>讀取 SFIS MAC (:SfGetiMAC)</option>
-                      <option value="save_link" ${c.rw_mode === 'save_link' ? 'selected' : ''}>寫回資料至 SFIS (:SfSaveLinkData)</option>
                       <option value="scan_label" ${c.rw_mode === 'scan_label' ? 'selected' : ''}>作業員額外掃描副條碼 (ScanLabel)</option>
                     </select>
                   </label>
-                  ${(c.rw_mode !== 'save_link' && c.rw_mode !== 'scan_label' && c.rw_mode !== 'get_imac') ? `
+                  ${(c.rw_mode !== 'scan_label' && c.rw_mode !== 'get_imac') ? `
                     <label style="font-weight:800; font-size:0.93rem;">查詢表別 (Table Type)
                       <select onchange="bbUpdateField(${idx},'table_name',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF;">
                         <option value="ISN_BASEINFO" ${c.table_name === 'ISN_BASEINFO' ? 'selected' : ''}>ISN_BASEINFO (MAC1 / SNA~SNG / SSN)</option>
@@ -4618,12 +4774,12 @@
                   <label style="font-weight:800; font-size:0.93rem;">欄位 / 標籤名稱
                     <input value="${_esc(c.field_name != null ? c.field_name : 'MAC1')}" placeholder="例: MAC1 / BT1,sn3 / 留空(*)" oninput="bbUpdateField(${idx},'field_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box; background:#FFFFFF;">
                   </label>
-                  <label style="font-weight:800; font-size:0.93rem;">${c.rw_mode === 'save_link' ? '寫回 SFIS 變數值' : '存進變數 ($)'}
-                    <input value="${_esc(c.rw_mode === 'save_link' ? (c.save_value || '*(sfMAC)') : (c.var_name || 'sfMAC'))}" oninput="bbUpdateField(${idx},'${c.rw_mode === 'save_link' ? 'save_value' : 'var_name'}',this.value); bbRefreshSfisExtractPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box; background:#FFFFFF;">
+                  <label style="font-weight:800; font-size:0.93rem;">存進變數 ($)
+                    <input value="${_esc(c.var_name || 'sfMAC')}" oninput="bbUpdateField(${idx},'var_name',this.value); bbRefreshSfisExtractPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box; background:#FFFFFF;">
                   </label>
                 </div>
               `, { rightHtml: addSameSfisBtn })}
-              ${c.rw_mode !== 'save_link' ? _bbStepBox('STEP 2', '✂️ Ref 字串拆解與即時試算（避開 \\, 與舊版函式地雷）', `
+              ${_bbStepBox('STEP 2', '✂️ Ref 字串拆解與即時試算（避開 \\, 與舊版函式地雷）', `
                 <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
                   ${sfSliceBtns.map(([mVal, mLbl]) => `
                     <button type="button" onclick="bbUpdateField(${idx},'ref_slice_mode','${mVal}',true)" class="bb-opt-pill ${sfSliceMode === mVal ? 'active' : ''}" style="padding:5px 11px;">${mLbl}</button>
@@ -4682,7 +4838,7 @@
                     <span class="mono" style="font-size:0.90rem; color:#1E40AF; font-weight:800;">產生語法：${_esc(sfSim.expr)}</span>
                   </div>
                 </div>
-              `, { tinted: true }) : ''}
+              `, { tinted: true })}
             `}
           </div>
         `;
@@ -5186,10 +5342,11 @@
             </div>
             ${(parentGrp._showAdv || item._showAdv) ? `
               <div class="bb-adv-box" style="width:100%; margin-top:2px; padding:9px 12px;">
+                <div style="font-size:0.84rem; color:#4338CA; font-weight:700; width:100%; margin-bottom:2px;">💡 控制這整包群組寫進 Excel 第一列的 <code>Phase</code> 與 <code>Title</code>（預設免改；調整後可直接在下方「即時腳本列預覽」確認）</div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
                   <span class="bb-adv-badge">⚙️ 進階設定</span>
-                  <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.86rem; font-weight:800; color:#312E81;" data-pop-tip="決定這整組積木寫入哪個階段（Phase 0 預檢 / Phase -1 略過 / 97~99 收尾）">
-                    <span>群組階段角色：</span>
+                  <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.86rem; font-weight:800; color:#312E81;" data-pop-tip="決定這整組寫入哪個 Phase 欄位（一般測項=1+ / Phase 0=預檢 / -1=略過 / 97~99=收尾）">
+                    <span>群組階段角色 (Phase)：</span>
                     <select onchange="bbGroupSetField(${entry.stackIdx},'phase_role',this.value); bbRender();" style="padding:4px 8px; border:1px solid #6366F1; border-radius:5px; font-size:0.86rem; font-weight:800; background:#FFFFFF;">
                       <option value="normal" ${(!parentGrp.config || !parentGrp.config.phase_role || parentGrp.config.phase_role === 'normal') ? 'selected' : ''}>一般測項 (自動順編 Phase 1+)</option>
                       <option value="0" ${(parentGrp.config && parentGrp.config.phase_role) === '0' ? 'selected' : ''}>Phase 0 (Pretest 不計CT/Fail退重掃)</option>
@@ -5200,23 +5357,23 @@
                       <option value="99" ${(parentGrp.config && parentGrp.config.phase_role) === '99' ? 'selected' : ''}>Phase 99 (FAIL 紅燈收尾)</option>
                     </select>
                   </label>
-                  <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.86rem; font-weight:800; color:#312E81;" data-pop-tip="設定這組共用 Title 的前綴（0,=必跑、1,=前Fail則略過、2,=前Fail仍跑）">
-                    <span>Title 前綴：</span>
+                  <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.86rem; font-weight:800; color:#312E81;" data-pop-tip="設定寫入 Excel Title 欄逗號前方的 RunMode（*$(TitleStatus), 可由 Global.ini 動態開關是否執行）">
+                    <span>Title 前綴 (RunMode)：</span>
                     <select onchange="bbGroupSetField(${entry.stackIdx},'title_run_mode',this.value); bbRender();" style="padding:4px 8px; border:1px solid #6366F1; border-radius:5px; font-size:0.86rem; font-weight:800; background:#FFFFFF;">
                       <option value="0" ${(!parentGrp.config || !parentGrp.config.title_run_mode || parentGrp.config.title_run_mode === '0') ? 'selected' : ''}>0,</option>
-                      <option value="1" ${(parentGrp.config && parentGrp.config.title_run_mode) === '1' ? 'selected' : ''}>1, (前Fail跳過)</option>
-                      <option value="2" ${(parentGrp.config && parentGrp.config.title_run_mode) === '2' ? 'selected' : ''}>2,</option>
+                      <option value="1" ${(parentGrp.config && parentGrp.config.title_run_mode) === '1' ? 'selected' : ''}>1, (AlwaysRun)</option>
+                      <option value="2" ${(parentGrp.config && parentGrp.config.title_run_mode) === '2' ? 'selected' : ''}>2, (Skip)</option>
                       <option value="*$(TitleStatus)" ${(parentGrp.config && parentGrp.config.title_run_mode) === '*$(TitleStatus)' ? 'selected' : ''}>*$(TitleStatus),</option>
                       <option value="none" ${(parentGrp.config && parentGrp.config.title_run_mode) === 'none' ? 'selected' : ''}>無前綴</option>
                     </select>
                   </label>
-                  <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.86rem; font-weight:800; color:#312E81;" data-pop-tip="設定整個 Title 失敗時重試次數">
-                    <span>Retry：</span>
+                  <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.86rem; font-weight:800; color:#312E81;" data-pop-tip="設定這整個群組失敗時重試幾次（寫在 Title 最後方，0=不重跑）">
+                    <span>Retry (重試)：</span>
                     <input value="${_esc((parentGrp.config && parentGrp.config.retry) || '0')}" oninput="bbGroupSetField(${entry.stackIdx},'retry',this.value)" class="mono" style="width:52px; padding:3px 6px; border:1px solid #6366F1; border-radius:5px; font-size:0.86rem; background:#FFFFFF;">
                   </label>
-                  <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.86rem; font-weight:800; color:#312E81; cursor:pointer;" data-pop-tip="留空本群組 Phase 欄位，直接沿用前一塊群組的 Phase 編號不換號">
+                  <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.86rem; font-weight:800; color:#312E81; cursor:pointer;" data-pop-tip="勾選後本群組 Phase 欄留空，接續上一個積木同一個 Phase 一起執行">
                     <input type="checkbox" ${parentGrp.config && parentGrp.config.same_phase ? 'checked' : ''} onchange="bbGroupSetField(${entry.stackIdx},'same_phase',this.checked); bbRender();">
-                    <span>沿用前一個 Phase (不換號)</span>
+                    <span>沿用前一個 Phase (留空不換號)</span>
                   </label>
                 </div>
               </div>
@@ -5241,6 +5398,7 @@
         <div style="min-height:175px;">
           ${_renderQaBody(item, navIdx)}
           ${_renderUnifiedAdvCard(item, navIdx, !!parentGrp, !!(parentGrp && parentGrp._showAdv))}
+          <div id="bbLiveScriptPreviewBox">${_renderLiveScriptPreviewHtml(entry, navIdx)}</div>
           ${item.kind === 'sfis_route' ? '' : `<div id="bbLinkedIniBadgeBox">${_renderLinkedIniBadge(item, navIdx)}</div>`}
           ${_renderPostDelayBar(item, navIdx)}
         </div>

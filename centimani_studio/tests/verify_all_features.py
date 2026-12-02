@@ -4459,6 +4459,16 @@ def run_all_verifications():
                           "v0.8.124 多欄位 getSFIS 群組共 Phase=1 / SplitString 逗號不轉義 / col_idx+ChkData2 寫入且 0 Error 通過",
                           f"sf_rows={[(r.get('Phase'), r.get('Send'), r.get('Ref')) for r in v124_sf]}, errs={v124_ar.get('errors')}")
 
+                    # [v0.8.125] 移除 getSFIS 寫回重疊選項(專由 wSFIS 負責) + getSFIS/wSFIS/群組 即時 Excel 腳本列預覽表 + 群組進階白話提示
+                    check("bbLiveScriptPreviewBox" in cb_107
+                          and "_renderLiveScriptPreviewHtml" in cb_107
+                          and "bbRefreshLiveScriptPreview" in cb_107
+                          and "_compilePreviewRowsForItem" in cb_107
+                          and "即時 Excel 腳本列預覽" in cb_107
+                          and '<option value="save_link"' not in cb_107
+                          and "控制這整包群組寫進 Excel 第一列的" in cb_107,
+                          "v0.8.125 getSFIS專職讀取(去save_link)、SFIS與群組即時Excel腳本列預覽表及群組進階說明檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
