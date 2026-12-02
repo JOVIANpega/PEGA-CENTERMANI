@@ -410,10 +410,12 @@
 
   function _blockLabelText(meta) {
     if (!meta) return '';
+    const sn = String(meta.shortName || '').trim();
     if (BB_STATE && BB_STATE.englishMode) {
-      return String(meta.codeTag || meta.shortName || meta.kind || '').trim();
+      if (sn && /^[\x00-\x7F]+$/.test(sn)) return sn;
+      return String(meta.codeTag || sn || meta.kind || '').trim();
     }
-    return String(meta.shortName || meta.codeTag || meta.kind || '').trim();
+    return String(sn || meta.codeTag || meta.kind || '').trim();
   }
 
   function _esc(v) {
@@ -499,7 +501,10 @@
       case 'multi_sku':
         return { sku_wizard: null };
       case 'fixture':
-        return Object.assign({}, base, { fixture_type: 'none', com_port: 'COM8', delay_ms: '3000' });
+        return Object.assign({}, base, {
+          fixture_type: 'none', fx_preset: 'uartf_g', fx_alias: 'UARTF', com_port: 'COM8',
+          baud_rate: '9600', fx_cmd: 'G\\r\\n', fx_reply: '', delay_ms: '3000', title: 'Fixture Down'
+        });
       case 'acoustic_rst':
         return Object.assign({}, base, {
           title: 'Acoustic SPL Test',
@@ -877,7 +882,10 @@
         .bb-tech-details summary:hover .bb-tech-arrow { background:#E0F2FE; border-color:#38BDF8; color:#0369A1; }
         .bb-tech-details[open] .bb-tech-arrow-closed { display:none; }
         .bb-tech-details:not([open]) .bb-tech-arrow-open { display:none; }
+        #createBlockBuilderRoot { font-size:var(--app-font-size, 15px); }
         #createBlockBuilderRoot label, #createBlockBuilderRoot input, #createBlockBuilderRoot select, #createBlockBuilderRoot textarea, #createBlockBuilderRoot .bb-chk-step-body { font-size:1rem; }
+        #createBlockBuilderRoot code, #createBlockBuilderRoot .mono { font-size:0.98em; }
+        #createBlockBuilderRoot .bb-chk-step-body button:not(.bb-step-pill):not(.bb-substep-pill) { font-size:0.98rem; }
       `;
       document.head.appendChild(st);
     }
@@ -2113,8 +2121,10 @@
       }
       case 'fixture':
         if (c.fixture_type === 'pneumatic') {
+          const fxAl = c.fx_alias || 'UARTF';
+          const fxBr = c.baud_rate || '9600';
           out.push(`Global.ini [Settings]: PCUART_fixture_1=${c.com_port || 'COM8'}`);
-          out.push('DUTs Sheet: "Uart","UARTF","*$(PCUART_fixture_1),9600..."');
+          out.push(`DUTs Sheet: "Uart","${fxAl}","*$(PCUART_fixture_1),${fxBr},8,One..."`);
         } else if (c.fixture_type === 'ipower') {
           out.push('Instrument / Switch: 掛載 IPOWER2401');
         } else {
@@ -2146,10 +2156,10 @@
     const lines = _computeLinkedIniItems(item);
     if (!lines.length) return '';
     return `
-      <div style="margin-top:12px; background:#F8FAFC; border:1px solid #CBD5E1; border-left:4px solid #0EA5E9; border-radius:7px; padding:7px 11px;">
-        <div style="font-size:0.90rem; font-weight:900; color:#0369A1; margin-bottom:3px;">🔗 此積木連動的 INI / 工作表預覽：</div>
-        <div style="display:flex; flex-direction:column; gap:2px;">
-          ${lines.map(ln => `<div class="mono" style="font-size:0.93rem; color:#334155;">• ${_esc(ln)}</div>`).join('')}
+      <div style="margin-top:12px; background:#F8FAFC; border:1px solid #CBD5E1; border-left:4px solid #0EA5E9; border-radius:7px; padding:8px 12px;">
+        <div style="font-size:0.98rem; font-weight:900; color:#0369A1; margin-bottom:4px;">🔗 此積木連動的 INI / 工作表預覽：</div>
+        <div style="display:flex; flex-direction:column; gap:3px;">
+          ${lines.map(ln => `<div class="mono" style="font-size:0.98rem; color:#334155;">• ${_esc(ln)}</div>`).join('')}
         </div>
       </div>
     `;
@@ -2202,6 +2212,25 @@
       const sendTxt = p === 'util_cmd' ? `:Utility.CMD,"${cmdTxt}"` : `${alias}@${cmdTxt}`;
       const rSim = _simulateExtract(c);
       out.push({ titleBase: String(c.title || 'Command').trim(), defRm: '0', defRt: c.retry || '3', send: sendTxt, reply: (c.extract_mode === 'reply_only') ? `@${c.reply_keyword || 'PASS'}` : '', ref: (c.extract_mode === 'reply_only') ? '' : rSim.expr, val: '', em: c.exec_mode || '1', tid: c.test_id || 'BRME027' });
+    } else if (it.kind === 'fixture') {
+      const ft = String(c.fixture_type || 'none').toLowerCase();
+      const dMs = String(c.delay_ms || '3000').trim() || '3000';
+      if (ft === 'ipower') {
+        out.push({ titleBase: 'Power Cold Reset', defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '0', tid: '' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Dev.SwitchOFF,"1"', reply: '0', ref: '', val: '', em: '0', tid: 'BRME027' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Delay,"${dMs}"`, reply: '0', ref: '', val: '', em: '0', tid: '' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Dev.SwitchON,"1"', reply: '0', ref: '', val: '', em: '0', tid: 'BRME027' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'BRME027' });
+      } else if (ft === 'pneumatic') {
+        const fxAl = String(c.fx_alias || 'UARTF').trim() || 'UARTF';
+        const rawCmd = (c.fx_cmd == null) ? 'G\\r\\n' : (String(c.fx_cmd).trim() || 'G\\r\\n');
+        const sendCmd = rawCmd.includes('@') ? rawCmd : `${fxAl}@${rawCmd}`;
+        const fxRep = String(c.fx_reply == null ? '' : c.fx_reply).trim();
+        const fxTtl = String(c.title || 'Fixture Down').trim() || 'Fixture Down';
+        out.push({ titleBase: fxTtl, defRm: '0', defRt: '3', send: `:Connect,"${fxAl}"`, reply: '0', ref: '', val: '', em: c.exec_mode || '1', tid: c.test_id || 'OTFX082' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: sendCmd, reply: fxRep, ref: '', val: '', em: c.exec_mode || '1', tid: c.test_id || 'OTFX157' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Delay,"${dMs}"`, reply: '0', ref: '', val: '', em: c.exec_mode || '1', tid: '' });
+      }
     } else if (it.kind === 'delay') {
       out.push({ titleBase: 'Delay', defRm: '0', defRt: '', send: `:Delay,"${c.ms || '2000'}"`, reply: '0', ref: '', val: '', em: c.exec_mode || '0', tid: c.test_id || 'B7PL025' });
     } else {
@@ -2220,7 +2249,7 @@
     if (!entry || !entry.item) return '';
     const item = entry.item;
     const parentGrp = entry.parentGroup;
-    const showPreview = (item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || !!parentGrp);
+    const showPreview = (item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || (item.kind === 'fixture' && item.config && item.config.fixture_type !== 'none') || !!parentGrp);
     if (!showPreview) return '';
 
     const rows = [];
@@ -2297,6 +2326,20 @@
       </div>
     `;
   }
+
+  window.bbSelectFixturePreset = function (idx, pid) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.fx_preset = pid;
+    if (pid === 'uartf_g') {
+      Object.assign(it.config, { fixture_type: 'pneumatic', fx_alias: 'UARTF', baud_rate: '9600', fx_cmd: 'G\\r\\n', fx_reply: '', delay_ms: '3000', title: 'Fixture Down' });
+    } else if (pid === 'fuart_in') {
+      Object.assign(it.config, { fixture_type: 'pneumatic', fx_alias: 'FUART', baud_rate: '9600', fx_cmd: 'Fixture_in\\r\\n', fx_reply: '@Fixture_in_ok', delay_ms: '2000', title: 'Fixture Down' });
+    }
+    it.configured = true;
+    bbRender();
+  };
 
   window.bbRefreshLiveScriptPreview = function (idx) {
     const box = document.getElementById('bbLiveScriptPreviewBox');
@@ -3356,16 +3399,16 @@
     const secNum = Number(secStr);
     const msOut = Math.max(1, Math.round((Number.isFinite(secNum) && secNum > 0 ? secNum : 0.5) * 1000));
     return `
-      <div style="margin-top:12px; background:${enabled ? '#F0FDF4' : '#F8FAFC'}; border:1.5px solid ${enabled ? '#4ADE80' : '#CBD5E1'}; border-radius:8px; padding:8px 12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:800; font-size:0.85rem; color:${enabled ? '#14532D' : '#334155'}; user-select:none;">
-          <input type="checkbox" ${enabled ? 'checked' : ''} onchange="bbUpdateField(${idx},'post_delay_enabled',this.checked,true)" style="width:16px; height:16px; accent-color:#16A34A; cursor:pointer;">
+      <div style="margin-top:12px; background:${enabled ? '#F0FDF4' : '#F8FAFC'}; border:1.5px solid ${enabled ? '#4ADE80' : '#CBD5E1'}; border-radius:8px; padding:9px 13px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer; font-weight:800; font-size:1rem; color:${enabled ? '#14532D' : '#334155'}; user-select:none;">
+          <input type="checkbox" ${enabled ? 'checked' : ''} onchange="bbUpdateField(${idx},'post_delay_enabled',this.checked,true)" style="width:17px; height:17px; accent-color:#16A34A; cursor:pointer;">
           <span>⏳ 此積木運作完自動延遲等待</span>
         </label>
-        <div style="display:inline-flex; align-items:center; gap:5px;">
-          <input type="number" step="0.1" min="0.1" value="${_esc(secStr)}" ${enabled ? '' : 'disabled'} oninput="bbUpdateField(${idx},'post_delay_sec',this.value,false)" class="mono" style="width:74px; padding:4px 7px; border:1px solid #94A3B8; border-radius:5px; font-weight:800; background:${enabled ? '#FFFFFF' : '#E2E8F0'};">
-          <span style="font-weight:700; font-size:0.93rem;">秒</span>
+        <div style="display:inline-flex; align-items:center; gap:6px;">
+          <input type="number" step="0.1" min="0.1" value="${_esc(secStr)}" ${enabled ? '' : 'disabled'} oninput="bbUpdateField(${idx},'post_delay_sec',this.value,false)" class="mono" style="width:82px; padding:4px 8px; border:1px solid #94A3B8; border-radius:5px; font-weight:800; background:${enabled ? '#FFFFFF' : '#E2E8F0'};">
+          <span style="font-weight:700; font-size:1rem;">秒</span>
         </div>
-        <span id="bbPostDelayPreview" class="mono" style="font-size:0.90rem; font-weight:700; color:${enabled ? '#15803D' : '#64748B'};">
+        <span id="bbPostDelayPreview" class="mono" style="font-size:0.96rem; font-weight:700; color:${enabled ? '#15803D' : '#64748B'};">
           ${enabled ? `➔ 下一列自動寫入 :Delay,"${msOut}"` : '（未勾選，不加延遲列）'}
         </span>
       </div>
@@ -4793,14 +4836,18 @@
         `;
       }
 
-      case 'fixture':
+      case 'fixture': {
+        const fxPreset = String(c.fx_preset || 'uartf_g');
+        const fxAlias = String(c.fx_alias || 'UARTF').trim() || 'UARTF';
+        const fxCmdVal = (c.fx_cmd != null) ? String(c.fx_cmd) : 'G\\r\\n';
+        const fullFxCmd = fxCmdVal.includes('@') ? fxCmdVal : `${fxAlias}@${fxCmdVal || 'G\\r\\n'}`;
         return `
           <div class="bb-step-stack">
             ${_bbStepBox('STEP 1', '選擇治具控制類型', `
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 ${[
                   ['none', '🚫 此站沒有治具（略過不產生治具步驟）'],
-                  ['pneumatic', '🤖 氣動治具 COM Port (UARTF)'],
+                  ['pneumatic', '🤖 氣動治具 COM Port (UARTF / 自訂指令)'],
                   ['ipower', '🔌 iPower 電源控制上電']
                 ].map(([m, lbl]) => `
                   <label class="bb-opt-pill ${c.fixture_type === m ? 'active' : ''}">
@@ -4809,21 +4856,60 @@
                 `).join('')}
               </div>
             `)}
-            ${c.fixture_type !== 'none' ? _bbStepBox('STEP 2', '治具埠號與動作穩定時間', `
-              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
-                ${c.fixture_type === 'pneumatic' ? `
-                  <label style="font-size:0.93rem; font-weight:800;">治具 COM Port (PCUART_fixture_1)
-                    <input value="${_esc(c.com_port || 'COM8')}" oninput="bbUpdateField(${idx},'com_port',this.value)" class="mono" style="display:block; width:140px; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+            ${c.fixture_type !== 'none' ? _bbStepBox('STEP 2', c.fixture_type === 'pneumatic' ? '治具埠號、下壓指令與穩定時間' : 'iPower 上電斷放穩定時間', `
+              ${c.fixture_type === 'pneumatic' ? `
+                <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                  <span style="font-weight:800; color:#475569;">常用治具指令：</span>
+                  ${[
+                    ['uartf_g', '標準氣動下壓 (UARTF@G\\r\\n)'],
+                    ['fuart_in', '進料回傳確認 (FUART@Fixture_in\\r\\n)'],
+                    ['custom', '自訂指令']
+                  ].map(([pid, plbl]) => `
+                    <button type="button" onclick="bbSelectFixturePreset(${idx},'${pid}')" class="bb-opt-pill ${fxPreset === pid ? 'active' : ''}" style="padding:5px 11px;">${plbl}</button>
+                  `).join('')}
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end;">
+                  <label style="font-weight:800;">通道別名 (DUTs Name)
+                    <input value="${_esc(fxAlias)}" oninput="bbUpdateField(${idx},'fx_alias',this.value); bbRefreshLiveScriptPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
-                ` : ''}
-                <label style="font-size:0.93rem; font-weight:800;">動作後等待毫秒 (ms)
-                  <input type="number" value="${_esc(c.delay_ms || '3000')}" oninput="bbUpdateField(${idx},'delay_ms',this.value,true)" class="mono" style="display:block; width:140px; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
-                </label>
-                <span style="font-size:0.93rem; font-weight:800; color:#15803D; padding-bottom:6px;">(${_esc(_formatMsReadable(c.delay_ms || '3000'))})</span>
-              </div>
+                  <label style="font-weight:800;">治具 COM Port (PCUART_fixture_1)
+                    <input value="${_esc(c.com_port || 'COM8')}" oninput="bbUpdateField(${idx},'com_port',this.value); bbRefreshLiveScriptPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:800;">鮑率 (Baud Rate)
+                    <select onchange="bbUpdateField(${idx},'baud_rate',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                      ${['9600', '38400', '115200'].map(br => `<option value="${br}" ${(c.baud_rate || '9600') === br ? 'selected' : ''}>${br}</option>`).join('')}
+                    </select>
+                  </label>
+                  <label style="font-weight:800;">下壓／觸發指令 (Send)
+                    <input value="${_esc(fxCmdVal)}" placeholder="例：G\\r\\n 或 Fixture_in\\r\\n" oninput="bbUpdateField(${idx},'fx_cmd',this.value); bbUpdateField(${idx},'fx_preset','custom',false); bbRefreshLiveScriptPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:800;">期望回覆 (Reply，可留空)
+                    <input value="${_esc(c.fx_reply || '')}" placeholder="例：@OK 或 @Fixture_in_ok" oninput="bbUpdateField(${idx},'fx_reply',this.value); bbRefreshLiveScriptPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:800;">動作後等待 (ms)
+                    <div style="display:flex; align-items:center; gap:7px; margin-top:4px;">
+                      <input type="number" value="${_esc(c.delay_ms || '3000')}" oninput="bbUpdateField(${idx},'delay_ms',this.value,true)" class="mono" style="width:110px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                      <span style="font-weight:800; color:#15803D; white-space:nowrap;">(${_esc(_formatMsReadable(c.delay_ms || '3000'))})</span>
+                    </div>
+                  </label>
+                </div>
+                <div style="margin-top:8px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:7px; padding:8px 11px; font-size:0.95rem; color:#1E3A8A; line-height:1.5;">
+                  📚 <b>知識庫治具指引：</b>
+                  實際送出 <code class="mono">${_esc(fullFxCmd)}</code> 壓下治具（Phase 97 清理區自動對應抬起 <code class="mono">UARTF@F\\r\\n</code>）。
+                  若為 <b>「一拖多共板共用同一個治具控制器 (DevUart Sub=1 + FinalGo)」</b>，請改用左側進階區「<b>🔗 同步</b>」積木避免 COM Port 搶佔。
+                </div>
+              ` : `
+                <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
+                  <label style="font-weight:800;">斷電放電等待毫秒 (ms)
+                    <input type="number" value="${_esc(c.delay_ms || '3000')}" oninput="bbUpdateField(${idx},'delay_ms',this.value,true)" class="mono" style="display:block; width:145px; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                  </label>
+                  <span style="font-weight:800; color:#15803D; padding-bottom:6px;">(${_esc(_formatMsReadable(c.delay_ms || '3000'))})</span>
+                </div>
+              `}
             `, { tinted: true }) : ''}
           </div>
         `;
+      }
 
       case 'sfis_rw': {
         const hb = c.sfis_hmi_bundle;
@@ -5511,11 +5597,11 @@
             <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
               <span style="font-weight:900; font-size:1.18rem; color:${meta.exclusivePage ? '#991B1B' : '#0F172A'}; line-height:1.25;">${_esc(meta.popTitle || meta.name || item.kind)}</span>
               ${item.kind === 'comm_cmd'
-                ? `<span style="font-size:0.88rem; color:#1E40AF; font-weight:700;">${_esc(meta.icon || '')} ${_esc(_blockLabelText(meta) || item.kind)} · 第 ${navIdx + 1} / ${nav.length} 頁</span>`
-                : (meta.popDesc ? `<span style="font-size:0.90rem; color:#1E40AF; font-weight:700;">💡 ${_esc(meta.popDesc)}</span>` : '')}
+                ? `<span style="font-size:0.95rem; color:#1E40AF; font-weight:700;">${_esc(meta.icon || '')} ${_esc(_blockLabelText(meta) || item.kind)} · 第 ${navIdx + 1} / ${nav.length} 頁</span>`
+                : (meta.popDesc ? `<span style="font-size:0.95rem; color:#1E40AF; font-weight:700;">💡 ${_esc(meta.popDesc)}</span>` : '')}
             </div>
           </div>
-          <label class="bb-adv-toggle" data-pop-tip="展開或收合目前積木／同組的進階設定（STEP 3 通訊細項、TestID 錯誤碼與 ExecMode），預設皆關閉，不影響其他獨立積木。" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:5px 12px; border-radius:999px; border:1.5px solid ${(item._showAdv || (parentGrp && parentGrp._showAdv)) ? '#4F46E5' : '#94A3B8'}; background:${(item._showAdv || (parentGrp && parentGrp._showAdv)) ? '#E0E7FF' : '#FFFFFF'}; font-size:0.92rem; font-weight:900; color:${(item._showAdv || (parentGrp && parentGrp._showAdv)) ? '#312E81' : '#334155'};">
+          <label class="bb-adv-toggle" data-pop-tip="展開或收合目前積木／同組的進階設定（STEP 3 通訊細項、TestID 錯誤碼與 ExecMode），預設皆關閉，不影響其他獨立積木。" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:5px 12px; border-radius:999px; border:1.5px solid ${(item._showAdv || (parentGrp && parentGrp._showAdv)) ? '#4F46E5' : '#94A3B8'}; background:${(item._showAdv || (parentGrp && parentGrp._showAdv)) ? '#E0E7FF' : '#FFFFFF'}; font-size:0.96rem; font-weight:900; color:${(item._showAdv || (parentGrp && parentGrp._showAdv)) ? '#312E81' : '#334155'};">
             <input type="checkbox" ${(item._showAdv || (parentGrp && parentGrp._showAdv)) ? 'checked' : ''} onchange="bbToggleItemAdv(${navIdx}, this.checked)" style="cursor:pointer;">
             <span>⚙️ 顯示進階細項設定（僅本積木）</span>
           </label>
@@ -5532,14 +5618,14 @@
         <div class="bb-bottom-dock">
           ${_renderProgressStrip(navIdx)}
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <button type="button" class="btn" data-pop-tip="返回左側積木庫與右側流程排列畫面，調整順序或增減積木" style="padding:7px 14px; font-size:0.94rem; font-weight:800;" onclick="bbGoView('stack')">◀ 回積木編排</button>
+            <button type="button" class="btn" data-pop-tip="返回左側積木庫與右側流程排列畫面，調整順序或增減積木" style="padding:7px 14px; font-size:0.98rem; font-weight:800;" onclick="bbGoView('stack')">◀ 回積木編排</button>
             <div style="display:flex; align-items:center; gap:8px;">
-              <span class="mono" style="background:${meta.exclusivePage ? '#FEE2E2' : '#DBEAFE'}; color:${meta.exclusivePage ? '#991B1B' : '#1E3A8A'}; padding:4px 11px; border-radius:999px; font-weight:900; font-size:0.92rem;">第 ${navIdx + 1} / ${nav.length} 頁 (${_esc(entry.numLabel)})</span>
-              <span style="font-weight:800; font-size:0.96rem; color:#334155;">${meta.icon || ''} ${_esc(_blockLabelText(meta) || item.kind)}</span>
+              <span class="mono" style="background:${meta.exclusivePage ? '#FEE2E2' : '#DBEAFE'}; color:${meta.exclusivePage ? '#991B1B' : '#1E3A8A'}; padding:4px 11px; border-radius:999px; font-weight:900; font-size:0.96rem;">第 ${navIdx + 1} / ${nav.length} 頁 (${_esc(entry.numLabel)})</span>
+              <span style="font-weight:800; font-size:0.98rem; color:#334155;">${meta.icon || ''} ${_esc(_blockLabelText(meta) || item.kind)}</span>
             </div>
             <div style="display:flex; gap:8px;">
-              <button type="button" class="btn" data-pop-tip="切換至前一塊積木（首頁時會回到流程編排頁）" style="padding:7px 15px; font-size:0.94rem; font-weight:800;" onclick="bbQaStep(-1)">${navIdx === 0 ? '◀ 回排順序' : '◀ 上一塊'}</button>
-              <button type="button" class="btn ${isLast ? 'btn-primary-green' : 'btn-primary-blue'}" data-pop-tip="${isLast ? '檢視所有積木與連動 INI 摘要並匯出 Excel' : '儲存目前積木參數並前往下一塊繼續設定'}" style="padding:7px 20px; font-size:0.96rem; font-weight:900;" onclick="bbQaStep(1)">${isLast ? '✅ 完成設定，看總覽匯出 ▶' : '下一塊 ▶'}</button>
+              <button type="button" class="btn" data-pop-tip="切換至前一塊積木（首頁時會回到流程編排頁）" style="padding:7px 15px; font-size:0.98rem; font-weight:800;" onclick="bbQaStep(-1)">${navIdx === 0 ? '◀ 回排順序' : '◀ 上一塊'}</button>
+              <button type="button" class="btn ${isLast ? 'btn-primary-green' : 'btn-primary-blue'}" data-pop-tip="${isLast ? '檢視所有積木與連動 INI 摘要並匯出 Excel' : '儲存目前積木參數並前往下一塊繼續設定'}" style="padding:7px 20px; font-size:1rem; font-weight:900;" onclick="bbQaStep(1)">${isLast ? '✅ 完成設定，看總覽匯出 ▶' : '下一塊 ▶'}</button>
             </div>
           </div>
         </div>

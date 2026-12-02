@@ -4480,6 +4480,40 @@ def run_all_verifications():
                           and "測試流程與積木摘要確認" in cb_107,
                           "v0.8.126 總覽確認頁 B2頂欄、STEP1緊湊流群組欄位摘要、STEP2雙白卡與底部實色CTA檢查通過")
 
+                    # [v0.8.127] 全區塊字體與 --app-font-size 連動 + 英文短碼維持原英文字(getSFIS/wSFIS/chkRoute) + 治具自訂指令/Baud/Reply與MD指引
+                    check("#createBlockBuilderRoot { font-size:var(--app-font-size, 15px); }" in cb_107
+                          and "/^[\\x00-\\x7F]+$/.test(sn)" in cb_107
+                          and "bbSelectFixturePreset" in cb_107
+                          and "知識庫治具指引" in cb_107
+                          and "下壓／觸發指令 (Send)" in cb_107,
+                          "v0.8.127 字體var(--app-font-size)連動、英文短碼原英文字保留與治具指令前端檢查通過")
+                    v127_res = post_json("/api/generate_new_standalone", {
+                        "project_name": "V127_FX_CMD",
+                        "station_name": "MB",
+                        "dut_count": 1,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": 6, "isn_pattern": "[0-9A-Z]"},
+                        "builder_sequence": [
+                            {"uid": "s0", "kind": "start", "config": {"project": "V127_FX_CMD", "station": "MB", "dut_count": 1}},
+                            {"uid": "s1", "kind": "isn", "config": {"enable_scan": True, "isn_len": 6, "isn_pattern": "[0-9A-Z]"}},
+                            {"uid": "s2", "kind": "fixture", "config": {"fixture_type": "pneumatic", "fx_alias": "FUART", "com_port": "COM9", "baud_rate": "38400", "fx_cmd": "Fixture_in\\r\\n", "fx_reply": "@Fixture_in_ok", "delay_ms": "1500"}},
+                            {"uid": "s3", "kind": "teardown", "config": {"teardown_mode": "97_only"}},
+                            {"uid": "s4", "kind": "end", "config": {}},
+                        ],
+                    })
+                    v127_ws = _parse_v50(v127_res["excel_path"])
+                    v127_st = v127_ws.get("stations", {}).get("MB") or []
+                    v127_duts = v127_ws.get("duts") or []
+                    v127_ar = v127_res.get("audit_report") or {}
+                    check(any(':Connect,"FUART"' in str(r.get("Send") or "") for r in v127_st)
+                          and any('FUART@Fixture_in\\r\\n' in str(r.get("Send") or "") and str(r.get("Reply") or "") == "@Fixture_in_ok" for r in v127_st)
+                          and any(':Delay,"1500"' in str(r.get("Send") or "") for r in v127_st)
+                          and any("FUART" in str(d) and "38400" in str(d) for d in v127_duts)
+                          and v127_ar.get("error_count") == 0,
+                          "v0.8.127 治具自訂通道 FUART/38400/Fixture_in 指令與 @Fixture_in_ok 回覆實測 0 Error 通過",
+                          f"errs={v127_ar.get('errors')}")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

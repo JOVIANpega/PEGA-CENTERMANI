@@ -441,15 +441,22 @@ def build_workspace_from_sequence(
                           description="Power#-#Release Power Lock", test_id="BRME027"),
                 ])
             else:
+                fx_alias = str(cfg.get("fx_alias") or "UARTF").strip() or "UARTF"
+                baud_rate = str(cfg.get("baud_rate") or "9600").strip() or "9600"
+                raw_cmd = cfg.get("fx_cmd")
+                fx_cmd = "G\\r\\n" if raw_cmd is None else (str(raw_cmd).strip() or "G\\r\\n")
+                send_cmd = fx_cmd if "@" in fx_cmd else f"{fx_alias}@{fx_cmd}"
+                fx_reply = str(cfg.get("fx_reply") if cfg.get("fx_reply") is not None else "").strip()
+                fx_title = str(cfg.get("title") or "Fixture Down").strip() or "Fixture Down"
                 g_set["PCUART_fixture_1"] = str(cfg.get("com_port") or g_set.get("PCUART_fixture_1") or "COM8").strip()
                 _ensure_dut_connection(
-                    ws, "UARTF", lambda sl: f'"Uart","UARTF","*$(PCUART_fixture_{sl}),9600,8,One,None,None,10000,5000"'
+                    ws, fx_alias, lambda sl, _al=fx_alias, _br=baud_rate: f'"Uart","{_al}","*$(PCUART_fixture_{sl}),{_br},8,One,None,None,10000,5000"'
                 )
                 ph = "" if has_phase0 else _alloc_phase(force_zero=False)
                 steps.extend([
-                    _step(phase=ph, title="0,Fixture Down,3", send=':Connect,"UARTF"', reply="0",
+                    _step(phase=ph, title=f"0,{fx_title},3", send=f':Connect,"{fx_alias}"', reply="0",
                           exec_mode="1", description="Fixture#-#Connect Fixture COM", test_id="OTFX082"),
-                    _step(send='UARTF@G\\r\\n', reply="", exec_mode="1",
+                    _step(send=send_cmd, reply=fx_reply, exec_mode="1",
                           description="Fixture#-#Close Pneumatic Clamp", test_id="OTFX157"),
                     _step(send=f':Delay,"{delay_ms}"', reply="0", exec_mode="1",
                           description="PC#-#Wait DUT Power Stable"),
