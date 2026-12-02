@@ -4405,6 +4405,60 @@ def run_all_verifications():
                           "v0.8.118 指令+延遲+儀器量電壓+指令 包進同群組共用單一 Phase=1 / 單一 Title / 單次 :Connect 且 0 Error 通過",
                           f"phases={v118_phases}, titles={v118_titles}, conns={v118_conns}, errs={v118_ar.get('errors')}")
 
+                    # [v0.8.124] getSFIS (sfis_rw) STEP1 情境快選 + ＋同Phase加查欄位 + STEP2 即時切字試算 + GETSN_BYRULE/ITEM_FEATURE_BASEINFO/ASSIGN_SSN + ChkData2/col_idx
+                    check("_simulateSfisExtract" in cb_107
+                          and "bbSelectSfisScenario" in cb_107
+                          and "bbRefreshSfisExtractPreview" in cb_107
+                          and "_cloneInheritedSfisConfig" in cb_107
+                          and "bbSfisExtractSimBox" in cb_107
+                          and "＋ 同 Phase 加查欄位" in cb_107
+                          and "GETSN_BYRULE" in cb_107
+                          and "ITEM_FEATURE_BASEINFO" in cb_107
+                          and "ASSIGN_SSN" in cb_107
+                          and "ChkData2" in cb_107,
+                          "v0.8.124 getSFIS 情境快選、同Phase群組加查欄位、即時切字試算與 ChkData2/新Table支援前端檢查通過")
+                    v124_res = post_json("/api/generate_new_standalone", {
+                        "project_name": "V124_SFIS_GRP",
+                        "station_name": "MB",
+                        "dut_count": 1,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": 6, "isn_pattern": "[0-9A-Z]"},
+                        "builder_sequence": [
+                            {"uid": "s0", "kind": "start", "config": {"project": "V124_SFIS_GRP", "station": "MB", "dut_count": 1}},
+                            {"uid": "s1", "kind": "isn", "config": {"enable_scan": True, "isn_len": 6, "isn_pattern": "[0-9A-Z]"}},
+                            {"uid": "s2", "kind": "group", "config": {
+                                "title": "SFIS_Multi_Query",
+                                "phase_role": "normal",
+                                "title_run_mode": "0",
+                                "retry": "3",
+                                "children": [
+                                    {"uid": "f1", "kind": "sfis_rw", "config": {"rw_mode": "get_version", "table_name": "ISN_BASEINFO", "field_name": "BT1,sn3", "var_name": "sfBT_ID", "ref_col_idx": "2", "chk_data2": "", "ref_slice_mode": "split", "ref_split_sep": ";", "ref_split_idx": "0"}},
+                                    {"uid": "f2", "kind": "sfis_rw", "config": {"rw_mode": "get_version", "table_name": "ASSIGN_SSN", "field_name": "", "var_name": "sfSSN", "ref_col_idx": "4", "chk_data2": "SNMAC", "ref_slice_mode": "split", "ref_split_sep": ",", "ref_split_idx": "1"}},
+                                ],
+                            }},
+                            {"uid": "s3", "kind": "teardown", "config": {"teardown_mode": "97_only"}},
+                            {"uid": "s4", "kind": "end", "config": {}},
+                        ],
+                    })
+                    v124_ws = _parse_v50(v124_res["excel_path"])
+                    v124_st = v124_ws.get("stations", {}).get("MB") or []
+                    v124_sf = [r for r in v124_st if ":SfGetVersion" in str(r.get("Send") or "")]
+                    v124_phases = [str(r.get("Phase") or "") for r in v124_sf if str(r.get("Phase") or "")]
+                    v124_titles = [str(r.get("Title") or "") for r in v124_st if "SFIS_Multi_Query" in str(r.get("Title") or "")]
+                    v124_ar = v124_res.get("audit_report") or {}
+                    check(len(v124_sf) == 2
+                          and v124_phases == ["1"]
+                          and len(v124_titles) == 1
+                          and '$sfBT_ID:SplitString,"\\;","0";' in str(v124_sf[0].get("Ref") or "")
+                          and ':SfGetVersion,"*(ISN)","ASSIGN_SSN","4","","SNMAC"' in str(v124_sf[1].get("Send") or "")
+                          and '$sfSSN:SplitString,",","1";' in str(v124_sf[1].get("Ref") or "")
+                          and "\\," not in str(v124_sf[1].get("Ref") or "")
+                          and ":Trim" not in str(v124_sf[0].get("Ref") or "")
+                          and v124_ar.get("error_count") == 0,
+                          "v0.8.124 多欄位 getSFIS 群組共 Phase=1 / SplitString 逗號不轉義 / col_idx+ChkData2 寫入且 0 Error 通過",
+                          f"sf_rows={[(r.get('Phase'), r.get('Send'), r.get('Ref')) for r in v124_sf]}, errs={v124_ar.get('errors')}")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

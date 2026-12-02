@@ -551,7 +551,14 @@
           int_ul: '99999'
         });
       case 'sfis_rw':
-        return Object.assign({}, base, { rw_mode: 'get_version', title: 'SFIS Get MAC', table_name: 'ISN_BASEINFO', field_name: 'MAC1', var_name: 'sfMAC', label_len: '12', save_value: '*(sfMAC)' });
+        return Object.assign({}, base, {
+          rw_mode: 'get_version', title: 'SFIS Get MAC', table_name: 'ISN_BASEINFO',
+          field_name: 'MAC1', var_name: 'sfMAC', label_len: '12', save_value: '*(sfMAC)',
+          sfis_scenario: 'raw_mac', ref_col_idx: '2', chk_data2: '',
+          ref_slice_mode: 'raw', ref_split_sep: ',', ref_split_idx: '0',
+          ref_sub_start: '0', ref_sub_len: '12', ref_left: '', ref_right: ';',
+          sample_sfis_reply: '001122334455'
+        });
       case 'sfis_upload':
         return Object.assign({}, base, { title: 'Update SFIS', items: [{ field: 'SN1', var_name: 'DUT_FW' }] });
       case 'dll_call':
@@ -1611,12 +1618,30 @@
     });
   }
 
+  function _cloneInheritedSfisConfig(srcItem) {
+    const sc = (srcItem && srcItem.config) || {};
+    return Object.assign(_defaultConfigForKind('sfis_rw'), {
+      rw_mode: (sc.rw_mode && sc.rw_mode !== 'save_link') ? sc.rw_mode : 'get_version',
+      table_name: sc.table_name || 'ISN_BASEINFO',
+      ref_col_idx: sc.ref_col_idx || '2',
+      chk_data2: '',
+      title: 'Next SFIS Field',
+      field_name: 'SNA',
+      var_name: 'sfVal2',
+      sfis_scenario: 'raw_mac',
+      ref_slice_mode: 'raw',
+      sample_sfis_reply: '41947326;60641373'
+    });
+  }
+
   function _getSubStepShortLabel(ch) {
     const cfg = (ch && ch.config) || {};
     const m = META_BY_KIND[ch && ch.kind] || {};
     let txt = '';
     if (ch.kind === 'comm_cmd') {
       txt = String(cfg.command || cfg.title || '指令').trim();
+    } else if (ch.kind === 'sfis_rw') {
+      txt = String(cfg.field_name || cfg.table_name || cfg.var_name || 'getSFIS').trim();
     } else if (ch.kind === 'delay') {
       txt = `${cfg.ms || '2000'}ms`;
     } else if (ch.kind === 'inst') {
@@ -1633,19 +1658,19 @@
     const k = addKind || 'comm_cmd';
     if (!ent || !ent.item || _GROUP_FORBIDDEN.has(k)) return;
     const src = ent.item;
-    let commRef = (src.kind === 'comm_cmd') ? src : null;
-    if (!commRef && ent.parentGroup && Array.isArray(ent.parentGroup.config && ent.parentGroup.config.children)) {
+    let sameKindRef = (src.kind === k) ? src : null;
+    if (!sameKindRef && ent.parentGroup && Array.isArray(ent.parentGroup.config && ent.parentGroup.config.children)) {
       const prevs = ent.parentGroup.config.children.slice(0, ent.subIdx + 1).reverse();
-      commRef = prevs.find(x => x && x.kind === 'comm_cmd') || null;
+      sameKindRef = prevs.find(x => x && x.kind === k) || null;
     }
-    const newCfg = (k === 'comm_cmd' && commRef)
-      ? _cloneInheritedCommConfig(commRef)
-      : _defaultConfigForKind(k);
+    let newCfg = _defaultConfigForKind(k);
+    if (k === 'comm_cmd' && sameKindRef) newCfg = _cloneInheritedCommConfig(sameKindRef);
+    else if (k === 'sfis_rw' && sameKindRef) newCfg = _cloneInheritedSfisConfig(sameKindRef);
     const inheritAdv = !!(src._showAdv || (ent.parentGroup && ent.parentGroup._showAdv));
     const newChild = {
       uid: _newUid(),
       kind: k,
-      configured: (k === 'comm_cmd'),
+      configured: (k === 'comm_cmd' || k === 'sfis_rw'),
       _showAdv: inheritAdv,
       config: newCfg
     };
@@ -1679,6 +1704,72 @@
 
   window.bbDuplicateNextCommBlock = function (idx) {
     window.bbAddSamePhaseStep(idx, 'comm_cmd');
+  };
+
+  function _simulateSfisExtract(cfg) {
+    const raw = String(cfg.sample_sfis_reply ?? '');
+    const outVar = String(cfg.var_name || 'sfMAC').replace(/^\$/, '').trim() || 'sfMAC';
+    const mode = String(cfg.ref_slice_mode || 'raw').toLowerCase();
+    if (mode === 'split') {
+      const sepRaw = String(cfg.ref_split_sep != null ? cfg.ref_split_sep : ',').replace(/\\,/g, ',');
+      const idx = parseInt(cfg.ref_split_idx || '0', 10) || 0;
+      const parts = sepRaw ? raw.split(sepRaw) : [raw];
+      const ok = (idx >= 0 && idx < parts.length);
+      const hit = ok ? parts[idx] : '(超出索引)';
+      return { ok, text: hit, expr: `$${outVar}:SplitString,"${_escCentimaniRefArg(sepRaw)}","${idx}";` };
+    }
+    if (mode === 'sub') {
+      const s = parseInt(cfg.ref_sub_start || '0', 10) || 0;
+      const l = parseInt(cfg.ref_sub_len || '12', 10) || 0;
+      return { ok: true, text: raw.substr(s, l), expr: `$${outVar}:SubString,"${s}","${l}";` };
+    }
+    if (mode === 'within') {
+      const lRaw = String(cfg.ref_left || '');
+      const rRaw = String(cfg.ref_right != null ? cfg.ref_right : ';');
+      const i1 = lRaw ? raw.indexOf(lRaw) : 0;
+      if (i1 < 0) return { ok: false, text: '(未找到左界)', expr: `$${outVar}:WithinString,"${_escCentimaniRefArg(lRaw)}","${_escCentimaniRefArg(rRaw)}","";` };
+      const st = i1 + lRaw.length;
+      const i2 = rRaw ? raw.indexOf(rRaw, st) : -1;
+      if (rRaw && i2 < 0) return { ok: false, text: '(未找到右界)', expr: `$${outVar}:WithinString,"${_escCentimaniRefArg(lRaw)}","${_escCentimaniRefArg(rRaw)}","";` };
+      const hit = rRaw ? raw.slice(st, i2) : raw.slice(st);
+      return { ok: true, text: hit, expr: `$${outVar}:WithinString,"${_escCentimaniRefArg(lRaw)}","${_escCentimaniRefArg(rRaw)}","";` };
+    }
+    return { ok: true, text: raw, expr: `$${outVar};` };
+  }
+
+  window.bbRefreshSfisExtractPreview = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    const res = _simulateSfisExtract(it.config || {});
+    const box = document.getElementById('bbSfisExtractSimBox');
+    if (box) {
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <span>🔍 試算結果：<b class="mono" style="background:${res.ok ? '#FEF08A' : '#FEE2E2'}; color:${res.ok ? '#854D0E' : '#991B1B'}; padding:1px 8px; border-radius:4px;">${_esc(res.text)}</b></span>
+          <span class="mono" style="font-size:0.90rem; color:#1E40AF; font-weight:800;">產生語法：${_esc(res.expr)}</span>
+        </div>
+      `;
+    }
+  };
+
+  window.bbSelectSfisScenario = function (idx, scenId) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.sfis_scenario = scenId;
+    if (scenId === 'raw_mac') {
+      Object.assign(it.config, { rw_mode: 'get_version', table_name: 'ISN_BASEINFO', field_name: 'MAC1', var_name: 'sfMAC', ref_col_idx: '2', chk_data2: '', ref_slice_mode: 'raw', sample_sfis_reply: '001122334455' });
+    } else if (scenId === 'imac_12') {
+      Object.assign(it.config, { rw_mode: 'get_imac', field_name: 'iMAC', var_name: 'sfMAC', ref_slice_mode: 'sub', ref_sub_start: '0', ref_sub_len: '12', sample_sfis_reply: '001122334455,AABBCCDDEEFF' });
+    } else if (scenId === 'multi_bt') {
+      Object.assign(it.config, { rw_mode: 'get_version', table_name: 'ISN_BASEINFO', field_name: 'BT1,sn3', var_name: 'sfBT_ID', ref_col_idx: '2', chk_data2: '', ref_slice_mode: 'split', ref_split_sep: ';', ref_split_idx: '0', sample_sfis_reply: '41947326;60641373' });
+    } else if (scenId === 'within_tag') {
+      Object.assign(it.config, { rw_mode: 'get_version', table_name: 'ASSIGN_SSN', field_name: '', var_name: 'sfSSN', ref_col_idx: '2', chk_data2: '', ref_slice_mode: 'split', ref_split_sep: ']', ref_split_idx: '1', sample_sfis_reply: '[ITEM2,CUSTITEMNM,1]001335U000004' });
+    } else if (scenId === 'save_link') {
+      Object.assign(it.config, { rw_mode: 'save_link', field_name: 'SN1', save_value: it.config.save_value || '*(sfMAC)' });
+    }
+    it.configured = true;
+    bbRender();
   };
 
   window.bbRefreshExtractPreview = function (idx) {
@@ -2540,14 +2631,33 @@
 
   function _renderUnifiedAdvCard(item, idx, inGroup = false, advActive = false) {
     if (!item || (!item._showAdv && !advActive)) return '';
+    const c = item.config || {};
     const tidHtml = _renderTestIdAdvPicker(item, idx, true, advActive);
     const emHtml = _renderExecModeAdvPicker(item, idx, true, inGroup, advActive);
-    if (!tidHtml && !emHtml) return '';
+    const sfisExtraHtml = (item.kind === 'sfis_rw' && (!c.rw_mode || c.rw_mode === 'get_version')) ? `
+      <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:10px 12px;">
+        <div style="font-size:0.96rem; font-weight:900; color:#1E293B; margin-bottom:7px;">🗄️ :SfGetVersion 進階欄位參數 (P_CAVER/CBVER 與 ChkData2)</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
+          <label style="font-size:0.93rem; font-weight:800; color:#334155;" data-pop-tip="對應 WebSFIS 協定回傳欄位序號：2=P_CAVER（預設）、3=P_CBVER、4=P_CCVER">回傳欄位序號 (idx)
+            <select onchange="bbUpdateField(${idx},'ref_col_idx',this.value,true)" style="width:100%; margin-top:4px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; font-size:0.93rem; font-weight:800; background:#FFFFFF;">
+              <option value="2" ${(!c.ref_col_idx || c.ref_col_idx === '2') ? 'selected' : ''}>2 — P_CAVER（預設）</option>
+              <option value="3" ${c.ref_col_idx === '3' ? 'selected' : ''}>3 — P_CBVER</option>
+              <option value="4" ${c.ref_col_idx === '4' ? 'selected' : ''}>4 — P_CCVER</option>
+            </select>
+          </label>
+          <label style="font-size:0.93rem; font-weight:800; color:#334155;" data-pop-tip="對應 :SfGetVersion 第 6 參數 ChkData2（例如 SNMAC 或自訂篩選鍵值，一般留空即可）">比對參數 ChkData2（選填）
+            <input value="${_esc(c.chk_data2 || '')}" placeholder="例：SNMAC（一般留空）" oninput="bbUpdateField(${idx},'chk_data2',this.value)" class="mono" style="width:100%; margin-top:4px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; font-size:0.93rem; box-sizing:border-box;">
+          </label>
+        </div>
+      </div>
+    ` : '';
+    if (!tidHtml && !emHtml && !sfisExtraHtml) return '';
     const sm = _getAdvStepMeta(item);
     return `
       <div class="bb-step-stack" style="margin-top:26px;">
         ${_bbStepBox(sm.label, '<span class="bb-adv-badge">⚙️ 進階設定</span> 錯誤碼 TestID 與 ExecMode 失敗處理', `
           <div class="bb-adv-box" style="padding:10px 12px; gap:10px;">
+            ${sfisExtraHtml}
             ${tidHtml}
             ${emHtml}
           </div>
@@ -4441,6 +4551,25 @@
       case 'sfis_rw': {
         const hb = c.sfis_hmi_bundle;
         const hasBundle = !!(hb && Array.isArray(hb.items) && hb.items.length);
+        const sfSim = _simulateSfisExtract(c);
+        const sfSliceMode = String(c.ref_slice_mode || 'raw').toLowerCase();
+        const sfScen = String(c.sfis_scenario || '');
+        const sfPresetBtns = [
+          ['raw_mac', '單欄位直讀 (MAC1/69MO)'],
+          ['imac_12', '前12碼 iMAC'],
+          ['multi_bt', '多值分段 (BT1,sn3)'],
+          ['within_tag', '夾字取段 ([ITEM]...)'],
+          ['save_link', '寫回 SFIS (SaveLink)']
+        ];
+        const sfSliceBtns = [
+          ['raw', '整段直接存 ($變數;)'],
+          ['split', '依符號分段 (:SplitString)'],
+          ['sub', '固定長度切字 (:SubString)'],
+          ['within', '前後夾字 (:WithinString)']
+        ];
+        const addSameSfisBtn = !hasBundle
+          ? `<button type="button" class="bb-red-pill-btn" onclick="bbAddSamePhaseStep(${idx},'sfis_rw')" data-pop-tip="維持同一個 Phase 階段，自動包裝為 📦 同 Phase 群組並接續查詢下一個 SFIS 欄位">＋ 同 Phase 加查欄位</button>`
+          : '';
         return `
           <div class="bb-step-stack">
             ${hasBundle ? `
@@ -4457,11 +4586,17 @@
                 </div>
               </div>
             ` : `
-              ${_bbStepBox('STEP 1', '選擇 SFIS 讀寫動作與目標欄位', `
+              ${_bbStepBox('STEP 1', '選擇 SFIS 查詢情境與目標欄位', `
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                  <span style="font-size:0.92rem; font-weight:800; color:#475569;">常用情境：</span>
+                  ${sfPresetBtns.map(([sid, slbl]) => `
+                    <button type="button" onclick="bbSelectSfisScenario(${idx},'${sid}')" class="bb-opt-pill ${sfScen === sid ? 'active' : ''}" style="padding:5px 11px;">${slbl}</button>
+                  `).join('')}
+                </div>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">
                   <label style="font-weight:800; font-size:0.93rem;">SFIS 過站動作類型
-                    <select onchange="bbUpdateField(${idx},'rw_mode',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
-                      <option value="get_version" ${c.rw_mode === 'get_version' ? 'selected' : ''}>讀取 SFIS 欄位 (:SfGetVersion)</option>
+                    <select onchange="bbUpdateField(${idx},'rw_mode',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF;">
+                      <option value="get_version" ${(!c.rw_mode || c.rw_mode === 'get_version') ? 'selected' : ''}>讀取 SFIS 欄位 (:SfGetVersion)</option>
                       <option value="get_imac" ${c.rw_mode === 'get_imac' ? 'selected' : ''}>讀取 SFIS MAC (:SfGetiMAC)</option>
                       <option value="save_link" ${c.rw_mode === 'save_link' ? 'selected' : ''}>寫回資料至 SFIS (:SfSaveLinkData)</option>
                       <option value="scan_label" ${c.rw_mode === 'scan_label' ? 'selected' : ''}>作業員額外掃描副條碼 (ScanLabel)</option>
@@ -4469,42 +4604,83 @@
                   </label>
                   ${(c.rw_mode !== 'save_link' && c.rw_mode !== 'scan_label' && c.rw_mode !== 'get_imac') ? `
                     <label style="font-weight:800; font-size:0.93rem;">查詢表別 (Table Type)
-                      <select onchange="bbUpdateField(${idx},'table_name',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                      <select onchange="bbUpdateField(${idx},'table_name',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF;">
                         <option value="ISN_BASEINFO" ${c.table_name === 'ISN_BASEINFO' ? 'selected' : ''}>ISN_BASEINFO (MAC1 / SNA~SNG / SSN)</option>
                         <option value="ITEMINFO" ${c.table_name === 'ITEMINFO' ? 'selected' : ''}>ITEMINFO (60/80 階關聯序號)</option>
                         <option value="MOKP_SN" ${c.table_name === 'MOKP_SN' ? 'selected' : ''}>MOKP_SN (關鍵組件明細)</option>
                         <option value="GET_IVMAC_NEW" ${c.table_name === 'GET_IVMAC_NEW' ? 'selected' : ''}>GET_IVMAC_NEW (GUID/MAC1)</option>
+                        <option value="GETSN_BYRULE" ${c.table_name === 'GETSN_BYRULE' ? 'selected' : ''}>GETSN_BYRULE (Rule 取號)</option>
+                        <option value="ITEM_FEATURE_BASEINFO" ${c.table_name === 'ITEM_FEATURE_BASEINFO' ? 'selected' : ''}>ITEM_FEATURE_BASEINFO (機種特徵值)</option>
+                        <option value="ASSIGN_SSN" ${c.table_name === 'ASSIGN_SSN' ? 'selected' : ''}>ASSIGN_SSN (分配序號與工單)</option>
                       </select>
                     </label>
                   ` : ''}
                   <label style="font-weight:800; font-size:0.93rem;">欄位 / 標籤名稱
-                    <input value="${_esc(c.field_name || 'MAC1')}" oninput="bbUpdateField(${idx},'field_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    <input value="${_esc(c.field_name != null ? c.field_name : 'MAC1')}" placeholder="例: MAC1 / BT1,sn3 / 留空(*)" oninput="bbUpdateField(${idx},'field_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box; background:#FFFFFF;">
                   </label>
-                  <label style="font-weight:800; font-size:0.93rem;">存進變數 ($) / 寫回值
-                    <input value="${_esc(c.rw_mode === 'save_link' ? (c.save_value || '*(sfMAC)') : (c.var_name || 'sfMAC'))}" oninput="bbUpdateField(${idx},'${c.rw_mode === 'save_link' ? 'save_value' : 'var_name'}',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  <label style="font-weight:800; font-size:0.93rem;">${c.rw_mode === 'save_link' ? '寫回 SFIS 變數值' : '存進變數 ($)'}
+                    <input value="${_esc(c.rw_mode === 'save_link' ? (c.save_value || '*(sfMAC)') : (c.var_name || 'sfMAC'))}" oninput="bbUpdateField(${idx},'${c.rw_mode === 'save_link' ? 'save_value' : 'var_name'}',this.value); bbRefreshSfisExtractPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box; background:#FFFFFF;">
                   </label>
                 </div>
-              `)}
-              ${c.rw_mode !== 'save_link' ? _bbStepBox('STEP 2', '✂️ Ref 字串拆解與存取方式', `
-                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                  <label style="font-size:0.93rem; font-weight:800; color:#1E293B;">拆解模式：
-                    <select onchange="bbUpdateField(${idx},'ref_slice_mode',this.value,true)" style="padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
-                      <option value="raw" ${!c.ref_slice_mode || c.ref_slice_mode === 'raw' ? 'selected' : ''}>整段直接存取 ($變數;)</option>
-                      <option value="split" ${c.ref_slice_mode === 'split' ? 'selected' : ''}>依分隔符切割 (:SplitString)</option>
-                      <option value="sub" ${c.ref_slice_mode === 'sub' ? 'selected' : ''}>固定起始長度擷取 (:SubString)</option>
-                      <option value="within" ${c.ref_slice_mode === 'within' ? 'selected' : ''}>前後關鍵字夾取 (:WithinString)</option>
-                    </select>
-                  </label>
-                  ${c.ref_slice_mode === 'split' ? `
-                    <input value="${_esc(c.ref_split_sep || ',')}" placeholder="分隔符如 ," oninput="bbUpdateField(${idx},'ref_split_sep',this.value)" class="mono" style="width:90px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
-                    <input type="number" value="${_esc(c.ref_split_idx || '0')}" placeholder="第幾段" oninput="bbUpdateField(${idx},'ref_split_idx',this.value)" class="mono" style="width:76px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
-                  ` : c.ref_slice_mode === 'sub' ? `
-                    <input type="number" value="${_esc(c.ref_sub_start || '0')}" placeholder="起始" oninput="bbUpdateField(${idx},'ref_sub_start',this.value)" class="mono" style="width:78px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
-                    <input type="number" value="${_esc(c.ref_sub_len || '12')}" placeholder="長度" oninput="bbUpdateField(${idx},'ref_sub_len',this.value)" class="mono" style="width:78px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
-                  ` : c.ref_slice_mode === 'within' ? `
-                    <input value="${_esc(c.ref_left || '')}" placeholder="左界" oninput="bbUpdateField(${idx},'ref_left',this.value)" class="mono" style="width:100px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
-                    <input value="${_esc(c.ref_right || ';')}" placeholder="右界" oninput="bbUpdateField(${idx},'ref_right',this.value)" class="mono" style="width:100px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
-                  ` : ''}
+              `, { rightHtml: addSameSfisBtn })}
+              ${c.rw_mode !== 'save_link' ? _bbStepBox('STEP 2', '✂️ Ref 字串拆解與即時試算（避開 \\, 與舊版函式地雷）', `
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                  ${sfSliceBtns.map(([mVal, mLbl]) => `
+                    <button type="button" onclick="bbUpdateField(${idx},'ref_slice_mode','${mVal}',true)" class="bb-opt-pill ${sfSliceMode === mVal ? 'active' : ''}" style="padding:5px 11px;">${mLbl}</button>
+                  `).join('')}
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px;">
+                  <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:10px 12px;">
+                    <div style="font-size:0.94rem; font-weight:900; color:#1E293B; margin-bottom:6px;">1. 模擬 / 貼上 SFIS 實測回傳</div>
+                    <input value="${_esc(c.sample_sfis_reply != null ? c.sample_sfis_reply : '')}" placeholder="例：41947326;60641373 或 [ITEM2,...]001335U"
+                      oninput="bbUpdateField(${idx},'sample_sfis_reply',this.value); bbRefreshSfisExtractPreview(${idx});" class="mono"
+                      style="width:100%; padding:7px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box; font-weight:700; background:#F8FAFC;">
+                    <div style="font-size:0.86rem; color:#64748B; margin-top:6px;">常見樣本：<code>41947326;60641373</code>、<code>[ITEM2,...]SSN</code>、<code>001122334455,MAC2</code></div>
+                  </div>
+                  <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:10px 12px;">
+                    <div style="font-size:0.94rem; font-weight:900; color:#1E293B; margin-bottom:6px;">2. 切字參數與防呆規則</div>
+                    ${sfSliceMode === 'split' ? `
+                      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+                        <label style="font-size:0.90rem; font-weight:800; color:#334155;">分隔符號
+                          <input value="${_esc(c.ref_split_sep != null ? c.ref_split_sep : ',')}" placeholder="如 ; 或 ," oninput="bbUpdateField(${idx},'ref_split_sep',this.value); bbRefreshSfisExtractPreview(${idx});" class="mono" style="width:92px; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; display:block;">
+                        </label>
+                        <label style="font-size:0.90rem; font-weight:800; color:#334155;">取第幾段 (0 起算)
+                          <input type="number" min="0" value="${_esc(c.ref_split_idx || '0')}" oninput="bbUpdateField(${idx},'ref_split_idx',this.value); bbRefreshSfisExtractPreview(${idx});" class="mono" style="width:92px; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; display:block;">
+                        </label>
+                      </div>
+                      <div style="font-size:0.86rem; color:#B45309; margin-top:7px; line-height:1.45;">⚠️ 填 <code>,</code> 時保留 <code>","</code>（不轉 <code>\\,</code>）；填 <code>;</code> 時系統自動轉為 <code>"\\;"</code>。</div>
+                    ` : sfSliceMode === 'sub' ? `
+                      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+                        <label style="font-size:0.90rem; font-weight:800; color:#334155;">起始位置 (0 起算)
+                          <input type="number" min="0" value="${_esc(c.ref_sub_start || '0')}" oninput="bbUpdateField(${idx},'ref_sub_start',this.value); bbRefreshSfisExtractPreview(${idx});" class="mono" style="width:96px; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; display:block;">
+                        </label>
+                        <label style="font-size:0.90rem; font-weight:800; color:#334155;">擷取長度
+                          <input type="number" min="1" value="${_esc(c.ref_sub_len || '12')}" oninput="bbUpdateField(${idx},'ref_sub_len',this.value); bbRefreshSfisExtractPreview(${idx});" class="mono" style="width:96px; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; display:block;">
+                        </label>
+                      </div>
+                      <div style="font-size:0.86rem; color:#475569; margin-top:7px;">例：iMAC 前 12 碼採 <code>SubString,"0","12"</code>；18+0 版系統相容免用 :Trim。</div>
+                    ` : sfSliceMode === 'within' ? `
+                      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+                        <label style="font-size:0.90rem; font-weight:800; color:#334155;">左界關鍵字
+                          <input value="${_esc(c.ref_left || '')}" placeholder="例：] 或 Key=" oninput="bbUpdateField(${idx},'ref_left',this.value); bbRefreshSfisExtractPreview(${idx});" class="mono" style="width:118px; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; display:block;">
+                        </label>
+                        <label style="font-size:0.90rem; font-weight:800; color:#334155;">右界關鍵字
+                          <input value="${_esc(c.ref_right != null ? c.ref_right : ';')}" placeholder="例：; 或 ,（可留空）" oninput="bbUpdateField(${idx},'ref_right',this.value); bbRefreshSfisExtractPreview(${idx});" class="mono" style="width:118px; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; display:block;">
+                        </label>
+                      </div>
+                      <div style="font-size:0.86rem; color:#475569; margin-top:7px;">提示：若分號在參數值內，系統會自動跳脫為 <code>\\;</code>。</div>
+                    ` : `
+                      <div style="font-size:0.90rem; color:#334155; line-height:1.5;">
+                        單一純淨欄位建議直接使用 <code>$${_esc(c.var_name || 'sfMAC')};</code> 整段存入變數，不額外生成 :Trim 以維持 Centimani v1.2.1.2 相容性。
+                      </div>
+                    `}
+                  </div>
+                </div>
+                <div id="bbSfisExtractSimBox" style="margin-top:10px; background:#F8FAFC; border:1.5px solid #CBD5E1; border-radius:8px; padding:8px 12px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <span>🔍 試算結果：<b class="mono" style="background:${sfSim.ok ? '#FEF08A' : '#FEE2E2'}; color:${sfSim.ok ? '#854D0E' : '#991B1B'}; padding:1px 8px; border-radius:4px;">${_esc(sfSim.text)}</b></span>
+                    <span class="mono" style="font-size:0.90rem; color:#1E40AF; font-weight:800;">產生語法：${_esc(sfSim.expr)}</span>
+                  </div>
                 </div>
               `, { tinted: true }) : ''}
             `}
@@ -4997,7 +5173,7 @@
                   <input value="${_esc((parentGrp.config && parentGrp.config.title) || '自訂機能群組')}" oninput="bbGroupSetField(${entry.stackIdx},'title',this.value)" style="padding:3px 8px; border:1px solid #F59E0B; border-radius:5px; font-size:0.86rem; font-weight:800; min-width:155px; background:#FFFFFF;">
                 </label>
               </div>
-              <button type="button" class="bb-red-pill-btn" style="padding:3px 12px; font-size:0.90rem;" onclick="bbAddSamePhaseStep(${navIdx},'comm_cmd')" title="在這個同 Phase 群組內再接續下一道指令">＋ 指令</button>
+              <button type="button" class="bb-red-pill-btn" style="padding:3px 12px; font-size:0.90rem;" onclick="bbAddSamePhaseStep(${navIdx},'${item.kind === 'sfis_rw' ? 'sfis_rw' : 'comm_cmd'}')" title="${item.kind === 'sfis_rw' ? '在這個同 Phase 群組內再接續查詢下一個 SFIS 欄位' : '在這個同 Phase 群組內再接續下一道指令'}">${item.kind === 'sfis_rw' ? '＋ 欄位' : '＋ 指令'}</button>
             </div>
             <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
               ${chList.map((ch, ci) => `

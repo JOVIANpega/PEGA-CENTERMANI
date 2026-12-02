@@ -1091,13 +1091,19 @@ def build_workspace_from_sequence(
                     has_phase0 = True
             else:
                 rw_mode = str(cfg.get("rw_mode") or "get_version").strip().lower()
-                field_nm = str(cfg.get("field_name") or "MAC1").strip() or "MAC1"
-                out_var = _safe_var(cfg.get("var_name") or f"sf_{field_nm}", "sfField")
-                title_lbl = str(cfg.get("title") or f"SFIS {field_nm}").strip()
+                table_nm = str(cfg.get("table_name") or "ISN_BASEINFO").strip() or "ISN_BASEINFO"
+                raw_fn = cfg.get("field_name")
+                field_nm = "MAC1" if raw_fn is None else str(raw_fn).strip()
+                if not field_nm and table_nm != "ASSIGN_SSN":
+                    field_nm = "MAC1"
+                out_var = _safe_var(cfg.get("var_name") or f"sf_{field_nm or table_nm}", "sfField")
+                title_lbl = str(cfg.get("title") or f"SFIS {field_nm or table_nm}").strip()
                 ph = _alloc_phase()
                 ref_mode = str(cfg.get("ref_slice_mode") or "raw").strip().lower()
                 if ref_mode == "split":
-                    s_sep = _escape_ref_arg(cfg.get("ref_split_sep") if cfg.get("ref_split_sep") is not None else ",")
+                    raw_sep = cfg.get("ref_split_sep") if cfg.get("ref_split_sep") is not None else ","
+                    raw_sep = str(raw_sep).replace("\\,", ",")
+                    s_sep = _escape_ref_arg(raw_sep)
                     s_idx = str(cfg.get("ref_split_idx") or "0").strip() or "0"
                     sf_ref = f'${out_var}:SplitString,"{s_sep}","{s_idx}";'
                 elif ref_mode == "sub":
@@ -1151,17 +1157,18 @@ def build_workspace_from_sequence(
                         test_id="OTFX085",
                     ))
                 else:
-                    table_nm = str(cfg.get("table_name") or "ISN_BASEINFO").strip() or "ISN_BASEINFO"
+                    col_idx = str(cfg.get("ref_col_idx") or "2").strip() or "2"
+                    chk_d2 = str(cfg.get("chk_data2") or "").strip()
                     steps.append(_step(
                         phase=ph,
                         title=f"0,{title_lbl}",
-                        send=f':SfGetVersion,"*(ISN)","{table_nm}","2","{field_nm}",""',
+                        send=f':SfGetVersion,"*(ISN)","{table_nm}","{col_idx}","{field_nm}","{chk_d2}"',
                         reply="",
                         ref=sf_ref,
                         validation=f"({out_var},%len,1,64);",
                         waiting="2000",
                         exec_mode="8",
-                        description=f"SFIS#-#GetVersion ({table_nm} {field_nm})",
+                        description=f"SFIS#-#GetVersion ({table_nm} {field_nm or '*'})",
                         test_id="OTFX085",
                     ))
 
