@@ -768,7 +768,8 @@
         .bb-group-box.drag-over-card { background:#FEF3C7 !important; border-color:#2563EB !important; box-shadow:0 0 0 3px rgba(37,99,235,0.18); }
         .bb-group-inner-track { display:flex; flex-wrap:wrap; align-items:center; gap:5px; min-height:98px; padding:4px 0; }
         .bb-bottom-dock { margin-top:14px; padding-top:12px; border-top:1.5px solid #CBD5E1; display:flex; flex-direction:column; gap:10px; }
-        .bb-progress-strip { display:flex; align-items:stretch; gap:6px; overflow-x:auto; padding:8px 10px; background:#F1F5F9; border:1.5px solid #CBD5E1; border-radius:10px; }
+        .bb-progress-strip { display:flex; align-items:center; gap:5px; overflow-x:auto; padding:8px 10px; background:#F1F5F9; border:1.5px solid #CBD5E1; border-radius:10px; }
+        .bb-progress-arrow { flex-shrink:0; font-size:0.98rem; font-weight:900; color:#64748B; user-select:none; padding:0 1px; line-height:1; }
         .bb-step-pill { min-width:86px; max-width:136px; flex:1 0 auto; border-radius:8px; padding:7px 9px; border:1.5px solid #94A3B8; background:#FFFFFF; cursor:pointer; transition:all 0.18s ease; text-align:left; filter:grayscale(100%); opacity:0.65; }
         .bb-step-pill:hover { opacity:0.92; filter:grayscale(35%); background:#E2E8F0; }
         .bb-step-pill.active { filter:none !important; opacity:1 !important; transform:translateY(-2px); border:2px solid #2563EB; background:#DBEAFE; box-shadow:0 4px 12px rgba(37,99,235,0.22); }
@@ -790,13 +791,21 @@
         .bb-hmi-btn { cursor:pointer; border-radius:8px; padding:7px 12px; font-size:0.92rem; font-weight:800; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#0F172A; transition:all 0.12s ease; }
         .bb-hmi-btn:hover { background:#E0F2FE; border-color:#38BDF8; }
         .bb-hmi-btn.active { background:#2563EB; border-color:#1D4ED8; color:#FFFFFF; }
+        .bb-step-stack { display:flex; flex-direction:column; gap:26px; }
         .bb-chk-step-card { background:#FFFFFF; border:2px solid #94A3B8; border-radius:10px; overflow:hidden; box-shadow:0 2px 5px rgba(15,23,42,0.06); }
         .bb-chk-step-hdr { background:#F1F5F9; border-bottom:1.5px solid #CBD5E1; padding:8px 14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
-        .bb-chk-step-body { padding:12px 14px; display:flex; flex-direction:column; gap:9px; background:#FFFFFF; }
+        .bb-chk-step-body { padding:12px 14px; display:flex; flex-direction:column; gap:10px; background:#FFFFFF; }
         .bb-chk-step-card.is-tinted { background:#F4F7FC; border-color:#7E95B5; }
         .bb-chk-step-card.is-tinted .bb-chk-step-hdr { background:#E7EEF8; border-bottom-color:#B6C6DC; }
         .bb-chk-step-card.is-tinted .bb-chk-step-body { background:#F4F7FC; }
-        .bb-chk-step-card.is-tinted .bb-plant-pill { background:#FFFFFF; }
+        .bb-chk-step-card.is-tinted .bb-plant-pill,
+        .bb-chk-step-card.is-tinted .bb-opt-pill,
+        .bb-chk-step-card.is-tinted input:not([type=checkbox]):not([type=radio]),
+        .bb-chk-step-card.is-tinted select,
+        .bb-chk-step-card.is-tinted textarea { background:#FFFFFF; }
+        .bb-opt-pill { cursor:pointer; padding:6px 12px; border-radius:8px; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#1E293B; font-size:0.93rem; font-weight:800; transition:all 0.13s ease; display:inline-flex; align-items:center; gap:6px; }
+        .bb-opt-pill:hover { background:#E0F2FE !important; border-color:#38BDF8 !important; color:#0369A1; }
+        .bb-opt-pill.active { background:#EFF6FF !important; border:2px solid #2563EB !important; color:#1E3A8A; box-shadow:0 2px 5px rgba(37,99,235,0.12); }
         .bb-chk-step-title { display:inline-flex; align-items:center; gap:9px; font-weight:900; font-size:0.99rem; color:#0F172A; }
         .bb-chk-step-num { display:inline-flex; align-items:center; justify-content:center; padding:2px 9px; border-radius:6px; background:#1E293B; color:#FFFFFF; font-family:Consolas, monospace; font-size:0.84rem; font-weight:900; flex-shrink:0; letter-spacing:0.4px; }
         .bb-chk-step-num.s4 { background:#475569; }
@@ -2681,66 +2690,83 @@
     `;
   }
 
+  function _bbStepBox(stepLabel, titleHtml, bodyHtml, opts = {}) {
+    const cls = opts.tinted ? 'bb-chk-step-card is-tinted' : 'bb-chk-step-card';
+    const rightPart = opts.rightHtml
+      ? opts.rightHtml
+      : (opts.subtitle ? `<span style="font-size:0.88rem; color:#475569; font-weight:700;">${opts.subtitle}</span>` : '');
+    return `
+      <div class="${cls}">
+        <div class="bb-chk-step-hdr">
+          <span class="bb-chk-step-title">${stepLabel ? `<span class="bb-chk-step-num">${_esc(stepLabel)}</span>` : ''}<span>${titleHtml}</span></span>
+          ${rightPart}
+        </div>
+        <div class="bb-chk-step-body">${bodyHtml}</div>
+      </div>
+    `;
+  }
+
   function _renderQaBody(item, idx) {
     const c = item.config || {};
     const showAdv = !!BB_STATE.qaShowAdv;
     switch (item.kind) {
       case 'start':
         return `
-          <div style="display:flex; flex-direction:column; gap:12px;">
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
-              <label style="font-weight:700; font-size:0.86rem;">專案名稱 (Project)
-                <input value="${_esc(c.project || 'PEGA_NEW')}" oninput="bbUpdateField(${idx},'project',this.value)" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-weight:700; font-size:0.86rem;">測試站別 (Station)
-                <input value="${_esc(c.station || 'MB')}" oninput="bbUpdateField(${idx},'station',this.value)" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-weight:700; font-size:0.86rem;">幾槽並行測試 (DUTs)
-                <select onchange="bbUpdateField(${idx},'dut_count',parseInt(this.value,10)||1,true)" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px;">
-                  <option value="1" ${Number(c.dut_count || 1) === 1 ? 'selected' : ''}>1 槽 (單板 LOAD_1=true)</option>
-                  <option value="2" ${Number(c.dut_count) === 2 ? 'selected' : ''}>2 槽 (雙板同步)</option>
-                  <option value="4" ${Number(c.dut_count) === 4 ? 'selected' : ''}>4 槽 (四板同步)</option>
-                </select>
-              </label>
-            </div>
-            ${showAdv ? `
-              <div class="bb-adv-box">
-                <div style="font-size:0.93rem; font-weight:900; color:#312E81; margin-bottom:6px;"><span class="bb-adv-badge">⚙️ 進階設定</span><span>System.ini 開機環境預設值</span></div>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
-                  <label style="font-size:0.93rem; font-weight:800; color:#1E1B4B;">System.ini DebugMode
-                    <select onchange="bbUpdateField(${idx},'debug_mode',this.value,false)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #6366F1; border-radius:5px; background:#FFFFFF;">
-                      <option value="1" ${String(c.debug_mode ?? '1') === '1' ? 'selected' : ''}>1（工程調試免驗證簽章）</option>
-                      <option value="0" ${String(c.debug_mode) === '0' ? 'selected' : ''}>0（量產強制 Checksum 簽章）</option>
-                    </select>
-                  </label>
-                  <label style="font-size:0.93rem; font-weight:800; color:#1E1B4B;">System.ini SFIS_Enable 預設
-                    <select onchange="bbUpdateField(${idx},'sfis_enable',this.value,false)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #6366F1; border-radius:5px; background:#FFFFFF;">
-                      <option value="0" ${String(c.sfis_enable ?? '0') === '0' ? 'selected' : ''}>0（離線單機）</option>
-                      <option value="1" ${String(c.sfis_enable) === '1' ? 'selected' : ''}>1（連線產線 SFIS）</option>
-                    </select>
-                  </label>
-                </div>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '專案、站別與測槽數設定', `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                <label style="font-weight:800; font-size:0.93rem;">專案名稱 (Project)
+                  <input value="${_esc(c.project || 'PEGA_NEW')}" oninput="bbUpdateField(${idx},'project',this.value)" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">測試站別 (Station)
+                  <input value="${_esc(c.station || 'MB')}" oninput="bbUpdateField(${idx},'station',this.value)" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">幾槽並行測試 (DUTs)
+                  <select onchange="bbUpdateField(${idx},'dut_count',parseInt(this.value,10)||1,true)" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    <option value="1" ${Number(c.dut_count || 1) === 1 ? 'selected' : ''}>1 槽 (單板 LOAD_1=true)</option>
+                    <option value="2" ${Number(c.dut_count) === 2 ? 'selected' : ''}>2 槽 (雙板同步)</option>
+                    <option value="4" ${Number(c.dut_count) === 4 ? 'selected' : ''}>4 槽 (四板同步)</option>
+                  </select>
+                </label>
               </div>
-            ` : ''}
+            `, { subtitle: '決定建立測試站工作表名稱與 DUTs 欄位數量' })}
+            ${showAdv ? _bbStepBox('STEP 2', '<span class="bb-adv-badge">⚙️ 進階設定</span> System.ini 開機環境預設值', `
+              <div class="bb-adv-box" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                <label style="font-size:0.93rem; font-weight:800; color:#1E293B;">System.ini DebugMode
+                  <select onchange="bbUpdateField(${idx},'debug_mode',this.value,false)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF;">
+                    <option value="1" ${String(c.debug_mode ?? '1') === '1' ? 'selected' : ''}>1（工程調試免驗證簽章）</option>
+                    <option value="0" ${String(c.debug_mode) === '0' ? 'selected' : ''}>0（量產強制 Checksum 簽章）</option>
+                  </select>
+                </label>
+                <label style="font-size:0.93rem; font-weight:800; color:#1E293B;">System.ini SFIS_Enable 預設
+                  <select onchange="bbUpdateField(${idx},'sfis_enable',this.value,false)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF;">
+                    <option value="0" ${String(c.sfis_enable ?? '0') === '0' ? 'selected' : ''}>0（離線單機）</option>
+                    <option value="1" ${String(c.sfis_enable) === '1' ? 'selected' : ''}>1（連線產線 SFIS）</option>
+                  </select>
+                </label>
+              </div>
+            `, { tinted: true }) : ''}
           </div>
         `;
 
       case 'isn':
         return `
-          <div style="display:flex; flex-direction:column; gap:12px;">
-            <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-weight:800; font-size:0.88rem; color:#1E3A8A;">
-              <input type="checkbox" ${c.enable_scan !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'enable_scan',this.checked,true)" style="width:16px; height:16px; cursor:pointer;">
-              <span>啟用條碼槍掃描 ISN（若本工站無掃碼改由指令讀序號，請取消勾選）</span>
-            </label>
-            ${c.enable_scan !== false ? `
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '設定條碼掃描開關', `
+              <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-weight:800; font-size:0.94rem; color:#0F172A;">
+                <input type="checkbox" ${c.enable_scan !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'enable_scan',this.checked,true)" style="width:16px; height:16px; cursor:pointer;">
+                <span>啟用條碼槍掃描 ISN（若本工站無掃碼改由指令讀序號，請取消勾選）</span>
+              </label>
+            `, { subtitle: '控制 DUTs 工作表 ScanBarcode 規則' })}
+            ${c.enable_scan !== false ? _bbStepBox('STEP 2', '條碼格式規則與即時預覽', `
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px;">
-                <label style="font-weight:700; font-size:0.86rem;">條碼欄位名稱 (Name)
+                <label style="font-weight:800; font-size:0.93rem;">條碼欄位名稱 (Name)
                   <input value="${_esc(c.barcode_name || 'ISN')}" oninput="bbUpdateField(${idx},'barcode_name',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <label style="font-weight:700; font-size:0.86rem;">條碼位數 (Lengh，可留空)
+                <label style="font-weight:800; font-size:0.93rem;">條碼位數 (Length，可留空)
                   <input value="${_esc(c.isn_len ?? 3)}" placeholder="3 或留空" oninput="bbUpdateField(${idx},'isn_len',this.value.trim(),true)" class="mono" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <label style="font-weight:700; font-size:0.86rem;">字元規則 (Pattern，可留空)
+                <label style="font-weight:800; font-size:0.93rem;">字元規則 (Pattern，可留空)
                   <input value="${_esc(c.isn_pattern ?? '[0-9A-Z]')}" list="bbIsnPatList_${idx}" oninput="bbUpdateField(${idx},'isn_pattern',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   <datalist id="bbIsnPatList_${idx}">
                     <option value="[0-9A-Z]">[0-9A-Z] 大寫英數字</option>
@@ -2750,37 +2776,36 @@
                   </datalist>
                 </label>
                 <div style="display:flex; flex-direction:column; justify-content:flex-end;">
-                  <div style="font-weight:700; font-size:0.86rem; margin-bottom:4px;">ScanBarcode 預覽</div>
-                  <div class="mono" style="background:#EFF6FF; border:1.5px solid #3B82F6; color:#1E3A8A; font-weight:800; padding:7px 10px; border-radius:6px;">{${_esc(c.barcode_name || 'ISN')},${_esc(c.isn_len ?? '')},${_esc(c.isn_pattern ?? '')}}</div>
+                  <div style="font-weight:800; font-size:0.93rem; margin-bottom:4px;">ScanBarcode 預覽</div>
+                  <div class="mono" style="background:#EFF6FF; border:1.5px solid #2563EB; color:#1E3A8A; font-weight:800; padding:7px 10px; border-radius:6px;">{${_esc(c.barcode_name || 'ISN')},${_esc(c.isn_len ?? '')},${_esc(c.isn_pattern ?? '')}}</div>
                 </div>
               </div>
-            ` : `
-              <div style="background:#FFFBEB; border:1px solid #F59E0B; border-radius:8px; padding:10px 12px; font-size:0.93rem; color:#92400E;">
+            `, { tinted: true }) : _bbStepBox('STEP 2', '免掃條碼說明', `
+              <div style="font-size:0.93rem; color:#475569; font-weight:700;">
                 ℹ️ 已設為<b>免掃條碼</b>（DUTs ScanBarcode 將留空），可於後續指令積木讀取產品序號後呼叫 <code>:ShowISN</code>。
               </div>
-            `}
+            `, { tinted: true })}
           </div>
         `;
 
       case 'end':
         return `
-          <div style="display:flex; flex-direction:column; gap:12px;">
-            <div style="background:#F8FAFC; border:1.5px solid #CBD5E1; border-radius:9px; padding:12px 14px;">
-              <div style="font-weight:900; color:#0F172A; font-size:0.95rem; margin-bottom:6px;">🏁 測試流程終點與匯出選項</div>
-              <div style="font-size:0.93rem; color:#475569; margin-bottom:10px;">此護欄不可拖曳，點擊右下角「完成設定，看總覽匯出」即可檢視全部步驟並一鍵產生測試包。</div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:8px;">
-                <label style="font-size:0.93rem; font-weight:800; color:#1E3A8A;">啟動站別 (StationName)
-                  <select onchange="BB_STATE.exportOpts.station_name_mode=this.value; bbUpdateField(${idx},'confirmed',true,false)" style="width:100%; margin-top:4px; padding:6px; border:1px solid #93C5FD; border-radius:6px;">
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '🏁 測試流程終點與匯出選項', `
+              <div style="font-size:0.93rem; color:#475569;">點擊右下角「完成設定，看總覽匯出」即可檢視全部步驟並產生測試包。</div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+                <label style="font-size:0.93rem; font-weight:800; color:#0F172A;">啟動站別 (StationName)
+                  <select onchange="BB_STATE.exportOpts.station_name_mode=this.value; bbUpdateField(${idx},'confirmed',true,false)" style="width:100%; margin-top:4px; padding:7px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
                     <option value="fixed" ${BB_STATE.exportOpts.station_name_mode !== 'ask' ? 'selected' : ''}>指定站別直接啟動 (寫入站名)</option>
                     <option value="ask" ${BB_STATE.exportOpts.station_name_mode === 'ask' ? 'selected' : ''}>留空 (執行時彈窗選擇站別)</option>
                   </select>
                 </label>
-                <label style="display:flex; align-items:center; gap:8px; background:#FFFBEB; border:1px solid #F59E0B; border-radius:7px; padding:8px 10px; font-size:0.93rem; font-weight:800; color:#92400E; cursor:pointer;">
-                  <input type="checkbox" ${BB_STATE.exportOpts.no_hw_phase_pause ? 'checked' : ''} onchange="BB_STATE.exportOpts.no_hw_phase_pause=this.checked; bbUpdateField(${idx},'confirmed',true,false)">
+                <label class="bb-opt-pill ${BB_STATE.exportOpts.no_hw_phase_pause ? 'active' : ''}" style="align-self:end; padding:8px 12px;">
+                  <input type="checkbox" ${BB_STATE.exportOpts.no_hw_phase_pause ? 'checked' : ''} onchange="BB_STATE.exportOpts.no_hw_phase_pause=this.checked; bbUpdateField(${idx},'confirmed',true,true)">
                   <span>⏸️ 無硬體試跑版 (儀器先設為 Phase = -1)</span>
                 </label>
               </div>
-            </div>
+            `)}
           </div>
         `;
 
@@ -2944,9 +2969,8 @@
       case 'comm_cmd': {
         const sim = _simulateExtract(c);
         return `
-          <div style="display:flex; flex-direction:column; gap:12px;">
-            <div>
-              <div style="font-weight:800; font-size:0.87rem; margin-bottom:6px;">Q1. 選擇通訊方式：</div>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '選擇通訊方式與送出指令', `
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 ${[
                   ['uart', '🔌 UART 串口'],
@@ -2956,176 +2980,99 @@
                   ['util_cmd', '⚡ Utility.CMD (單次執行)'],
                   ['telnet', '📡 Telnet']
                 ].map(([val, lbl]) => `
-                  <button type="button" class="btn" onclick="bbUpdateField(${idx},'protocol','${val}',true)"
-                    style="padding:6px 13px; font-weight:800; font-size:0.93rem; ${c.protocol === val ? 'background:#2563EB; color:#FFFFFF; border-color:#1D4ED8;' : 'background:#F8FAFC; color:#1E293B;'} transition:background 0.14s;"
-                    onmouseenter="if('${val}'!=='${_esc(c.protocol || 'uart')}') this.style.background='#E0F2FE'"
-                    onmouseleave="if('${val}'!=='${_esc(c.protocol || 'uart')}') this.style.background='#F8FAFC'">
-                    ${lbl}
-                  </button>
+                  <button type="button" class="bb-opt-pill ${c.protocol === val ? 'active' : ''}" onclick="bbUpdateField(${idx},'protocol','${val}',true)">${lbl}</button>
                 `).join('')}
               </div>
-            </div>
-            ${c.protocol === 'util_cmd' ? `
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
-                <label style="font-weight:700; font-size:0.93rem;">測項名稱 (Title)
-                  <input value="${_esc(c.title || 'Utility CMD')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700; font-size:0.93rem;">執行檔路徑 (支援 {0})
-                  <input value="${_esc(c.cmd_exe || '{0}\\\\SPT_repeater.exe')}" oninput="bbUpdateField(${idx},'cmd_exe',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700; font-size:0.93rem;">傳入參數 (支援 *(變數))
-                  <input value="${_esc(c.cmd_args ?? '')}" oninput="bbUpdateField(${idx},'cmd_args',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700; font-size:0.93rem;">顯示視窗 / 第5參數
-                  <div style="display:flex; gap:5px; margin-top:3px;">
-                    <select onchange="bbUpdateField(${idx},'cmd_show',this.value,true)" class="mono" style="flex:1; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                      <option value="ON" ${(c.cmd_show || 'ON') === 'ON' ? 'selected' : ''}>ON</option>
-                      <option value="OFF" ${c.cmd_show === 'OFF' ? 'selected' : ''}>OFF</option>
-                      <option value="" ${c.cmd_show === '' ? 'selected' : ''}>(精簡2參數)</option>
-                    </select>
-                    <input value="${_esc(c.cmd_extra ?? '5')}" placeholder="5" oninput="bbUpdateField(${idx},'cmd_extra',this.value)" class="mono" style="width:58px; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                  </div>
-                </label>
-              </div>
-            ` : `
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px;">
-                <label style="font-weight:700; font-size:0.93rem;">測項名稱 (Title)
-                  <input value="${_esc(c.title || '')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700; font-size:0.93rem;">下達指令 (Send)
-                  <input value="${_esc(c.command || '')}" oninput="bbUpdateField(${idx},'command',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                ${c.protocol === 'uart' ? `
-                  <label style="font-weight:700; font-size:0.93rem;">COM Port (DUT_UR1)
-                    <input value="${_esc(c.port || 'COM4')}" oninput="bbUpdateField(${idx},'port',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              ${c.protocol === 'util_cmd' ? `
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+                  <label style="font-weight:800; font-size:0.93rem;">測項名稱 (Title)
+                    <input value="${_esc(c.title || 'Utility CMD')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
-                ` : (c.protocol === 'ssh' || c.protocol === 'telnet') ? `
-                  <label style="font-weight:700; font-size:0.93rem;">DUT IP / 帳號
-                    <div style="display:flex; gap:4px; margin-top:3px;">
-                      <input value="${_esc(c.dut_ip || '192.168.11.143')}" oninput="bbUpdateField(${idx},'dut_ip',this.value)" class="mono" style="flex:1.4; padding:6px; border:1px solid #94A3B8; border-radius:6px; min-width:0;">
-                      <input value="${_esc(c.ssh_user || 'root')}" oninput="bbUpdateField(${idx},'ssh_user',this.value)" class="mono" style="flex:0.8; padding:6px; border:1px solid #94A3B8; border-radius:6px; min-width:0;">
+                  <label style="font-weight:800; font-size:0.93rem;">執行檔路徑 (支援 {0})
+                    <input value="${_esc(c.cmd_exe || '{0}\\\\SPT_repeater.exe')}" oninput="bbUpdateField(${idx},'cmd_exe',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:800; font-size:0.93rem;">傳入參數 (支援 *(變數))
+                    <input value="${_esc(c.cmd_args ?? '')}" oninput="bbUpdateField(${idx},'cmd_args',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:800; font-size:0.93rem;">顯示視窗 / 第5參數
+                    <div style="display:flex; gap:5px; margin-top:3px;">
+                      <select onchange="bbUpdateField(${idx},'cmd_show',this.value,true)" class="mono" style="flex:1; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                        <option value="ON" ${(c.cmd_show || 'ON') === 'ON' ? 'selected' : ''}>ON</option>
+                        <option value="OFF" ${c.cmd_show === 'OFF' ? 'selected' : ''}>OFF</option>
+                        <option value="" ${c.cmd_show === '' ? 'selected' : ''}>(精簡2參數)</option>
+                      </select>
+                      <input value="${_esc(c.cmd_extra ?? '5')}" placeholder="5" oninput="bbUpdateField(${idx},'cmd_extra',this.value)" class="mono" style="width:58px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
                     </div>
                   </label>
-                ` : c.protocol === 'cmd' ? `
-                  <label style="font-weight:700; font-size:0.93rem;">APP 通道別名 (預設 CmdConsole)
-                    <input value="${_esc(c.app_alias || 'CmdConsole')}" list="bbAppAliasList_${idx}" oninput="bbUpdateField(${idx},'app_alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                    <datalist id="bbAppAliasList_${idx}">
-                      <option value="CmdConsole">CmdConsole</option>
-                      <option value="CmdConsole2">CmdConsole2</option>
-                      <option value="MtCmd">MtCmd (MediaTek CLI)</option>
-                      <option value="STCmd">STCmd (STM32 CLI)</option>
-                      <option value="ViCmd">ViCmd</option>
-                    </datalist>
+                </div>
+              ` : `
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px;">
+                  <label style="font-weight:800; font-size:0.93rem;">測項名稱 (Title)
+                    <input value="${_esc(c.title || '')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
-                ` : ''}
-              </div>
-            `}
-            ${showAdv ? `
-              <div class="bb-adv-box">
-                <div style="font-size:0.93rem; font-weight:900; color:#312E81; margin-bottom:6px;"><span class="bb-adv-badge">⚙️ 進階設定</span><span>通訊細項參數 / 連線動作 / Hex 與串流控制</span></div>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px;">
+                  <label style="font-weight:800; font-size:0.93rem;">下達指令 (Send)
+                    <input value="${_esc(c.command || '')}" oninput="bbUpdateField(${idx},'command',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
                   ${c.protocol === 'uart' ? `
-                    <label style="font-size:0.8rem; font-weight:700; color:#1E1B4B;">連線別名 (Alias，預設 UART)
-                      <input value="${_esc(c.alias || 'UART')}" placeholder="例 LinuxUART / LUART" oninput="bbUpdateField(${idx},'alias',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #6366F1; border-radius:5px; box-sizing:border-box; background:#FFFFFF;">
+                    <label style="font-weight:800; font-size:0.93rem;">COM Port (DUT_UR1)
+                      <input value="${_esc(c.port || 'COM4')}" oninput="bbUpdateField(${idx},'port',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                     </label>
-                    <label style="font-size:0.8rem; font-weight:700; color:#1E1B4B;">BaudRate (速率)
-                      <select onchange="bbUpdateField(${idx},'baud_rate',this.value,true)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #6366F1; border-radius:5px; background:#FFFFFF;">
-                        <option value="115200" ${(c.baud_rate || '115200') === '115200' ? 'selected' : ''}>115200</option>
-                        <option value="9600" ${c.baud_rate === '9600' ? 'selected' : ''}>9600 (Modbus/氣密)</option>
-                        <option value="19200" ${c.baud_rate === '19200' ? 'selected' : ''}>19200</option>
-                        <option value="57600" ${c.baud_rate === '57600' ? 'selected' : ''}>57600</option>
-                      </select>
+                  ` : (c.protocol === 'ssh' || c.protocol === 'telnet') ? `
+                    <label style="font-weight:800; font-size:0.93rem;">DUT IP / 帳號
+                      <div style="display:flex; gap:4px; margin-top:3px;">
+                        <input value="${_esc(c.dut_ip || '192.168.11.143')}" oninput="bbUpdateField(${idx},'dut_ip',this.value)" class="mono" style="flex:1.4; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; min-width:0;">
+                        <input value="${_esc(c.ssh_user || 'root')}" oninput="bbUpdateField(${idx},'ssh_user',this.value)" class="mono" style="flex:0.8; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; min-width:0;">
+                      </div>
                     </label>
-                    <label style="font-size:0.8rem; font-weight:700; color:#1E1B4B;">CharMode (Hex/文字)
-                      <select onchange="bbUpdateField(${idx},'char_mode',this.value,true)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #6366F1; border-radius:5px; background:#FFFFFF;">
-                        <option value="" ${!c.char_mode ? 'selected' : ''}>預設 ASCII</option>
-                        <option value="Hex" ${c.char_mode === 'Hex' ? 'selected' : ''}>Hex (自動免換行)</option>
-                        <option value="Mix" ${c.char_mode === 'Mix' ? 'selected' : ''}>Mix</option>
-                      </select>
-                    </label>
-                  ` : ''}
-                  ${c.protocol === 'cmd' ? `
-                    <label style="font-size:0.8rem; font-weight:700; color:#1E1B4B;">APP ConnectString
-                      <input value="${_esc(c.app_conn || '')}" placeholder="cmd.exe,1,5000," oninput="bbUpdateField(${idx},'app_conn',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #6366F1; border-radius:5px; box-sizing:border-box; background:#FFFFFF;">
-                    </label>
-                  ` : ''}
-                  ${c.protocol !== 'util_cmd' ? `
-                    <label style="font-size:0.8rem; font-weight:700; color:#1E1B4B;">連線動作
-                      <select onchange="bbUpdateField(${idx},'conn_action',this.value,true)" style="width:100%; margin-top:2px; padding:5px; border:1px solid #6366F1; border-radius:5px; background:#FFFFFF;">
-                        <option value="send" ${(c.conn_action || 'send') === 'send' ? 'selected' : ''}>一般送出指令</option>
-                        <option value="connect_only" ${c.conn_action === 'connect_only' ? 'selected' : ''}>僅開啟連線 (:Connect)</option>
-                        <option value="disconnect_only" ${c.conn_action === 'disconnect_only' ? 'selected' : ''}>僅關閉連線 (:Disconnect)</option>
-                      </select>
-                    </label>
-                  ` : ''}
-                  <label style="font-size:0.8rem; font-weight:700; color:#1E1B4B;">Reply 比對模式
-                    <select onchange="bbUpdateField(${idx},'reply_mode',this.value,true)" style="width:100%; margin-top:2px; padding:5px; border:1px solid #6366F1; border-radius:5px; background:#FFFFFF;">
-                      <option value="contains" ${(c.reply_mode || 'contains') === 'contains' ? 'selected' : ''}>含關鍵字 (@kw)</option>
-                      <option value="exact" ${c.reply_mode === 'exact' ? 'selected' : ''}>精確原字 (0 或 @$||@&)</option>
-                      <option value="raw" ${c.reply_mode === 'raw' ? 'selected' : ''}>空白/Raw (Hex 專用)</option>
-                    </select>
-                  </label>
-                  <label style="font-size:0.8rem; font-weight:700; color:#1E1B4B;">結尾提示符 (EndPrompt)
-                    <input value="${_esc(c.end_prompt ?? '#')}" oninput="bbUpdateField(${idx},'end_prompt',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #6366F1; border-radius:5px; box-sizing:border-box; background:#FFFFFF;">
-                  </label>
-                  <label style="font-size:0.8rem; font-weight:700; color:#1E1B4B;">超時等待 Waiting (ms)
-                    <input value="${_esc(c.waiting || '5000')}" oninput="bbUpdateField(${idx},'waiting',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #6366F1; border-radius:5px; box-sizing:border-box; background:#FFFFFF;">
-                  </label>
-                  <label style="font-size:0.8rem; font-weight:700; color:#1E1B4B;">Prompt 串流欄位 (如 !)
-                    <input value="${_esc(c.prompt || '')}" placeholder="留空或填 !" oninput="bbUpdateField(${idx},'prompt',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #6366F1; border-radius:5px; box-sizing:border-box; background:#FFFFFF;">
-                  </label>
-                  <label style="font-size:0.8rem; font-weight:700; color:#1E1B4B;">重試次數 (Retry)
-                    <input type="number" min="0" max="50" value="${_esc(c.retry || '3')}" oninput="bbUpdateField(${idx},'retry',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #6366F1; border-radius:5px; box-sizing:border-box; background:#FFFFFF;">
-                  </label>
-                  ${c.protocol !== 'util_cmd' ? `
-                    <label style="display:flex; align-items:center; gap:5px; font-size:0.90rem; font-weight:800; color:#1E1B4B; cursor:pointer; align-self:end; padding:4px 0;">
-                      <input type="checkbox" ${c.skip_connect ? 'checked' : ''} onchange="bbUpdateField(${idx},'skip_connect',this.checked,true)"> 略過 :Connect (沿用已開連線)
-                    </label>
-                    <label style="display:flex; align-items:center; gap:5px; font-size:0.90rem; font-weight:800; color:#1E1B4B; cursor:pointer; align-self:end; padding:4px 0;">
-                      <input type="checkbox" ${c.keep_open ? 'checked' : ''} onchange="bbUpdateField(${idx},'keep_open',this.checked,true)"> 不自動 :Disconnect (保持開啟)
-                    </label>
-                    <label style="display:flex; align-items:center; gap:5px; font-size:0.90rem; font-weight:800; color:#1E1B4B; cursor:pointer; align-self:end; padding:4px 0;">
-                      <input type="checkbox" ${c.skip_prompt_check ? 'checked' : ''} onchange="bbUpdateField(${idx},'skip_prompt_check',this.checked,true)"> 略過 Prompt 空換行預檢
+                  ` : c.protocol === 'cmd' ? `
+                    <label style="font-weight:800; font-size:0.93rem;">APP 通道別名 (預設 CmdConsole)
+                      <input value="${_esc(c.app_alias || 'CmdConsole')}" list="bbAppAliasList_${idx}" oninput="bbUpdateField(${idx},'app_alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                      <datalist id="bbAppAliasList_${idx}">
+                        <option value="CmdConsole">CmdConsole</option>
+                        <option value="CmdConsole2">CmdConsole2</option>
+                        <option value="MtCmd">MtCmd (MediaTek CLI)</option>
+                        <option value="STCmd">STCmd (STM32 CLI)</option>
+                        <option value="ViCmd">ViCmd</option>
+                      </datalist>
                     </label>
                   ` : ''}
                 </div>
-              </div>
-            ` : ''}
+              `}
+            `, { subtitle: '自動註冊 DUTs 連線與產生通訊腳本' })}
 
-            <div style="background:#EFF6FF; border:1.5px solid #60A5FA; border-radius:9px; padding:11px 13px;">
-              <div style="font-weight:900; font-size:0.89rem; color:#1E3A8A; margin-bottom:7px;">Q2. 怎麼檢查回傳內容？（貼上 Log 並用滑鼠「反白目標文字」，按下自動產生語法）</div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            ${_bbStepBox('STEP 2', '回傳檢查與字串擷取設定', `
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 ${[
                   ['within', '✂️ 頭尾夾字串 (WithinString)'],
                   ['split', '🪓 符號分段取第N欄 (SplitString)'],
                   ['sub', '📐 固定位置切字 (SubString)'],
                   ['reply_only', '🔎 只比對關鍵字 (PASS/OK)']
                 ].map(([em, lbl]) => `
-                  <label style="cursor:pointer; padding:4px 10px; border-radius:6px; border:1px solid ${c.extract_mode === em ? '#2563EB' : '#CBD5E1'}; background:${c.extract_mode === em ? '#DBEAFE' : '#FFFFFF'}; font-weight:800; font-size:0.93rem;">
+                  <label class="bb-opt-pill ${c.extract_mode === em ? 'active' : ''}">
                     <input type="radio" name="bbExtMode_${idx}" ${c.extract_mode === em ? 'checked' : ''} onchange="bbUpdateField(${idx},'extract_mode','${em}',true)"> ${lbl}
                   </label>
                 `).join('')}
               </div>
 
               ${c.extract_mode === 'reply_only' ? `
-                <label style="font-weight:700; font-size:0.93rem;">期待回傳要包含哪個字 (寫進 Reply)：
-                  <input value="${_esc(c.reply_keyword || 'PASS')}" oninput="bbUpdateField(${idx},'reply_keyword',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:180px; margin-left:6px; padding:5px 8px; border:1px solid #94A3B8; border-radius:5px;">
+                <label style="font-weight:800; font-size:0.93rem;">期待回傳要包含哪個字 (寫進 Reply)：
+                  <input value="${_esc(c.reply_keyword || 'PASS')}" oninput="bbUpdateField(${idx},'reply_keyword',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:180px; margin-left:6px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px;">
                 </label>
               ` : `
-                <div style="background:#FFFFFF; border:1px solid #BFDBFE; border-radius:8px; padding:9px 10px; margin-bottom:8px;">
-                  <label style="display:block; font-size:0.8rem; font-weight:800; color:#1E3A8A; margin-bottom:5px;">📋 Step 1：貼上 Console 實際吐出的整串文字，再用滑鼠「反白」想抓的那一截（例如某個 SN 或數值）：
-                    <textarea id="bbSampleLog_${idx}" rows="3" oninput="bbUpdateField(${idx},'sample_log',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px; border:1.5px solid #93C5FD; border-radius:6px; box-sizing:border-box; font-size:0.8rem;">${_esc(c.sample_log || '')}</textarea>
+                <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+                  <label style="display:block; font-size:0.92rem; font-weight:800; color:#1E293B;">📋 貼上 Console 實際吐出的整串文字，再用滑鼠「反白」想抓的那一截（例如某個 SN 或數值）：
+                    <textarea id="bbSampleLog_${idx}" rows="3" oninput="bbUpdateField(${idx},'sample_log',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box; font-size:0.92rem;">${_esc(c.sample_log || '')}</textarea>
                   </label>
-                  <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                    <input id="bbTargetTxt_${idx}" value="${_esc(item._lastTarget || '')}" placeholder="或直接在此貼入欲抓取目標片段 (例 1.0.0_release)" class="mono" style="flex:1; min-width:200px; padding:5px 8px; border:1px solid #94A3B8; border-radius:5px; font-size:0.8rem;">
-                    <button type="button" class="btn btn-primary-blue" style="padding:5px 12px; font-weight:900; font-size:0.93rem;" onclick="bbAutoInferExtract(${idx})">✨ 依反白/目標自動找擷取語法</button>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <input id="bbTargetTxt_${idx}" value="${_esc(item._lastTarget || '')}" placeholder="或直接在此貼入欲抓取目標片段 (例 1.0.0_release)" class="mono" style="flex:1; min-width:200px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; font-size:0.92rem;">
+                    <button type="button" class="bb-sfis-btn blue" style="font-weight:900;" onclick="bbAutoInferExtract(${idx})">✨ 依反白/目標自動找擷取語法</button>
                   </div>
-                  <div id="bbInferResultBox" style="margin-top:6px; display:${Array.isArray(item._extractCandidates) && item._extractCandidates.length ? 'block' : 'none'};">
+                  <div id="bbInferResultBox" style="display:${Array.isArray(item._extractCandidates) && item._extractCandidates.length ? 'block' : 'none'};">
                     ${Array.isArray(item._extractCandidates) && item._extractCandidates.length ? `
-                      <div style="font-size:0.85rem; font-weight:800; color:#0F172A; margin-bottom:4px;">💡 已針對 <code>${_esc(item._lastTarget || '')}</code> 算出 ${item._extractCandidates.length} 種擷取方案（點選切換）：</div>
-                      <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                      <div style="font-size:0.90rem; font-weight:800; color:#0F172A; margin-bottom:4px;">💡 已針對 <code>${_esc(item._lastTarget || '')}</code> 算出 ${item._extractCandidates.length} 種擷取方案（點選切換）：</div>
+                      <div style="display:flex; gap:6px; flex-wrap:wrap;">
                         ${item._extractCandidates.map((cd, ci) => `
-                          <button type="button" onclick="bbApplyInferCandidate(${idx}, ${ci})" class="mono" style="cursor:pointer; padding:4px 8px; border-radius:6px; font-size:0.93rem; font-weight:800; border:1.5px solid ${item._activeCandIdx === ci ? '#2563EB' : '#CBD5E1'}; background:${item._activeCandIdx === ci ? '#DBEAFE' : '#F8FAFC'}; color:#1E293B;">
+                          <button type="button" onclick="bbApplyInferCandidate(${idx}, ${ci})" class="bb-opt-pill mono ${item._activeCandIdx === ci ? 'active' : ''}" style="padding:4px 9px; font-size:0.90rem;">
                             ${_esc(cd.label)}
                           </button>
                         `).join('')}
@@ -3134,230 +3081,317 @@
                   </div>
                 </div>
 
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:8px;">
-                  <label style="font-size:0.8rem; font-weight:700;">存成變數名稱 ($)
-                    <input value="${_esc(c.var_name || 'DUT_FW')}" oninput="bbUpdateField(${idx},'var_name',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+                  <label style="font-size:0.93rem; font-weight:800;">存成變數名稱 ($)
+                    <input value="${_esc(c.var_name || 'DUT_FW')}" oninput="bbUpdateField(${idx},'var_name',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
-                  <label style="font-size:0.8rem; font-weight:700;">比對型態與標準值/上下限
-                    <div style="display:flex; gap:4px; margin-top:2px;">
-                      <select onchange="bbUpdateField(${idx},'val_type',this.value,true)" class="mono" style="padding:5px; border:1px solid #94A3B8; border-radius:5px;">
+                  <label style="font-size:0.93rem; font-weight:800;">比對型態與標準值/上下限
+                    <div style="display:flex; gap:4px; margin-top:3px;">
+                      <select onchange="bbUpdateField(${idx},'val_type',this.value,true)" class="mono" style="padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
                         <option value="%s" ${c.val_type === '%s' ? 'selected' : ''}>字串</option>
                         <option value="%f" ${c.val_type === '%f' ? 'selected' : ''}>小數</option>
                         <option value="%d" ${c.val_type === '%d' ? 'selected' : ''}>整數</option>
                       </select>
-                      <input value="${_esc(c.expect_min ?? '')}" placeholder="下限/目標字" oninput="bbUpdateField(${idx},'expect_min',this.value)" class="mono" style="flex:1; min-width:0; padding:5px; border:1px solid #94A3B8; border-radius:5px;">
-                      ${c.val_type !== '%s' ? `<input value="${_esc(c.expect_max ?? '')}" placeholder="上限" oninput="bbUpdateField(${idx},'expect_max',this.value)" class="mono" style="flex:1; min-width:0; padding:5px; border:1px solid #94A3B8; border-radius:5px;">` : ''}
+                      <input value="${_esc(c.expect_min ?? '')}" placeholder="下限/目標字" oninput="bbUpdateField(${idx},'expect_min',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                      ${c.val_type !== '%s' ? `<input value="${_esc(c.expect_max ?? '')}" placeholder="上限" oninput="bbUpdateField(${idx},'expect_max',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">` : ''}
                     </div>
                   </label>
                 </div>
-                ${showAdv ? `
-                  <div class="bb-adv-box" style="margin-bottom:8px;">
-                    <div style="font-size:0.8rem; font-weight:900; color:#312E81; margin-bottom:6px;"><span class="bb-adv-badge">⚙️ 進階設定</span><span>擷取邊界 / 字串正規化 / INI 門檻抽出</span></div>
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:6px;">
-                      ${c.extract_mode === 'split' ? `
-                        <label style="font-size:0.8rem; font-weight:700;">分隔符號 (例 : 或 =)
-                          <input value="${_esc(c.split_sep || ':')}" oninput="bbUpdateField(${idx},'split_sep',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                        </label>
-                        <label style="font-size:0.8rem; font-weight:700;">取第幾段 (0起算)
-                          <input type="number" value="${_esc(c.split_idx || '1')}" oninput="bbUpdateField(${idx},'split_idx',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                        </label>
-                      ` : c.extract_mode === 'sub' ? `
-                        <label style="font-size:0.8rem; font-weight:700;">起始索引 (0起算)
-                          <input type="number" value="${_esc(c.sub_start || '0')}" oninput="bbUpdateField(${idx},'sub_start',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                        </label>
-                        <label style="font-size:0.8rem; font-weight:700;">截取長度
-                          <input type="number" value="${_esc(c.sub_len || '8')}" oninput="bbUpdateField(${idx},'sub_len',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                        </label>
-                      ` : `
-                        <label style="font-size:0.8rem; font-weight:700;">左邊界關鍵字
-                          <input value="${_esc(c.left_delim ?? '')}" oninput="bbUpdateField(${idx},'left_delim',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                        </label>
-                        <label style="font-size:0.8rem; font-weight:700;">右邊界關鍵字 (例 \\n 或空白)
-                          <input value="${_esc(c.right_delim ?? '\\n')}" oninput="bbUpdateField(${idx},'right_delim',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                        </label>
-                      `}
-                    </div>
-                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:4px;">
-                      <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.8rem; font-weight:700; cursor:pointer;">
-                        <input type="checkbox" ${c.use_ini_var ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_ini_var',this.checked)"> 將目標值/上下限抽出到 Global.ini [Scripts]
-                      </label>
-                      <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.90rem; font-weight:700; cursor:pointer;"><input type="checkbox" ${c.trim ? 'checked' : ''} onchange="bbUpdateField(${idx},'trim',this.checked)"> :Trim</label>
-                      <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.90rem; font-weight:700; cursor:pointer;"><input type="checkbox" ${c.rm_mac ? 'checked' : ''} onchange="bbUpdateField(${idx},'rm_mac',this.checked)"> :rmMAC</label>
-                      <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.90rem; font-weight:700; cursor:pointer;"><input type="checkbox" ${c.up_string ? 'checked' : ''} onchange="bbUpdateField(${idx},'up_string',this.checked)"> :upString</label>
-                      <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.90rem; font-weight:700; cursor:pointer;"><input type="checkbox" ${c.rp_space ? 'checked' : ''} onchange="bbUpdateField(${idx},'rp_space',this.checked)"> :rpString去空白</label>
-                    </div>
-                    <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #CBD5E1;">
-                      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                        <span style="font-size:0.90rem; font-weight:900; color:#1E40AF;">🧬 單筆指令同時擷取多個變數（多行 Ref，如 mfg sysinfo）：</span>
-                        <button type="button" class="btn" style="padding:2px 9px; font-size:0.93rem; font-weight:800; background:#DBEAFE; border:1px solid #60A5FA;" onclick="bbCmdAddRefRow(${idx})">＋ 新增同時擷取變數</button>
-                      </div>
-                      ${(Array.isArray(c.multi_refs) && c.multi_refs.length) ? c.multi_refs.map((mr, mi) => `
-                        <div style="display:grid; grid-template-columns:110px 95px 1fr 1fr auto 28px; gap:5px; align-items:center; margin-top:4px;">
-                          <input value="${_esc(mr.var_name || '')}" placeholder="變數名" oninput="bbCmdUpdateRefRow(${idx},${mi},'var_name',this.value)" class="mono" style="padding:3px 6px; border:1px solid #94A3B8; border-radius:4px; font-size:0.93rem;">
-                          <select onchange="bbCmdUpdateRefRow(${idx},${mi},'extract_mode',this.value)" style="padding:3px; border:1px solid #94A3B8; border-radius:4px; font-size:0.93rem;">
-                            <option value="within" ${mr.extract_mode !== 'split' && mr.extract_mode !== 'sub' ? 'selected' : ''}>Within</option>
-                            <option value="split" ${mr.extract_mode === 'split' ? 'selected' : ''}>Split</option>
-                            <option value="sub" ${mr.extract_mode === 'sub' ? 'selected' : ''}>Sub</option>
-                          </select>
-                          <input value="${_esc(mr.extract_mode === 'split' ? (mr.split_sep || ':') : (mr.extract_mode === 'sub' ? (mr.sub_start || '0') : (mr.left_delim ?? '')))}" placeholder="左界/分隔/起" oninput="bbCmdUpdateRefRow(${idx},${mi},'${mr.extract_mode === 'split' ? 'split_sep' : (mr.extract_mode === 'sub' ? 'sub_start' : 'left_delim')}',this.value)" class="mono" style="padding:3px 6px; border:1px solid #94A3B8; border-radius:4px; font-size:0.93rem;">
-                          <input value="${_esc(mr.extract_mode === 'split' ? (mr.split_idx || '1') : (mr.extract_mode === 'sub' ? (mr.sub_len || '8') : (mr.right_delim ?? '\\n')))}" placeholder="右界/段數/長" oninput="bbCmdUpdateRefRow(${idx},${mi},'${mr.extract_mode === 'split' ? 'split_idx' : (mr.extract_mode === 'sub' ? 'sub_len' : 'right_delim')}',this.value)" class="mono" style="padding:3px 6px; border:1px solid #94A3B8; border-radius:4px; font-size:0.93rem;">
-                          <label style="font-size:0.93rem; font-weight:700;"><input type="checkbox" ${mr.trim ? 'checked' : ''} onchange="bbCmdUpdateRefRow(${idx},${mi},'trim',this.checked)">Trim</label>
-                          <button type="button" style="border:1px solid #FCA5A5; background:#FFF; color:#DC2626; border-radius:4px; cursor:pointer; font-weight:900;" onclick="bbCmdDelRefRow(${idx},${mi})">✕</button>
-                        </div>
-                      `).join('') : '<div style="font-size:0.93rem; color:#64748B;">（未新增多行 Ref 時，只擷取上方單一變數）</div>'}
-                    </div>
-                  </div>
-                ` : ''}
-                <div id="bbExtractSimBox" style="background:#FFFFFF; border:1px solid #93C5FD; border-radius:6px; padding:6px 10px; font-size:0.93rem;">
+
+                <div id="bbExtractSimBox" style="background:#FFFFFF; border:1.5px solid #94A3B8; border-radius:6px; padding:7px 11px; font-size:0.93rem;">
                   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                     <span>🔍 試算擷取結果：<b class="mono" style="background:#FEF08A; color:#854D0E; padding:1px 7px; border-radius:4px;">${_esc(sim.text)}</b></span>
                     <span class="mono" style="font-size:0.90rem; color:#1E40AF;">產生語法：${_esc(sim.expr)}</span>
                   </div>
                 </div>
               `}
-            </div>
+            `, { tinted: true, subtitle: '支援貼上 Log 反白自動推導 Ref 語法' })}
+
+            ${showAdv ? _bbStepBox('STEP 3', '<span class="bb-adv-badge">⚙️ 進階設定</span> 通訊控制與擷取邊界微調', `
+              <div class="bb-adv-box">
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:9px;">
+                ${c.protocol === 'uart' ? `
+                  <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">連線別名 (Alias，預設 UART)
+                    <input value="${_esc(c.alias || 'UART')}" placeholder="例 LinuxUART / LUART" oninput="bbUpdateField(${idx},'alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">BaudRate (速率)
+                    <select onchange="bbUpdateField(${idx},'baud_rate',this.value,true)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                      <option value="115200" ${(c.baud_rate || '115200') === '115200' ? 'selected' : ''}>115200</option>
+                      <option value="9600" ${c.baud_rate === '9600' ? 'selected' : ''}>9600 (Modbus/氣密)</option>
+                      <option value="19200" ${c.baud_rate === '19200' ? 'selected' : ''}>19200</option>
+                      <option value="57600" ${c.baud_rate === '57600' ? 'selected' : ''}>57600</option>
+                    </select>
+                  </label>
+                  <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">CharMode (Hex/文字)
+                    <select onchange="bbUpdateField(${idx},'char_mode',this.value,true)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                      <option value="" ${!c.char_mode ? 'selected' : ''}>預設 ASCII</option>
+                      <option value="Hex" ${c.char_mode === 'Hex' ? 'selected' : ''}>Hex (自動免換行)</option>
+                      <option value="Mix" ${c.char_mode === 'Mix' ? 'selected' : ''}>Mix</option>
+                    </select>
+                  </label>
+                ` : ''}
+                ${c.protocol === 'cmd' ? `
+                  <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">APP ConnectString
+                    <input value="${_esc(c.app_conn || '')}" placeholder="cmd.exe,1,5000," oninput="bbUpdateField(${idx},'app_conn',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                  </label>
+                ` : ''}
+                ${c.protocol !== 'util_cmd' ? `
+                  <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">連線動作
+                    <select onchange="bbUpdateField(${idx},'conn_action',this.value,true)" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                      <option value="send" ${(c.conn_action || 'send') === 'send' ? 'selected' : ''}>一般送出指令</option>
+                      <option value="connect_only" ${c.conn_action === 'connect_only' ? 'selected' : ''}>僅開啟連線 (:Connect)</option>
+                      <option value="disconnect_only" ${c.conn_action === 'disconnect_only' ? 'selected' : ''}>僅關閉連線 (:Disconnect)</option>
+                    </select>
+                  </label>
+                ` : ''}
+                <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">Reply 比對模式
+                  <select onchange="bbUpdateField(${idx},'reply_mode',this.value,true)" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                    <option value="contains" ${(c.reply_mode || 'contains') === 'contains' ? 'selected' : ''}>含關鍵字 (@kw)</option>
+                    <option value="exact" ${c.reply_mode === 'exact' ? 'selected' : ''}>精確原字 (0 或 @$||@&)</option>
+                    <option value="raw" ${c.reply_mode === 'raw' ? 'selected' : ''}>空白/Raw (Hex 專用)</option>
+                  </select>
+                </label>
+                <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">結尾提示符 (EndPrompt)
+                  <input value="${_esc(c.end_prompt ?? '#')}" oninput="bbUpdateField(${idx},'end_prompt',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">超時等待 Waiting (ms)
+                  <input value="${_esc(c.waiting || '5000')}" oninput="bbUpdateField(${idx},'waiting',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">Prompt 串流欄位 (如 !)
+                  <input value="${_esc(c.prompt || '')}" placeholder="留空或填 !" oninput="bbUpdateField(${idx},'prompt',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.92rem; font-weight:700; color:#1E293B;">重試次數 (Retry)
+                  <input type="number" min="0" max="50" value="${_esc(c.retry || '3')}" oninput="bbUpdateField(${idx},'retry',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                </label>
+              </div>
+              ${c.protocol !== 'util_cmd' ? `
+                <div style="display:flex; gap:14px; flex-wrap:wrap; padding-top:4px;">
+                  <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.92rem; font-weight:800; color:#1E293B; cursor:pointer;">
+                    <input type="checkbox" ${c.skip_connect ? 'checked' : ''} onchange="bbUpdateField(${idx},'skip_connect',this.checked,true)"> 略過 :Connect (沿用已開連線)
+                  </label>
+                  <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.92rem; font-weight:800; color:#1E293B; cursor:pointer;">
+                    <input type="checkbox" ${c.keep_open ? 'checked' : ''} onchange="bbUpdateField(${idx},'keep_open',this.checked,true)"> 不自動 :Disconnect (保持開啟)
+                  </label>
+                  <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.92rem; font-weight:800; color:#1E293B; cursor:pointer;">
+                    <input type="checkbox" ${c.skip_prompt_check ? 'checked' : ''} onchange="bbUpdateField(${idx},'skip_prompt_check',this.checked,true)"> 略過 Prompt 空換行預檢
+                  </label>
+                </div>
+              ` : ''}
+              ${c.extract_mode !== 'reply_only' ? `
+                <div style="border-top:1px dashed #CBD5E1; padding-top:9px; display:flex; flex-direction:column; gap:8px;">
+                  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:8px;">
+                    ${c.extract_mode === 'split' ? `
+                      <label style="font-size:0.92rem; font-weight:700;">分隔符號 (例 : 或 =)
+                        <input value="${_esc(c.split_sep || ':')}" oninput="bbUpdateField(${idx},'split_sep',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                      </label>
+                      <label style="font-size:0.92rem; font-weight:700;">取第幾段 (0起算)
+                        <input type="number" value="${_esc(c.split_idx || '1')}" oninput="bbUpdateField(${idx},'split_idx',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                      </label>
+                    ` : c.extract_mode === 'sub' ? `
+                      <label style="font-size:0.92rem; font-weight:700;">起始索引 (0起算)
+                        <input type="number" value="${_esc(c.sub_start || '0')}" oninput="bbUpdateField(${idx},'sub_start',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                      </label>
+                      <label style="font-size:0.92rem; font-weight:700;">截取長度
+                        <input type="number" value="${_esc(c.sub_len || '8')}" oninput="bbUpdateField(${idx},'sub_len',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                      </label>
+                    ` : `
+                      <label style="font-size:0.92rem; font-weight:700;">左邊界關鍵字
+                        <input value="${_esc(c.left_delim ?? '')}" oninput="bbUpdateField(${idx},'left_delim',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                      </label>
+                      <label style="font-size:0.92rem; font-weight:700;">右邊界關鍵字 (例 \\n 或空白)
+                        <input value="${_esc(c.right_delim ?? '\\n')}" oninput="bbUpdateField(${idx},'right_delim',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+                      </label>
+                    `}
+                  </div>
+                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                    <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.92rem; font-weight:700; cursor:pointer;">
+                      <input type="checkbox" ${c.use_ini_var ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_ini_var',this.checked)"> 將目標值/上下限抽出到 Global.ini [Scripts]
+                    </label>
+                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.92rem; font-weight:700; cursor:pointer;"><input type="checkbox" ${c.trim ? 'checked' : ''} onchange="bbUpdateField(${idx},'trim',this.checked)"> :Trim</label>
+                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.92rem; font-weight:700; cursor:pointer;"><input type="checkbox" ${c.rm_mac ? 'checked' : ''} onchange="bbUpdateField(${idx},'rm_mac',this.checked)"> :rmMAC</label>
+                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.92rem; font-weight:700; cursor:pointer;"><input type="checkbox" ${c.up_string ? 'checked' : ''} onchange="bbUpdateField(${idx},'up_string',this.checked)"> :upString</label>
+                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.92rem; font-weight:700; cursor:pointer;"><input type="checkbox" ${c.rp_space ? 'checked' : ''} onchange="bbUpdateField(${idx},'rp_space',this.checked)"> :rpString去空白</label>
+                  </div>
+                  <div style="border-top:1px dashed #CBD5E1; padding-top:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                      <span style="font-size:0.92rem; font-weight:900; color:#1E40AF;">🧬 單筆指令同時擷取多個變數（多行 Ref，如 mfg sysinfo）：</span>
+                      <button type="button" class="bb-sfis-btn blue" style="padding:3px 10px; font-size:0.92rem;" onclick="bbCmdAddRefRow(${idx})">＋ 新增同時擷取變數</button>
+                    </div>
+                    ${(Array.isArray(c.multi_refs) && c.multi_refs.length) ? c.multi_refs.map((mr, mi) => `
+                      <div style="display:grid; grid-template-columns:110px 95px 1fr 1fr auto 28px; gap:5px; align-items:center; margin-top:4px;">
+                        <input value="${_esc(mr.var_name || '')}" placeholder="變數名" oninput="bbCmdUpdateRefRow(${idx},${mi},'var_name',this.value)" class="mono" style="padding:3px 6px; border:1px solid #94A3B8; border-radius:4px; font-size:0.93rem;">
+                        <select onchange="bbCmdUpdateRefRow(${idx},${mi},'extract_mode',this.value)" style="padding:3px; border:1px solid #94A3B8; border-radius:4px; font-size:0.93rem;">
+                          <option value="within" ${mr.extract_mode !== 'split' && mr.extract_mode !== 'sub' ? 'selected' : ''}>Within</option>
+                          <option value="split" ${mr.extract_mode === 'split' ? 'selected' : ''}>Split</option>
+                          <option value="sub" ${mr.extract_mode === 'sub' ? 'selected' : ''}>Sub</option>
+                        </select>
+                        <input value="${_esc(mr.extract_mode === 'split' ? (mr.split_sep || ':') : (mr.extract_mode === 'sub' ? (mr.sub_start || '0') : (mr.left_delim ?? '')))}" placeholder="左界/分隔/起" oninput="bbCmdUpdateRefRow(${idx},${mi},'${mr.extract_mode === 'split' ? 'split_sep' : (mr.extract_mode === 'sub' ? 'sub_start' : 'left_delim')}',this.value)" class="mono" style="padding:3px 6px; border:1px solid #94A3B8; border-radius:4px; font-size:0.93rem;">
+                        <input value="${_esc(mr.extract_mode === 'split' ? (mr.split_idx || '1') : (mr.extract_mode === 'sub' ? (mr.sub_len || '8') : (mr.right_delim ?? '\\n')))}" placeholder="右界/段數/長" oninput="bbCmdUpdateRefRow(${idx},${mi},'${mr.extract_mode === 'split' ? 'split_idx' : (mr.extract_mode === 'sub' ? 'sub_len' : 'right_delim')}',this.value)" class="mono" style="padding:3px 6px; border:1px solid #94A3B8; border-radius:4px; font-size:0.93rem;">
+                        <label style="font-size:0.93rem; font-weight:700;"><input type="checkbox" ${mr.trim ? 'checked' : ''} onchange="bbCmdUpdateRefRow(${idx},${mi},'trim',this.checked)">Trim</label>
+                        <button type="button" style="border:1px solid #FCA5A5; background:#FFF; color:#DC2626; border-radius:4px; cursor:pointer; font-weight:900;" onclick="bbCmdDelRefRow(${idx},${mi})">✕</button>
+                      </div>
+                    `).join('') : '<div style="font-size:0.92rem; color:#64748B;">（未新增多行 Ref 時，只擷取上方單一變數）</div>'}
+                  </div>
+                </div>
+              ` : ''}
+              </div>
+            `) : ''}
           </div>
         `;
       }
 
       case 'delay':
         return `
-          <div style="display:flex; flex-direction:column; gap:10px;">
-            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-              <span style="font-weight:800; font-size:0.85rem;">快選時間：</span>
-              ${['500', '1000', '2000', '3000', '5000', '10000'].map(v => `
-                <button type="button" class="btn" style="padding:4px 10px; font-size:0.93rem; ${String(c.ms) === v ? 'background:#16A34A;color:#FFF;' : ''}" onclick="bbUpdateField(${idx},'ms','${v}',true)">${v} 毫秒</button>
-              `).join('')}
-            </div>
-            <div style="display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap;">
-              <label style="font-weight:700; font-size:0.93rem; width:170px;">等待毫秒 (ms)
-                <input type="number" min="1" value="${_esc(c.ms || '2000')}" oninput="bbUpdateField(${idx},'ms',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <div style="background:#DCFCE7; border:1.5px solid #4ADE80; color:#14532D; font-weight:900; font-size:0.88rem; padding:6px 12px; border-radius:6px;">
-                💡 自動解讀：<span id="bbDelayReadableHint">${_esc(_formatMsReadable(c.ms || '2000'))}</span>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '設定等待時間 (:Delay)', `
+              <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center;">
+                <span style="font-weight:800; font-size:0.93rem; color:#334155;">快選：</span>
+                ${['500', '1000', '2000', '3000', '5000', '10000'].map(v => `
+                  <button type="button" class="bb-opt-pill ${String(c.ms) === v ? 'active' : ''}" style="padding:5px 11px;" onclick="bbUpdateField(${idx},'ms','${v}',true)">${v} ms</button>
+                `).join('')}
               </div>
-              <label style="font-weight:700; font-size:0.93rem; flex:1; min-width:200px;">步驟用途說明
-                <input value="${_esc(c.note || '')}" oninput="bbUpdateField(${idx},'note',this.value)" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              <div style="display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap;">
+                <label style="font-weight:800; font-size:0.93rem; width:170px;">自訂等待毫秒 (ms)
+                  <input type="number" min="1" value="${_esc(c.ms || '2000')}" oninput="bbUpdateField(${idx},'ms',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <div style="background:#DCFCE7; border:1.5px solid #4ADE80; color:#14532D; font-weight:900; font-size:0.93rem; padding:7px 12px; border-radius:6px;">
+                  💡 自動解讀：<span id="bbDelayReadableHint">${_esc(_formatMsReadable(c.ms || '2000'))}</span>
+                </div>
+              </div>
+            `)}
+            ${_bbStepBox('STEP 2', '步驟用途備註 (Description)', `
+              <label style="font-weight:800; font-size:0.93rem;">說明文字（寫入 Excel Description 欄）
+                <input value="${_esc(c.note || '')}" oninput="bbUpdateField(${idx},'note',this.value)" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
               </label>
-            </div>
+            `, { tinted: true })}
           </div>
         `;
 
       case 'tbd_stub':
         return `
-          <div style="display:flex; flex-direction:column; gap:10px;">
-            <div style="background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:8px; padding:10px 12px; font-size:0.86rem; color:#78350F; line-height:1.5;">
-              <b>🔖 待補測項佔位 (TBD)</b>：固定僅產生 <b>1 列合法的 <code>:Delay,"10"</code></b>，並預設 <b><code>Phase = -1</code></b>（產線與本機皆自動略過，不影響 CT、不報缺指令或格式錯）。日後確定儀器後再插入取代即可。
-            </div>
-            <div style="display:flex; gap:12px; flex-wrap:wrap;">
-              <label style="font-weight:700; font-size:0.86rem; flex:1; min-width:220px;">預留測項名稱 (Title)
-                <input value="${_esc(c.title || 'TBD - 待補測項')}" oninput="bbUpdateField(${idx},'title',this.value)" placeholder="例：TBD - RF Power Meter" style="width:100%; margin-top:4px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-weight:700; font-size:0.86rem; flex:1.3; min-width:240px;">用途備註 (Description)
-                <input value="${_esc(c.note || '')}" oninput="bbUpdateField(${idx},'note',this.value)" placeholder="例：待確認儀器型號與上下限後補入" style="width:100%; margin-top:4px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-            </div>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '🔖 待補測項佔位 (TBD) 參數設定', `
+              <div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; padding:10px 12px; font-size:0.93rem; color:#334155; line-height:1.5;">
+                固定僅產生 <b>1 列合法的 <code>:Delay,"10"</code></b>，並預設 <b><code>Phase = -1</code></b>（產線與本機皆自動略過，不影響 CT、不報缺指令或格式錯）。日後確定儀器後再插入取代即可。
+              </div>
+              <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                <label style="font-weight:800; font-size:0.93rem; flex:1; min-width:220px;">預留測項名稱 (Title)
+                  <input value="${_esc(c.title || 'TBD - 待補測項')}" oninput="bbUpdateField(${idx},'title',this.value)" placeholder="例：TBD - RF Power Meter" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem; flex:1.3; min-width:240px;">用途備註 (Description)
+                  <input value="${_esc(c.note || '')}" oninput="bbUpdateField(${idx},'note',this.value)" placeholder="例：待確認儀器型號與上下限後補入" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+              </div>
+            `)}
           </div>
         `;
 
       case 'prompt_box':
         return `
-          <div style="display:flex; flex-direction:column; gap:12px;">
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              ${[
-                ['yes_no', '✅❌ YES / NO 雙按鈕判斷（點 No 判 Fail 或分支）'],
-                ['ok_only', '👍 單顆「好(OK)」提示確認'],
-                ['input', '⌨️ 彈出輸入框讓作業員刷子條碼']
-              ].map(([m, lbl]) => `
-                <label style="cursor:pointer; padding:7px 12px; border-radius:8px; border:1.5px solid ${c.prompt_mode === m ? '#D97706' : '#CBD5E1'}; background:${c.prompt_mode === m ? '#FEF3C7' : '#F8FAFC'}; font-weight:800; font-size:0.93rem;">
-                  <input type="radio" name="bbPromptM_${idx}" ${c.prompt_mode === m ? 'checked' : ''} onchange="bbUpdateField(${idx},'prompt_mode','${m}',true)"> ${lbl}
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '選擇提示視窗互動模式', `
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                ${[
+                  ['yes_no', '✅❌ YES / NO 雙按鈕判斷（點 No 判 Fail 或分支）'],
+                  ['ok_only', '👍 單顆「好(OK)」提示確認'],
+                  ['input', '⌨️ 彈出輸入框讓作業員刷子條碼']
+                ].map(([m, lbl]) => `
+                  <label class="bb-opt-pill ${c.prompt_mode === m ? 'active' : ''}">
+                    <input type="radio" name="bbPromptM_${idx}" ${c.prompt_mode === m ? 'checked' : ''} onchange="bbUpdateField(${idx},'prompt_mode','${m}',true)"> ${lbl}
+                  </label>
+                `).join('')}
+              </div>
+            `)}
+            ${_bbStepBox('STEP 2', '設定視窗文字與判斷規則', `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+                <label style="font-weight:800; font-size:0.93rem;">測項名稱 (Title)
+                  <input value="${_esc(c.title || 'Operator Check')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-              `).join('')}
-            </div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-              <label style="font-weight:700; font-size:0.93rem;">測項名稱 (Title)
-                <input value="${_esc(c.title || 'Operator Check')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-weight:700; font-size:0.93rem;">視窗上要顯示給作業員看的提示文字
-                <input value="${_esc(c.message || '')}" oninput="bbUpdateField(${idx},'message',this.value)" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-            </div>
-            ${c.prompt_mode === 'yes_no' ? `
-              <div style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:8px; padding:10px 12px; display:grid; grid-template-columns:120px 120px 1fr; gap:10px; align-items:end;">
-                <label style="font-size:0.93rem; font-weight:700;">過關按鈕文字
-                  <input value="${_esc(c.yes_label || 'Yes')}" oninput="bbUpdateField(${idx},'yes_label',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                </label>
-                <label style="font-size:0.93rem; font-weight:700;">失敗按鈕文字
-                  <input value="${_esc(c.no_label || 'No')}" oninput="bbUpdateField(${idx},'no_label',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                </label>
-                <label style="font-size:0.93rem; font-weight:700;">如果作業員點「No」怎麼辦？
-                  <select onchange="bbUpdateField(${idx},'no_policy',this.value,true)" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px;">
-                    <option value="fail" ${c.no_policy === 'fail' ? 'selected' : ''}>直接判定此測項 FAIL (ExecMode=0，產線最標準)</option>
-                    <option value="retry" ${c.no_policy === 'retry' ? 'selected' : ''}>再重試 3 次確認，仍按 No 才 FAIL (ExecMode=1)</option>
-                    <option value="branch" ${c.no_policy === 'branch' ? 'selected' : ''}>走 4:P,F 分支紀錄 PASS / FAIL 標記列</option>
-                  </select>
+                <label style="font-weight:800; font-size:0.93rem;">視窗上要顯示給作業員看的提示文字
+                  <input value="${_esc(c.message || '')}" oninput="bbUpdateField(${idx},'message',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
               </div>
-            ` : c.prompt_mode === 'input' ? `
-              <div style="display:grid; grid-template-columns:1fr 110px 110px; gap:10px;">
-                <label style="font-size:0.93rem; font-weight:700;">輸入存進變數名 ($)
-                  <input value="${_esc(c.var_name || 'ScanSub')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                </label>
-                <label style="font-size:0.93rem; font-weight:700;">最短碼數
-                  <input type="number" value="${_esc(c.min_len || '1')}" oninput="bbUpdateField(${idx},'min_len',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                </label>
-                <label style="font-size:0.93rem; font-weight:700;">最長碼數
-                  <input type="number" value="${_esc(c.max_len || '32')}" oninput="bbUpdateField(${idx},'max_len',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
-                </label>
-              </div>
-            ` : ''}
+              ${c.prompt_mode === 'yes_no' ? `
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; align-items:end; padding-top:4px;">
+                  <label style="font-size:0.93rem; font-weight:800;">過關按鈕文字
+                    <input value="${_esc(c.yes_label || 'Yes')}" oninput="bbUpdateField(${idx},'yes_label',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-size:0.93rem; font-weight:800;">失敗按鈕文字
+                    <input value="${_esc(c.no_label || 'No')}" oninput="bbUpdateField(${idx},'no_label',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-size:0.93rem; font-weight:800;">如果作業員點「No」怎麼辦？
+                    <select onchange="bbUpdateField(${idx},'no_policy',this.value,true)" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                      <option value="fail" ${c.no_policy === 'fail' ? 'selected' : ''}>直接判定此測項 FAIL (ExecMode=0，產線最標準)</option>
+                      <option value="retry" ${c.no_policy === 'retry' ? 'selected' : ''}>再重試 3 次確認，仍按 No 才 FAIL (ExecMode=1)</option>
+                      <option value="branch" ${c.no_policy === 'branch' ? 'selected' : ''}>走 4:P,F 分支紀錄 PASS / FAIL 標記列</option>
+                    </select>
+                  </label>
+                </div>
+              ` : c.prompt_mode === 'input' ? `
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; padding-top:4px;">
+                  <label style="font-size:0.93rem; font-weight:800;">輸入存進變數名 ($)
+                    <input value="${_esc(c.var_name || 'ScanSub')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-size:0.93rem; font-weight:800;">最短碼數
+                    <input type="number" value="${_esc(c.min_len || '1')}" oninput="bbUpdateField(${idx},'min_len',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-size:0.93rem; font-weight:800;">最長碼數
+                    <input type="number" value="${_esc(c.max_len || '32')}" oninput="bbUpdateField(${idx},'max_len',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                </div>
+              ` : ''}
+            `, { tinted: true })}
           </div>
         `;
 
       case 'var_check':
         return `
-          <div style="display:flex; flex-direction:column; gap:10px;">
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
-              <label style="font-weight:700; font-size:0.93rem;">要檢查的變數名稱 (免打 $)
-                <input value="${_esc(c.var_name || 'VCC_3V3')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-weight:700; font-size:0.93rem;">判斷方式
-                <select onchange="bbUpdateField(${idx},'check_mode',this.value,true)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                  <option value="limit" ${c.check_mode !== 'string' && c.check_mode !== 'validation' ? 'selected' : ''}>數值範圍 (:CheckLimit DL ~ UL)</option>
-                  <option value="string" ${c.check_mode === 'string' ? 'selected' : ''}>字串比對 (:GetVal Reply=@字)</option>
-                  <option value="validation" ${c.check_mode === 'validation' ? 'selected' : ''}>純 Validation 門檻表檢查 (:Delay,"0")</option>
-                </select>
-              </label>
-              <label style="font-weight:700; font-size:0.93rem;">測項標題 (Title)
-                <input value="${_esc(c.title || 'Check Limit')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-            </div>
-            ${c.check_mode === 'string' ? `
-              <label style="font-weight:700; font-size:0.93rem;">預期相等字串
-                <input value="${_esc(c.expect_str || 'PASS')}" oninput="bbUpdateField(${idx},'expect_str',this.value)" class="mono" style="width:220px; margin-left:6px; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-              </label>
-            ` : `
-              <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
-                <label style="font-weight:700; font-size:0.93rem;">格式
-                  <select onchange="bbUpdateField(${idx},'val_type',this.value,true)" class="mono" style="display:block; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                    <option value="%f" ${c.val_type !== '%d' && c.val_type !== '%s' ? 'selected' : ''}>%f (浮點數)</option>
-                    <option value="%d" ${c.val_type === '%d' ? 'selected' : ''}>%d (整數)</option>
-                    ${c.check_mode === 'validation' ? `<option value="%s" ${c.val_type === '%s' ? 'selected' : ''}>%s (字串)</option>` : ''}
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '指定目標變數與判斷方式', `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+                <label style="font-weight:800; font-size:0.93rem;">要檢查的變數名稱 (免打 $)
+                  <input value="${_esc(c.var_name || 'VCC_3V3')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">判斷方式
+                  <select onchange="bbUpdateField(${idx},'check_mode',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    <option value="limit" ${c.check_mode !== 'string' && c.check_mode !== 'validation' ? 'selected' : ''}>數值範圍 (:CheckLimit DL ~ UL)</option>
+                    <option value="string" ${c.check_mode === 'string' ? 'selected' : ''}>字串比對 (:GetVal Reply=@字)</option>
+                    <option value="validation" ${c.check_mode === 'validation' ? 'selected' : ''}>純 Validation 門檻表檢查 (:Delay,"0")</option>
                   </select>
                 </label>
-                <label style="font-weight:700; font-size:0.93rem;">${c.val_type === '%s' ? '預期字串' : '下限 DL'}
-                  <input value="${_esc(c.dl ?? '3.15')}" oninput="bbUpdateField(${idx},'dl',this.value)" class="mono" style="display:block; width:120px; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
+                <label style="font-weight:800; font-size:0.93rem;">測項標題 (Title)
+                  <input value="${_esc(c.title || 'Check Limit')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                ${c.val_type !== '%s' ? `
-                  <label style="font-weight:700; font-size:0.93rem;">上限 UL
-                    <input value="${_esc(c.ul ?? '3.45')}" oninput="bbUpdateField(${idx},'ul',this.value)" class="mono" style="display:block; width:120px; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                  </label>
-                ` : ''}
               </div>
-            `}
-            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.93rem; font-weight:700; cursor:pointer;">
-              <input type="checkbox" ${c.use_ini_var ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_ini_var',this.checked)"> 抽出門檻至 Global.ini [Scripts]
-            </label>
+            `)}
+            ${_bbStepBox('STEP 2', '設定合格標準與 INI 連動', `
+              ${c.check_mode === 'string' ? `
+                <label style="font-weight:800; font-size:0.93rem;">預期相等字串
+                  <input value="${_esc(c.expect_str || 'PASS')}" oninput="bbUpdateField(${idx},'expect_str',this.value)" class="mono" style="width:220px; margin-left:6px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                </label>
+              ` : `
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+                  <label style="font-weight:800; font-size:0.93rem;">格式
+                    <select onchange="bbUpdateField(${idx},'val_type',this.value,true)" class="mono" style="display:block; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                      <option value="%f" ${c.val_type !== '%d' && c.val_type !== '%s' ? 'selected' : ''}>%f (浮點數)</option>
+                      <option value="%d" ${c.val_type === '%d' ? 'selected' : ''}>%d (整數)</option>
+                      ${c.check_mode === 'validation' ? `<option value="%s" ${c.val_type === '%s' ? 'selected' : ''}>%s (字串)</option>` : ''}
+                    </select>
+                  </label>
+                  <label style="font-weight:800; font-size:0.93rem;">${c.val_type === '%s' ? '預期字串' : '下限 DL'}
+                    <input value="${_esc(c.dl ?? '3.15')}" oninput="bbUpdateField(${idx},'dl',this.value)" class="mono" style="display:block; width:120px; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                  </label>
+                  ${c.val_type !== '%s' ? `
+                    <label style="font-weight:800; font-size:0.93rem;">上限 UL
+                      <input value="${_esc(c.ul ?? '3.45')}" oninput="bbUpdateField(${idx},'ul',this.value)" class="mono" style="display:block; width:120px; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    </label>
+                  ` : ''}
+                </div>
+              `}
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.93rem; font-weight:800; cursor:pointer; color:#1E293B;">
+                <input type="checkbox" ${c.use_ini_var ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_ini_var',this.checked)"> 抽出門檻至 Global.ini [Scripts]
+              </label>
+            `, { tinted: true })}
           </div>
         `;
 
@@ -3797,135 +3831,141 @@
 
       case 'acoustic_rst':
         return `
-          <div style="background:#F0FDFA; border:1.5px solid #0D9488; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
-            <div style="font-weight:900; color:#0F766E; font-size:0.93rem;">🔊 Acoustic TrustSystem 13.0 聲學分析設定 (Sub=1 RST.dll 四段式)</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
-              <label style="font-size:0.93rem; font-weight:700;">測項標題 (Title)
-                <input value="${_esc(c.title || 'Acoustic SPL Test')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">TrustSystem Phase 名稱 (TS_Phase)
-                <input value="${_esc(c.ts_phase || 'RECMIC')}" oninput="bbUpdateField(${idx},'ts_phase',this.value)" class="mono" placeholder="例 RECMIC / SPKFR" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">ReturnData 解析工具 (.exe)
-                <input value="${_esc(c.parse_tool || 'TrustSystem_Return_Tool.exe')}" oninput="bbUpdateField(${idx},'parse_tool',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">輸出變數名稱 (免打 $)
-                <input value="${_esc(c.ret_var || 'TS_SPL')}" oninput="bbUpdateField(${idx},'ret_var',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">下限 DL (dBSPL)
-                <input value="${_esc(c.dl ?? '50.0')}" oninput="bbUpdateField(${idx},'dl',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">上限 UL (dBSPL)
-                <input value="${_esc(c.ul ?? '105.0')}" oninput="bbUpdateField(${idx},'ul',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-            </div>
-            <div style="font-size:0.93rem; color:#115E59; background:#CCFBF1; border-radius:6px; padding:6px 10px;">
-              自動產出序列：<code>:ObtainSubDevice,"RST"</code> ➔ <code>:Utility.DFile,"ReturnData.txt"</code> ➔ <code>:sDev.Goto,"*$(TS_Phase),2000"</code> ➔ <code>:sDev.TSCommand,"Start,5000"</code> ➔ <code>:sDev.TSEnd,"10000"</code> ➔ <code>:Utility.CMD</code> ➔ <code>:ReleaseSubDevice</code>（ExecMode=3）
-            </div>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '🔊 Acoustic TrustSystem 13.0 聲學分析參數 (Sub=1 RST.dll)', `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">
+                <label style="font-size:0.93rem; font-weight:800;">測項標題 (Title)
+                  <input value="${_esc(c.title || 'Acoustic SPL Test')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">TrustSystem Phase 名稱 (TS_Phase)
+                  <input value="${_esc(c.ts_phase || 'RECMIC')}" oninput="bbUpdateField(${idx},'ts_phase',this.value)" class="mono" placeholder="例 RECMIC / SPKFR" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">ReturnData 解析工具 (.exe)
+                  <input value="${_esc(c.parse_tool || 'TrustSystem_Return_Tool.exe')}" oninput="bbUpdateField(${idx},'parse_tool',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">輸出變數名稱 (免打 $)
+                  <input value="${_esc(c.ret_var || 'TS_SPL')}" oninput="bbUpdateField(${idx},'ret_var',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">下限 DL (dBSPL)
+                  <input value="${_esc(c.dl ?? '50.0')}" oninput="bbUpdateField(${idx},'dl',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">上限 UL (dBSPL)
+                  <input value="${_esc(c.ul ?? '105.0')}" oninput="bbUpdateField(${idx},'ul',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+              </div>
+              <div style="font-size:0.92rem; color:#334155; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:7px 11px;">
+                自動產出序列：<code>:ObtainSubDevice,"RST"</code> ➔ <code>:Utility.DFile,"ReturnData.txt"</code> ➔ <code>:sDev.Goto,"*$(TS_Phase),2000"</code> ➔ <code>:sDev.TSCommand,"Start,5000"</code> ➔ <code>:sDev.TSEnd,"10000"</code> ➔ <code>:Utility.CMD</code> ➔ <code>:ReleaseSubDevice</code>（ExecMode=3）
+              </div>
+            `)}
           </div>
         `;
 
       case 'psu_ps2005':
         return `
-          <div style="background:#FFFBEB; border:1.5px solid #D97706; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
-            <div style="font-weight:900; color:#92400E; font-size:0.93rem;">⚡ PSU 程控電源上電與電流量測 (PS2005 / PSS2005.dll)</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px;">
-              <label style="font-size:0.93rem; font-weight:700;">測項標題 (Title)
-                <input value="${_esc(c.title || 'PS2005 Power On')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">輸出電壓 (V)
-                <input value="${_esc(c.voltage ?? '5')}" oninput="bbUpdateField(${idx},'voltage',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">限流保護 (A)
-                <input value="${_esc(c.current ?? '4')}" oninput="bbUpdateField(${idx},'current',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">穩壓延遲 (ms)
-                <input type="number" value="${_esc(c.delay_ms ?? '1000')}" oninput="bbUpdateField(${idx},'delay_ms',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">GPIB 位址 (GPIB2005)
-                <input value="${_esc(c.gpib_addr || 'GPIB0::4::INSTR')}" oninput="bbUpdateField(${idx},'gpib_addr',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-            </div>
-            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.86rem; font-weight:800; color:#78350F;">
-              <input type="checkbox" ${c.measure_curr !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'measure_curr',this.checked,true)">
-              <span>順便量測開機電流 (:sDev.MSCurr) 並驗證上下限</span>
-            </label>
-            ${c.measure_curr !== false ? `
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
-                <label style="font-size:0.93rem; font-weight:700;">電流變數名
-                  <input value="${_esc(c.curr_var || 'bootCurr')}" oninput="bbUpdateField(${idx},'curr_var',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '⚡ PSU 程控電源上電設定 (PS2005 / PSS2005.dll)', `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px;">
+                <label style="font-size:0.93rem; font-weight:800;">測項標題 (Title)
+                  <input value="${_esc(c.title || 'PS2005 Power On')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <label style="font-size:0.93rem; font-weight:700;">下限 DL (A)
-                  <input value="${_esc(c.curr_dl ?? '0.05')}" oninput="bbUpdateField(${idx},'curr_dl',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                <label style="font-size:0.93rem; font-weight:800;">輸出電壓 (V)
+                  <input value="${_esc(c.voltage ?? '5')}" oninput="bbUpdateField(${idx},'voltage',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <label style="font-size:0.93rem; font-weight:700;">上限 UL (A)
-                  <input value="${_esc(c.curr_ul ?? '2.5')}" oninput="bbUpdateField(${idx},'curr_ul',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                <label style="font-size:0.93rem; font-weight:800;">限流保護 (A)
+                  <input value="${_esc(c.current ?? '4')}" oninput="bbUpdateField(${idx},'current',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">穩壓延遲 (ms)
+                  <input type="number" value="${_esc(c.delay_ms ?? '1000')}" oninput="bbUpdateField(${idx},'delay_ms',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">GPIB 位址 (GPIB2005)
+                  <input value="${_esc(c.gpib_addr || 'GPIB0::4::INSTR')}" oninput="bbUpdateField(${idx},'gpib_addr',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
               </div>
-            ` : ''}
+            `)}
+            ${_bbStepBox('STEP 2', '開機電流量測與上下限 (:sDev.MSCurr)', `
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.93rem; font-weight:800; color:#0F172A;">
+                <input type="checkbox" ${c.measure_curr !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'measure_curr',this.checked,true)">
+                <span>順便量測開機電流 (:sDev.MSCurr) 並驗證上下限</span>
+              </label>
+              ${c.measure_curr !== false ? `
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                  <label style="font-size:0.93rem; font-weight:800;">電流變數名
+                    <input value="${_esc(c.curr_var || 'bootCurr')}" oninput="bbUpdateField(${idx},'curr_var',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-size:0.93rem; font-weight:800;">下限 DL (A)
+                    <input value="${_esc(c.curr_dl ?? '0.05')}" oninput="bbUpdateField(${idx},'curr_dl',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-size:0.93rem; font-weight:800;">上限 UL (A)
+                    <input value="${_esc(c.curr_ul ?? '2.5')}" oninput="bbUpdateField(${idx},'curr_ul',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                </div>
+              ` : ''}
+            `, { tinted: true })}
           </div>
         `;
 
       case 'telnet_login':
         return `
-          <div style="background:#F5F3FF; border:1.5px solid #7C3AED; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
-            <div style="font-weight:900; color:#5B21B6; font-size:0.93rem;">🔌 Ziris TCP / Telnet 三步登入序列 (Port 23 · 無 SSH 機台專用)</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px;">
-              <label style="font-size:0.93rem; font-weight:700;">測項標題 (Title)
-                <input value="${_esc(c.title || 'Telnet Login')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">DUTs 連線別名 (TCP)
-                <input value="${_esc(c.conn_name || 'TCP1')}" oninput="bbUpdateField(${idx},'conn_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">待測物 IP (DUTIP_1)
-                <input value="${_esc(c.dut_ip || '192.168.11.143')}" oninput="bbUpdateField(${idx},'dut_ip',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">PC 端網卡 IP (PCIP_1)
-                <input value="${_esc(c.pc_ip || '192.168.11.3')}" oninput="bbUpdateField(${idx},'pc_ip',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">Login Prompt 等待
-                <input value="${_esc(c.login_prompt || '@Ziris login:')}" oninput="bbUpdateField(${idx},'login_prompt',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">登入帳號 / Shell 提示符
-                <div style="display:flex; gap:4px; margin-top:3px;">
-                  <input value="${_esc(c.login_user || 'root')}" oninput="bbUpdateField(${idx},'login_user',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                  <input value="${_esc(c.shell_prompt || '@#')}" oninput="bbUpdateField(${idx},'shell_prompt',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                </div>
-              </label>
-            </div>
-            <div style="font-size:0.93rem; color:#4C1D95; background:#EDE9FE; border-radius:6px; padding:6px 10px;">
-              自動產生：<code>:Connect,"TCP1"</code> ➔ <code>:Delay,"500"</code> ➔ <code>TCP1@\r\n</code> ➔ <code>TCP1@root\r\n</code>（並自動註冊 DUTs Port 23）
-            </div>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '🔌 Ziris TCP / Telnet 三步登入序列 (Port 23 · 無 SSH 機台專用)', `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+                <label style="font-size:0.93rem; font-weight:800;">測項標題 (Title)
+                  <input value="${_esc(c.title || 'Telnet Login')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">DUTs 連線別名 (TCP)
+                  <input value="${_esc(c.conn_name || 'TCP1')}" oninput="bbUpdateField(${idx},'conn_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">待測物 IP (DUTIP_1)
+                  <input value="${_esc(c.dut_ip || '192.168.11.143')}" oninput="bbUpdateField(${idx},'dut_ip',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">PC 端網卡 IP (PCIP_1)
+                  <input value="${_esc(c.pc_ip || '192.168.11.3')}" oninput="bbUpdateField(${idx},'pc_ip',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">Login Prompt 等待
+                  <input value="${_esc(c.login_prompt || '@Ziris login:')}" oninput="bbUpdateField(${idx},'login_prompt',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">登入帳號 / Shell 提示符
+                  <div style="display:flex; gap:4px; margin-top:4px;">
+                    <input value="${_esc(c.login_user || 'root')}" oninput="bbUpdateField(${idx},'login_user',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    <input value="${_esc(c.shell_prompt || '@#')}" oninput="bbUpdateField(${idx},'shell_prompt',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                  </div>
+                </label>
+              </div>
+              <div style="font-size:0.92rem; color:#334155; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:7px 11px;">
+                自動產生：<code>:Connect,"TCP1"</code> ➔ <code>:Delay,"500"</code> ➔ <code>TCP1@\r\n</code> ➔ <code>TCP1@root\r\n</code>（並自動註冊 DUTs Port 23）
+              </div>
+            `)}
           </div>
         `;
 
       case 'feasa_led':
         return `
-          <div style="background:#F5F3FF; border:1.5px solid #7C3AED; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
-            <div style="font-weight:900; color:#5B21B6; font-size:0.93rem;">💡 Feasa LED 光學主波長與亮度檢測（禁用 getallwavelength 防卡死）</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px;">
-              <label style="font-size:0.93rem; font-weight:700;">控制驅動體系
-                <select onchange="bbUpdateField(${idx},'driver_mode',this.value,true)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                  <option value="devuart" ${c.driver_mode !== 'analyser' ? 'selected' : ''}>DevUart.dll (:sDev.Send)</option>
-                  <option value="analyser" ${c.driver_mode === 'analyser' ? 'selected' : ''}>LED_analyser.dll (:Dev.CaptureAndRead)</option>
-                </select>
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">光纖通道編號 (01~20)
-                <input value="${_esc(c.channel || '01')}" oninput="bbUpdateField(${idx},'channel',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">波長下限 / 上限 (nm)
-                <div style="display:flex; gap:4px; margin-top:3px;">
-                  <input value="${_esc(c.wave_dl ?? '515')}" oninput="bbUpdateField(${idx},'wave_dl',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                  <input value="${_esc(c.wave_ul ?? '545')}" oninput="bbUpdateField(${idx},'wave_ul',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                </div>
-              </label>
-              <label style="font-size:0.93rem; font-weight:700;">亮度下限 / 上限 (Intensity)
-                <div style="display:flex; gap:4px; margin-top:3px;">
-                  <input value="${_esc(c.int_dl ?? '500')}" oninput="bbUpdateField(${idx},'int_dl',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                  <input value="${_esc(c.int_ul ?? '99999')}" oninput="bbUpdateField(${idx},'int_ul',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                </div>
-              </label>
-            </div>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '💡 Feasa LED 光學主波長與亮度檢測（禁用 getallwavelength 防卡死）', `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+                <label style="font-size:0.93rem; font-weight:800;">控制驅動體系
+                  <select onchange="bbUpdateField(${idx},'driver_mode',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    <option value="devuart" ${c.driver_mode !== 'analyser' ? 'selected' : ''}>DevUart.dll (:sDev.Send)</option>
+                    <option value="analyser" ${c.driver_mode === 'analyser' ? 'selected' : ''}>LED_analyser.dll (:Dev.CaptureAndRead)</option>
+                  </select>
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">光纖通道編號 (01~20)
+                  <input value="${_esc(c.channel || '01')}" oninput="bbUpdateField(${idx},'channel',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">波長下限 / 上限 (nm)
+                  <div style="display:flex; gap:4px; margin-top:4px;">
+                    <input value="${_esc(c.wave_dl ?? '515')}" oninput="bbUpdateField(${idx},'wave_dl',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    <input value="${_esc(c.wave_ul ?? '545')}" oninput="bbUpdateField(${idx},'wave_ul',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                  </div>
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">亮度下限 / 上限 (Intensity)
+                  <div style="display:flex; gap:4px; margin-top:4px;">
+                    <input value="${_esc(c.int_dl ?? '500')}" oninput="bbUpdateField(${idx},'int_dl',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    <input value="${_esc(c.int_ul ?? '99999')}" oninput="bbUpdateField(${idx},'int_ul',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                  </div>
+                </label>
+              </div>
+            `)}
           </div>
         `;
 
@@ -3939,31 +3979,33 @@
 
       case 'fixture':
         return `
-          <div style="display:flex; flex-direction:column; gap:10px;">
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              ${[
-                ['none', '🚫 此站沒有治具（略過不產生治具步驟）'],
-                ['pneumatic', '🤖 氣動治具 COM Port (UARTF)'],
-                ['ipower', '🔌 iPower 電源控制上電']
-              ].map(([m, lbl]) => `
-                <label style="cursor:pointer; padding:7px 12px; border-radius:8px; border:1.5px solid ${c.fixture_type === m ? '#2563EB' : '#CBD5E1'}; background:${c.fixture_type === m ? '#EFF6FF' : '#F8FAFC'}; font-weight:800; font-size:0.93rem;">
-                  <input type="radio" name="bbFx_${idx}" ${c.fixture_type === m ? 'checked' : ''} onchange="bbUpdateField(${idx},'fixture_type','${m}',true)"> ${lbl}
-                </label>
-              `).join('')}
-            </div>
-            ${c.fixture_type !== 'none' ? `
-              <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '選擇治具控制類型', `
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                ${[
+                  ['none', '🚫 此站沒有治具（略過不產生治具步驟）'],
+                  ['pneumatic', '🤖 氣動治具 COM Port (UARTF)'],
+                  ['ipower', '🔌 iPower 電源控制上電']
+                ].map(([m, lbl]) => `
+                  <label class="bb-opt-pill ${c.fixture_type === m ? 'active' : ''}">
+                    <input type="radio" name="bbFx_${idx}" ${c.fixture_type === m ? 'checked' : ''} onchange="bbUpdateField(${idx},'fixture_type','${m}',true)"> ${lbl}
+                  </label>
+                `).join('')}
+              </div>
+            `)}
+            ${c.fixture_type !== 'none' ? _bbStepBox('STEP 2', '治具埠號與動作穩定時間', `
+              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
                 ${c.fixture_type === 'pneumatic' ? `
-                  <label style="font-size:0.93rem; font-weight:700;">治具 COM Port (PCUART_fixture_1)
-                    <input value="${_esc(c.com_port || 'COM8')}" oninput="bbUpdateField(${idx},'com_port',this.value)" class="mono" style="display:block; width:130px; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
+                  <label style="font-size:0.93rem; font-weight:800;">治具 COM Port (PCUART_fixture_1)
+                    <input value="${_esc(c.com_port || 'COM8')}" oninput="bbUpdateField(${idx},'com_port',this.value)" class="mono" style="display:block; width:140px; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
                   </label>
                 ` : ''}
-                <label style="font-size:0.93rem; font-weight:700;">動作後等待毫秒 (ms)
-                  <input type="number" value="${_esc(c.delay_ms || '3000')}" oninput="bbUpdateField(${idx},'delay_ms',this.value,true)" class="mono" style="display:block; width:140px; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
+                <label style="font-size:0.93rem; font-weight:800;">動作後等待毫秒 (ms)
+                  <input type="number" value="${_esc(c.delay_ms || '3000')}" oninput="bbUpdateField(${idx},'delay_ms',this.value,true)" class="mono" style="display:block; width:140px; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
                 </label>
-                <span style="font-size:0.93rem; font-weight:800; color:#15803D;">(${_esc(_formatMsReadable(c.delay_ms || '3000'))})</span>
+                <span style="font-size:0.93rem; font-weight:800; color:#15803D; padding-bottom:6px;">(${_esc(_formatMsReadable(c.delay_ms || '3000'))})</span>
               </div>
-            ` : ''}
+            `, { tinted: true }) : ''}
           </div>
         `;
 
@@ -3971,7 +4013,7 @@
         const hb = c.sfis_hmi_bundle;
         const hasBundle = !!(hb && Array.isArray(hb.items) && hb.items.length);
         return `
-          <div style="display:flex; flex-direction:column; gap:10px;">
+          <div class="bb-step-stack">
             ${hasBundle ? `
               <div style="background:#EEF2FF; border:1.5px solid #818CF8; border-radius:8px; padding:10px 12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
@@ -3986,36 +4028,38 @@
                 </div>
               </div>
             ` : `
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
-                <label style="font-weight:700; font-size:0.93rem;">SFIS 過站動作類型
-                  <select onchange="bbUpdateField(${idx},'rw_mode',this.value,true)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                    <option value="get_version" ${c.rw_mode === 'get_version' ? 'selected' : ''}>讀取 SFIS 欄位 (:SfGetVersion)</option>
-                    <option value="get_imac" ${c.rw_mode === 'get_imac' ? 'selected' : ''}>讀取 SFIS MAC (:SfGetiMAC)</option>
-                    <option value="save_link" ${c.rw_mode === 'save_link' ? 'selected' : ''}>寫回資料至 SFIS (:SfSaveLinkData)</option>
-                    <option value="scan_label" ${c.rw_mode === 'scan_label' ? 'selected' : ''}>作業員額外掃描副條碼 (ScanLabel)</option>
-                  </select>
-                </label>
-                ${(c.rw_mode !== 'save_link' && c.rw_mode !== 'scan_label' && c.rw_mode !== 'get_imac') ? `
-                  <label style="font-weight:700; font-size:0.93rem;">查詢表別 (Table Type)
-                    <select onchange="bbUpdateField(${idx},'table_name',this.value)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                      <option value="ISN_BASEINFO" ${c.table_name === 'ISN_BASEINFO' ? 'selected' : ''}>ISN_BASEINFO (MAC1 / SNA~SNG / SSN)</option>
-                      <option value="ITEMINFO" ${c.table_name === 'ITEMINFO' ? 'selected' : ''}>ITEMINFO (60/80 階關聯序號)</option>
-                      <option value="MOKP_SN" ${c.table_name === 'MOKP_SN' ? 'selected' : ''}>MOKP_SN (關鍵組件明細)</option>
-                      <option value="GET_IVMAC_NEW" ${c.table_name === 'GET_IVMAC_NEW' ? 'selected' : ''}>GET_IVMAC_NEW (GUID/MAC1)</option>
+              ${_bbStepBox('STEP 1', '選擇 SFIS 讀寫動作與目標欄位', `
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">
+                  <label style="font-weight:800; font-size:0.93rem;">SFIS 過站動作類型
+                    <select onchange="bbUpdateField(${idx},'rw_mode',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                      <option value="get_version" ${c.rw_mode === 'get_version' ? 'selected' : ''}>讀取 SFIS 欄位 (:SfGetVersion)</option>
+                      <option value="get_imac" ${c.rw_mode === 'get_imac' ? 'selected' : ''}>讀取 SFIS MAC (:SfGetiMAC)</option>
+                      <option value="save_link" ${c.rw_mode === 'save_link' ? 'selected' : ''}>寫回資料至 SFIS (:SfSaveLinkData)</option>
+                      <option value="scan_label" ${c.rw_mode === 'scan_label' ? 'selected' : ''}>作業員額外掃描副條碼 (ScanLabel)</option>
                     </select>
                   </label>
-                ` : ''}
-                <label style="font-weight:700; font-size:0.93rem;">欄位 / 標籤名稱
-                  <input value="${_esc(c.field_name || 'MAC1')}" oninput="bbUpdateField(${idx},'field_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700; font-size:0.93rem;">存進變數 ($) / 寫回值
-                  <input value="${_esc(c.rw_mode === 'save_link' ? (c.save_value || '*(sfMAC)') : (c.var_name || 'sfMAC'))}" oninput="bbUpdateField(${idx},'${c.rw_mode === 'save_link' ? 'save_value' : 'var_name'}',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-              </div>
-              ${c.rw_mode !== 'save_link' ? `
-                <div style="background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:8px; padding:8px 10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                  <label style="font-size:0.8rem; font-weight:800; color:#334155;">✂️ Ref 字串拆解：
-                    <select onchange="bbUpdateField(${idx},'ref_slice_mode',this.value,true)" style="padding:4px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                  ${(c.rw_mode !== 'save_link' && c.rw_mode !== 'scan_label' && c.rw_mode !== 'get_imac') ? `
+                    <label style="font-weight:800; font-size:0.93rem;">查詢表別 (Table Type)
+                      <select onchange="bbUpdateField(${idx},'table_name',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                        <option value="ISN_BASEINFO" ${c.table_name === 'ISN_BASEINFO' ? 'selected' : ''}>ISN_BASEINFO (MAC1 / SNA~SNG / SSN)</option>
+                        <option value="ITEMINFO" ${c.table_name === 'ITEMINFO' ? 'selected' : ''}>ITEMINFO (60/80 階關聯序號)</option>
+                        <option value="MOKP_SN" ${c.table_name === 'MOKP_SN' ? 'selected' : ''}>MOKP_SN (關鍵組件明細)</option>
+                        <option value="GET_IVMAC_NEW" ${c.table_name === 'GET_IVMAC_NEW' ? 'selected' : ''}>GET_IVMAC_NEW (GUID/MAC1)</option>
+                      </select>
+                    </label>
+                  ` : ''}
+                  <label style="font-weight:800; font-size:0.93rem;">欄位 / 標籤名稱
+                    <input value="${_esc(c.field_name || 'MAC1')}" oninput="bbUpdateField(${idx},'field_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:800; font-size:0.93rem;">存進變數 ($) / 寫回值
+                    <input value="${_esc(c.rw_mode === 'save_link' ? (c.save_value || '*(sfMAC)') : (c.var_name || 'sfMAC'))}" oninput="bbUpdateField(${idx},'${c.rw_mode === 'save_link' ? 'save_value' : 'var_name'}',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                </div>
+              `)}
+              ${c.rw_mode !== 'save_link' ? _bbStepBox('STEP 2', '✂️ Ref 字串拆解與存取方式', `
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                  <label style="font-size:0.93rem; font-weight:800; color:#1E293B;">拆解模式：
+                    <select onchange="bbUpdateField(${idx},'ref_slice_mode',this.value,true)" style="padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
                       <option value="raw" ${!c.ref_slice_mode || c.ref_slice_mode === 'raw' ? 'selected' : ''}>整段直接存取 ($變數;)</option>
                       <option value="split" ${c.ref_slice_mode === 'split' ? 'selected' : ''}>依分隔符切割 (:SplitString)</option>
                       <option value="sub" ${c.ref_slice_mode === 'sub' ? 'selected' : ''}>固定起始長度擷取 (:SubString)</option>
@@ -4023,17 +4067,17 @@
                     </select>
                   </label>
                   ${c.ref_slice_mode === 'split' ? `
-                    <input value="${_esc(c.ref_split_sep || ',')}" placeholder="分隔符如 ," oninput="bbUpdateField(${idx},'ref_split_sep',this.value)" class="mono" style="width:80px; padding:4px; border:1px solid #94A3B8; border-radius:4px;">
-                    <input type="number" value="${_esc(c.ref_split_idx || '0')}" placeholder="第幾段" oninput="bbUpdateField(${idx},'ref_split_idx',this.value)" class="mono" style="width:64px; padding:4px; border:1px solid #94A3B8; border-radius:4px;">
+                    <input value="${_esc(c.ref_split_sep || ',')}" placeholder="分隔符如 ," oninput="bbUpdateField(${idx},'ref_split_sep',this.value)" class="mono" style="width:90px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    <input type="number" value="${_esc(c.ref_split_idx || '0')}" placeholder="第幾段" oninput="bbUpdateField(${idx},'ref_split_idx',this.value)" class="mono" style="width:76px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
                   ` : c.ref_slice_mode === 'sub' ? `
-                    <input type="number" value="${_esc(c.ref_sub_start || '0')}" placeholder="起始" oninput="bbUpdateField(${idx},'ref_sub_start',this.value)" class="mono" style="width:70px; padding:4px; border:1px solid #94A3B8; border-radius:4px;">
-                    <input type="number" value="${_esc(c.ref_sub_len || '12')}" placeholder="長度" oninput="bbUpdateField(${idx},'ref_sub_len',this.value)" class="mono" style="width:70px; padding:4px; border:1px solid #94A3B8; border-radius:4px;">
+                    <input type="number" value="${_esc(c.ref_sub_start || '0')}" placeholder="起始" oninput="bbUpdateField(${idx},'ref_sub_start',this.value)" class="mono" style="width:78px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    <input type="number" value="${_esc(c.ref_sub_len || '12')}" placeholder="長度" oninput="bbUpdateField(${idx},'ref_sub_len',this.value)" class="mono" style="width:78px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
                   ` : c.ref_slice_mode === 'within' ? `
-                    <input value="${_esc(c.ref_left || '')}" placeholder="左界" oninput="bbUpdateField(${idx},'ref_left',this.value)" class="mono" style="width:90px; padding:4px; border:1px solid #94A3B8; border-radius:4px;">
-                    <input value="${_esc(c.ref_right || ';')}" placeholder="右界" oninput="bbUpdateField(${idx},'ref_right',this.value)" class="mono" style="width:90px; padding:4px; border:1px solid #94A3B8; border-radius:4px;">
+                    <input value="${_esc(c.ref_left || '')}" placeholder="左界" oninput="bbUpdateField(${idx},'ref_left',this.value)" class="mono" style="width:100px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    <input value="${_esc(c.ref_right || ';')}" placeholder="右界" oninput="bbUpdateField(${idx},'ref_right',this.value)" class="mono" style="width:100px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
                   ` : ''}
                 </div>
-              ` : ''}
+              `, { tinted: true }) : ''}
             `}
           </div>
         `;
@@ -4041,98 +4085,118 @@
 
       case 'python':
         return `
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
-            <label style="font-weight:700; font-size:0.93rem;">Python 資料夾路徑 (PythonPath)
-              <input value="${_esc(c.python_path || 'D:\\PythonScript')}" oninput="bbUpdateField(${idx},'python_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
-            <label style="font-weight:700; font-size:0.93rem;">腳本檔名 (.py)
-              <input value="${_esc(c.script_name || 'my_test.py')}" oninput="bbUpdateField(${idx},'script_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
-            <label style="font-weight:700; font-size:0.93rem;">輸出前綴字 (擷取用)
-              <input value="${_esc(c.result_prefix || 'RESULT=')}" oninput="bbUpdateField(${idx},'result_prefix',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
-            <div style="display:flex; gap:6px;">
-              <label style="flex:1; font-weight:700; font-size:0.93rem;">下限
-                <input value="${_esc(c.min_val ?? '0.0')}" oninput="bbUpdateField(${idx},'min_val',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="flex:1; font-weight:700; font-size:0.93rem;">上限
-                <input value="${_esc(c.max_val ?? '100.0')}" oninput="bbUpdateField(${idx},'max_val',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-            </div>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '🐍 外部 Python 腳本呼叫與結果門檻', `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+                <label style="font-weight:800; font-size:0.93rem;">Python 資料夾路徑 (PythonPath)
+                  <input value="${_esc(c.python_path || 'D:\\PythonScript')}" oninput="bbUpdateField(${idx},'python_path',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">腳本檔名 (.py)
+                  <input value="${_esc(c.script_name || 'my_test.py')}" oninput="bbUpdateField(${idx},'script_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">輸出前綴字 (擷取用)
+                  <input value="${_esc(c.result_prefix || 'RESULT=')}" oninput="bbUpdateField(${idx},'result_prefix',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <div style="display:flex; gap:6px;">
+                  <label style="flex:1; font-weight:800; font-size:0.93rem;">下限
+                    <input value="${_esc(c.min_val ?? '0.0')}" oninput="bbUpdateField(${idx},'min_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="flex:1; font-weight:800; font-size:0.93rem;">上限
+                    <input value="${_esc(c.max_val ?? '100.0')}" oninput="bbUpdateField(${idx},'max_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                </div>
+              </div>
+            `)}
           </div>
         `;
 
       case 'ping':
         return `
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
-            <label style="font-weight:700; font-size:0.93rem;">待測物 IP (DUTIP_1)
-              <input value="${_esc(c.dut_ip || '192.168.11.143')}" oninput="bbUpdateField(${idx},'dut_ip',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
-            <label style="font-weight:700; font-size:0.93rem;">電腦網卡 IP (PCIP_1)
-              <input value="${_esc(c.pc_ip || '192.168.11.3')}" oninput="bbUpdateField(${idx},'pc_ip',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
-            <label style="font-weight:700; font-size:0.93rem;">超時 (ms)
-              <input type="number" value="${_esc(c.timeout_ms || '5000')}" oninput="bbUpdateField(${idx},'timeout_ms',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '🌐 網路連通性 Ping 參數 (:Utility.Ping)', `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+                <label style="font-weight:800; font-size:0.93rem;">待測物 IP (DUTIP_1)
+                  <input value="${_esc(c.dut_ip || '192.168.11.143')}" oninput="bbUpdateField(${idx},'dut_ip',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">電腦網卡 IP (PCIP_1)
+                  <input value="${_esc(c.pc_ip || '192.168.11.3')}" oninput="bbUpdateField(${idx},'pc_ip',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">超時 (ms)
+                  <input type="number" value="${_esc(c.timeout_ms || '5000')}" oninput="bbUpdateField(${idx},'timeout_ms',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+              </div>
+            `)}
           </div>
         `;
 
       case 'ext_file':
         return `
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
-            <label style="font-weight:700; font-size:0.93rem;">檔案類型
-              <select onchange="bbUpdateField(${idx},'file_mode',this.value,true)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                <option value="rini" ${c.file_mode !== 'rtxt' ? 'selected' : ''}>讀取 .ini 欄位 (:Utility.Rini)</option>
-                <option value="rtxt" ${c.file_mode === 'rtxt' ? 'selected' : ''}>讀取 .txt 文字 (:Utility.Rtxt)</option>
-              </select>
-            </label>
-            <label style="font-weight:700; font-size:0.93rem;">檔案路徑
-              <input value="${_esc(c.file_path || '.\\\\System\\\\config.ini')}" oninput="bbUpdateField(${idx},'file_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
-            ${c.file_mode !== 'rtxt' ? `
-              <label style="font-weight:700; font-size:0.93rem;">INI Section / Key
-                <div style="display:flex; gap:4px; margin-top:3px;">
-                  <input value="${_esc(c.section || 'Scripts')}" oninput="bbUpdateField(${idx},'section',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                  <input value="${_esc(c.key || 'TargetKey')}" oninput="bbUpdateField(${idx},'key',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1px solid #94A3B8; border-radius:6px;">
-                </div>
-              </label>
-            ` : ''}
-            <label style="font-weight:700; font-size:0.93rem;">存進變數 ($)
-              <input value="${_esc(c.var_name || 'gExtVal')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '📄 讀取外部設定檔 (.ini / .txt) 並寫入變數', `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+                <label style="font-weight:800; font-size:0.93rem;">檔案類型
+                  <select onchange="bbUpdateField(${idx},'file_mode',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    <option value="rini" ${c.file_mode !== 'rtxt' ? 'selected' : ''}>讀取 .ini 欄位 (:Utility.Rini)</option>
+                    <option value="rtxt" ${c.file_mode === 'rtxt' ? 'selected' : ''}>讀取 .txt 文字 (:Utility.Rtxt)</option>
+                  </select>
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">檔案路徑
+                  <input value="${_esc(c.file_path || '.\\\\System\\\\config.ini')}" oninput="bbUpdateField(${idx},'file_path',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                ${c.file_mode !== 'rtxt' ? `
+                  <label style="font-weight:800; font-size:0.93rem;">INI Section / Key
+                    <div style="display:flex; gap:4px; margin-top:4px;">
+                      <input value="${_esc(c.section || 'Scripts')}" oninput="bbUpdateField(${idx},'section',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                      <input value="${_esc(c.key || 'TargetKey')}" oninput="bbUpdateField(${idx},'key',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    </div>
+                  </label>
+                ` : ''}
+                <label style="font-weight:800; font-size:0.93rem;">存進變數 ($)
+                  <input value="${_esc(c.var_name || 'gExtVal')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+              </div>
+            `)}
           </div>
         `;
 
       case 'set_val':
         return `
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
-            <label style="font-weight:700; font-size:0.93rem;">變數名稱 (會產生 :SetVal,"$變數")
-              <input value="${_esc(c.var_name || 'gTag')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
-            <label style="font-weight:700; font-size:0.93rem;">設定數值或組合公式 (支援 *(ISN) / *(MAC1))
-              <input value="${_esc(c.value_expr || '*(ISN)')}" oninput="bbUpdateField(${idx},'value_expr',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
-            <label style="font-weight:700; font-size:0.93rem;">測項標題 (Title)
-              <input value="${_esc(c.title || 'Set Variable Value')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '📝 設定固定或組合變數 (:SetVal)', `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
+                <label style="font-weight:800; font-size:0.93rem;">變數名稱 (會產生 :SetVal,"$變數")
+                  <input value="${_esc(c.var_name || 'gTag')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">設定數值或組合公式 (支援 *(ISN) / *(MAC1))
+                  <input value="${_esc(c.value_expr || '*(ISN)')}" oninput="bbUpdateField(${idx},'value_expr',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">測項標題 (Title)
+                  <input value="${_esc(c.title || 'Set Variable Value')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+              </div>
+            `)}
           </div>
         `;
 
       case 'add_attr':
         return `
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
-            <label style="font-weight:700; font-size:0.93rem;">目標連線物件 (如 UART)
-              <input value="${_esc(c.target || 'UART')}" oninput="bbUpdateField(${idx},'target',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
-            <label style="font-weight:700; font-size:0.93rem;">屬性欄位 (如 COM / BaudRate)
-              <input value="${_esc(c.attr_key || 'COM')}" oninput="bbUpdateField(${idx},'attr_key',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
-            <label style="font-weight:700; font-size:0.93rem;">屬性值 (例 *(comPort))
-              <input value="${_esc(c.attr_val || '*(comPort)')}" oninput="bbUpdateField(${idx},'attr_val',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
-            <label style="font-weight:700; font-size:0.93rem;">測項標題 (Title)
-              <input value="${_esc(c.title || 'Bind Dynamic Attribute')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-            </label>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '🔧 動態綁定連線屬性 (:AddAttr)', `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+                <label style="font-weight:800; font-size:0.93rem;">目標連線物件 (如 UART)
+                  <input value="${_esc(c.target || 'UART')}" oninput="bbUpdateField(${idx},'target',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">屬性欄位 (如 COM / BaudRate)
+                  <input value="${_esc(c.attr_key || 'COM')}" oninput="bbUpdateField(${idx},'attr_key',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">屬性值 (例 *(comPort))
+                  <input value="${_esc(c.attr_val || '*(comPort)')}" oninput="bbUpdateField(${idx},'attr_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">測項標題 (Title)
+                  <input value="${_esc(c.title || 'Bind Dynamic Attribute')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+              </div>
+            `)}
           </div>
         `;
 
@@ -4140,30 +4204,33 @@
         const preVars = _collectPrecedingVars(idx);
         const rows = (Array.isArray(c.items) && c.items.length) ? c.items : [{ field: 'SN1', var_name: (preVars[0] && preVars[0].name) || 'DUT_FW' }];
         return `
-          <div style="display:flex; flex-direction:column; gap:10px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-              <label style="font-weight:700; font-size:0.85rem; flex:1; min-width:200px;">上傳階段標題 (Title)
-                <input value="${_esc(c.title || 'Update SFIS')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 9px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <button type="button" class="btn btn-primary-blue" style="padding:6px 12px; font-size:0.93rem; font-weight:800; align-self:flex-end;" onclick="bbUploadAddRow(${idx})">＋ 新增一列回寫欄位</button>
-            </div>
-            <div style="background:#FDF2F8; border:1.5px solid #F472B6; border-radius:9px; padding:10px 12px; display:flex; flex-direction:column; gap:7px;">
-              <div style="font-weight:900; font-size:0.85rem; color:#831843;">📤 打包上傳 SFIS 欄位清單（自動偵測前面積木抓到的 $變數）：</div>
-              ${rows.map((rw, ri) => {
-                const matched = preVars.some(v => v.name === rw.var_name);
-                return `
-                  <div style="display:grid; grid-template-columns:150px 1fr 1fr 34px; gap:6px; align-items:center;">
-                    <input value="${_esc(rw.field || 'SN1')}" placeholder="SFIS欄位(如SN1/FW)" oninput="bbUploadUpdateRow(${idx},${ri},'field',this.value)" class="mono" style="padding:5px 8px; border:1px solid #94A3B8; border-radius:5px; font-weight:800;">
-                    <select onchange="if(this.value) bbUploadUpdateRow(${idx},${ri},'var_name',this.value,true)" style="padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; font-weight:700;">
-                      <option value="">-- 從前面積木選變數 --</option>
-                      ${preVars.map(v => `<option value="${_esc(v.name)}" ${v.name === rw.var_name ? 'selected' : ''}>*(${_esc(v.name)}) 【${_esc(v.source)}】</option>`).join('')}
-                    </select>
-                    <input value="${_esc(rw.var_name || '')}" placeholder="或手輸入變數名" oninput="bbUploadUpdateRow(${idx},${ri},'var_name',this.value)" class="mono" style="padding:5px 8px; border:1px solid ${matched ? '#10B981' : '#94A3B8'}; border-radius:5px;">
-                    <button type="button" style="border:1px solid #FCA5A5; background:#FFF; color:#DC2626; font-weight:900; border-radius:5px; height:28px; cursor:pointer;" onclick="bbUploadDelRow(${idx},${ri})" ${rows.length <= 1 ? 'disabled' : ''}>✕</button>
-                  </div>
-                `;
-              }).join('')}
-            </div>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '設定 SFIS 上傳標題與欄位列數', `
+              <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:10px;">
+                <label style="font-weight:800; font-size:0.93rem; flex:1; min-width:220px;">上傳階段標題 (Title)
+                  <input value="${_esc(c.title || 'Update SFIS')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <button type="button" class="bb-sfis-btn blue" style="font-weight:900;" onclick="bbUploadAddRow(${idx})">＋ 新增一列回寫欄位</button>
+              </div>
+            `)}
+            ${_bbStepBox('STEP 2', '📤 打包上傳 SFIS 欄位對照（自動偵測前面積木 $變數）', `
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                ${rows.map((rw, ri) => {
+                  const matched = preVars.some(v => v.name === rw.var_name);
+                  return `
+                    <div style="display:grid; grid-template-columns:150px 1fr 1fr 34px; gap:7px; align-items:center;">
+                      <input value="${_esc(rw.field || 'SN1')}" placeholder="SFIS欄位(如SN1/FW)" oninput="bbUploadUpdateRow(${idx},${ri},'field',this.value)" class="mono" style="padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; font-weight:800;">
+                      <select onchange="if(this.value) bbUploadUpdateRow(${idx},${ri},'var_name',this.value,true)" style="padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; font-weight:700;">
+                        <option value="">-- 從前面積木選變數 --</option>
+                        ${preVars.map(v => `<option value="${_esc(v.name)}" ${v.name === rw.var_name ? 'selected' : ''}>*(${_esc(v.name)}) 【${_esc(v.source)}】</option>`).join('')}
+                      </select>
+                      <input value="${_esc(rw.var_name || '')}" placeholder="或手輸入變數名" oninput="bbUploadUpdateRow(${idx},${ri},'var_name',this.value)" class="mono" style="padding:6px 8px; border:1.5px solid ${matched ? '#10B981' : '#94A3B8'}; border-radius:6px;">
+                      <button type="button" style="border:1.5px solid #FCA5A5; background:#FFFFFF; color:#DC2626; font-weight:900; border-radius:6px; height:32px; cursor:pointer;" onclick="bbUploadDelRow(${idx},${ri})" ${rows.length <= 1 ? 'disabled' : ''}>✕</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `, { tinted: true })}
           </div>
         `;
       }
@@ -4171,67 +4238,71 @@
       case 'math_opr': {
         const om = c.opr_mode || 'set_opr_val';
         return `
-          <div style="display:flex; flex-direction:column; gap:10px;">
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              ${[
-                ['set_opr_val', '🧮 公式賦值 (:SetOprVal)'],
-                ['conversion', '🔄 進制轉換 (:Utility.ConVersion H2D/D2H)'],
-                ['set_cdti_val', '🔀 條件賦值 (:SetCdtiVal)'],
-                ['math', '➕ 四則運算 (:Utility.MATH)'],
-              ].map(([mk, ml]) => `
-                <button type="button" class="btn" style="padding:5px 11px; font-size:0.93rem; font-weight:800; ${om === mk ? 'background:#15803D; color:#FFF;' : 'background:#F0FDF4; color:#166534;'} transition:background 0.15s;" onclick="bbUpdateField(${idx},'opr_mode','${mk}',true)">${ml}</button>
-              `).join('')}
-            </div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:9px;">
-              <label style="font-weight:700; font-size:0.93rem;">階段標題 (Title)
-                <input value="${_esc(c.title || 'Calculate Variable')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:2px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              <label style="font-weight:700; font-size:0.93rem;">輸出變數名稱 (免打 $)
-                <input value="${_esc(c.var_name || 'DUT_DIFF')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:2px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
-              ${om === 'conversion' ? `
-                <label style="font-weight:700; font-size:0.93rem;">轉換模式 (H2D / D2H / Asc2Hex)
-                  <input value="${_esc(c.conv_mode || 'H2D')}" oninput="bbUpdateField(${idx},'conv_mode',this.value)" class="mono" style="width:100%; margin-top:2px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700; font-size:0.93rem;">來源變數運算式
-                  <input value="${_esc(c.src_expr || '*(rawHex)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:2px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-              ` : om === 'set_cdti_val' || om === 'math' ? `
-                <label style="font-weight:700; font-size:0.93rem;">左運算元 (Var1)
-                  <input value="${_esc(c.var1 || '*(P1)')}" oninput="bbUpdateField(${idx},'var1',this.value)" class="mono" style="width:100%; margin-top:2px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700; font-size:0.93rem;">運算子 (> / < / == / + / - / * / /)
-                  <input value="${_esc(c.op || (om === 'math' ? '+' : '>'))}" oninput="bbUpdateField(${idx},'op',this.value)" class="mono" style="width:100%; margin-top:2px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700; font-size:0.93rem;">右運算元 (Var2)
-                  <input value="${_esc(c.var2 || '0')}" oninput="bbUpdateField(${idx},'var2',this.value)" class="mono" style="width:100%; margin-top:2px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                ${om === 'set_cdti_val' ? `
-                  <label style="font-weight:700; font-size:0.93rem;">成立賦值
-                    <input value="${_esc(c.true_val ?? '1')}" oninput="bbUpdateField(${idx},'true_val',this.value)" class="mono" style="width:100%; margin-top:2px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                  </label>
-                ` : ''}
-              ` : `
-                <label style="font-weight:700; font-size:0.93rem;">運算公式 Expr (例 *(P1)-*(P2) 或 *(P1)/10)
-                  <input value="${_esc(c.expr || '*(P1)-*(P2)')}" oninput="bbUpdateField(${idx},'expr',this.value)" class="mono" style="width:100%; margin-top:2px; padding:6px; border:1px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-              `}
-            </div>
-            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.93rem; font-weight:800; color:#166534; cursor:pointer;">
-              <input type="checkbox" ${c.validation_enabled ? 'checked' : ''} onchange="bbUpdateField(${idx},'validation_enabled',this.checked,true)"> 同時掛載 Validation 門檻檢查
-            </label>
-            ${c.validation_enabled ? `
-              <div style="display:flex; gap:8px; flex-wrap:wrap; background:#F0FDF4; border:1px solid #86EFAC; padding:8px 10px; border-radius:7px;">
-                <input value="${_esc(c.val_var || c.var_name || 'DUT_DIFF')}" placeholder="檢查變數" oninput="bbUpdateField(${idx},'val_var',this.value)" class="mono" style="width:130px; padding:5px; border:1px solid #94A3B8; border-radius:5px;">
-                <select onchange="bbUpdateField(${idx},'val_type',this.value,true)" class="mono" style="padding:5px; border:1px solid #94A3B8; border-radius:5px;">
-                  <option value="%f" ${c.val_type === '%f' || !c.val_type ? 'selected' : ''}>%f</option>
-                  <option value="%d" ${c.val_type === '%d' ? 'selected' : ''}>%d</option>
-                  <option value="%s" ${c.val_type === '%s' ? 'selected' : ''}>%s</option>
-                </select>
-                <input value="${_esc(c.dl ?? '-10')}" placeholder="DL" oninput="bbUpdateField(${idx},'dl',this.value)" class="mono" style="width:90px; padding:5px; border:1px solid #94A3B8; border-radius:5px;">
-                <input value="${_esc(c.ul ?? '10')}" placeholder="UL" oninput="bbUpdateField(${idx},'ul',this.value)" class="mono" style="width:90px; padding:5px; border:1px solid #94A3B8; border-radius:5px;">
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '選擇運算模式與公式參數', `
+              <div style="display:flex; gap:7px; flex-wrap:wrap;">
+                ${[
+                  ['set_opr_val', '🧮 公式賦值 (:SetOprVal)'],
+                  ['conversion', '🔄 進制轉換 (:Utility.ConVersion H2D/D2H)'],
+                  ['set_cdti_val', '🔀 條件賦值 (:SetCdtiVal)'],
+                  ['math', '➕ 四則運算 (:Utility.MATH)'],
+                ].map(([mk, ml]) => `
+                  <button type="button" class="bb-opt-pill ${om === mk ? 'active' : ''}" onclick="bbUpdateField(${idx},'opr_mode','${mk}',true)">${ml}</button>
+                `).join('')}
               </div>
-            ` : ''}
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">
+                <label style="font-weight:800; font-size:0.93rem;">階段標題 (Title)
+                  <input value="${_esc(c.title || 'Calculate Variable')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:800; font-size:0.93rem;">輸出變數名稱 (免打 $)
+                  <input value="${_esc(c.var_name || 'DUT_DIFF')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                ${om === 'conversion' ? `
+                  <label style="font-weight:800; font-size:0.93rem;">轉換模式 (H2D / D2H / Asc2Hex)
+                    <input value="${_esc(c.conv_mode || 'H2D')}" oninput="bbUpdateField(${idx},'conv_mode',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:800; font-size:0.93rem;">來源變數運算式
+                    <input value="${_esc(c.src_expr || '*(rawHex)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                ` : om === 'set_cdti_val' || om === 'math' ? `
+                  <label style="font-weight:800; font-size:0.93rem;">左運算元 (Var1)
+                    <input value="${_esc(c.var1 || '*(P1)')}" oninput="bbUpdateField(${idx},'var1',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:800; font-size:0.93rem;">運算子 (> / < / == / + / - / * / /)
+                    <input value="${_esc(c.op || (om === 'math' ? '+' : '>'))}" oninput="bbUpdateField(${idx},'op',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:800; font-size:0.93rem;">右運算元 (Var2)
+                    <input value="${_esc(c.var2 || '0')}" oninput="bbUpdateField(${idx},'var2',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  ${om === 'set_cdti_val' ? `
+                    <label style="font-weight:800; font-size:0.93rem;">成立賦值
+                      <input value="${_esc(c.true_val ?? '1')}" oninput="bbUpdateField(${idx},'true_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    </label>
+                  ` : ''}
+                ` : `
+                  <label style="font-weight:800; font-size:0.93rem;">運算公式 Expr (例 *(P1)-*(P2) 或 *(P1)/10)
+                    <input value="${_esc(c.expr || '*(P1)-*(P2)')}" oninput="bbUpdateField(${idx},'expr',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                `}
+              </div>
+            `)}
+            ${_bbStepBox('STEP 2', '掛載 Validation 門檻檢查', `
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.93rem; font-weight:800; color:#0F172A; cursor:pointer;">
+                <input type="checkbox" ${c.validation_enabled ? 'checked' : ''} onchange="bbUpdateField(${idx},'validation_enabled',this.checked,true)"> 同時掛載 Validation 門檻檢查
+              </label>
+              ${c.validation_enabled ? `
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <input value="${_esc(c.val_var || c.var_name || 'DUT_DIFF')}" placeholder="檢查變數" oninput="bbUpdateField(${idx},'val_var',this.value)" class="mono" style="width:140px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                  <select onchange="bbUpdateField(${idx},'val_type',this.value,true)" class="mono" style="padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    <option value="%f" ${c.val_type === '%f' || !c.val_type ? 'selected' : ''}>%f</option>
+                    <option value="%d" ${c.val_type === '%d' ? 'selected' : ''}>%d</option>
+                    <option value="%s" ${c.val_type === '%s' ? 'selected' : ''}>%s</option>
+                  </select>
+                  <input value="${_esc(c.dl ?? '-10')}" placeholder="DL" oninput="bbUpdateField(${idx},'dl',this.value)" class="mono" style="width:96px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                  <input value="${_esc(c.ul ?? '10')}" placeholder="UL" oninput="bbUpdateField(${idx},'ul',this.value)" class="mono" style="width:96px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                </div>
+              ` : ''}
+            `, { tinted: true })}
           </div>
         `;
       }
@@ -4240,16 +4311,18 @@
         const dmode = c.dll_mode || 'utility';
         const uact = c.util_action || 'gen_dt';
         return `
-          <div style="display:flex; flex-direction:column; gap:10px;">
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <label style="cursor:pointer; padding:6px 12px; border-radius:8px; border:1.5px solid ${dmode === 'utility' ? '#2563EB' : '#CBD5E1'}; background:${dmode === 'utility' ? '#EFF6FF' : '#F8FAFC'}; font-weight:800; font-size:0.93rem;">
-                <input type="radio" name="bbDllM_${idx}" ${dmode === 'utility' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','utility',true)"> 🧰 內建 Utility 工具指令（時間戳 / GetCOM / CFile / MD5 / ChkLEN / CloseMsg）
-              </label>
-              <label style="cursor:pointer; padding:6px 12px; border-radius:8px; border:1.5px solid ${dmode === 'custom_dll' ? '#2563EB' : '#CBD5E1'}; background:${dmode === 'custom_dll' ? '#EFF6FF' : '#F8FAFC'}; font-weight:800; font-size:0.93rem;">
-                <input type="radio" name="bbDllM_${idx}" ${dmode === 'custom_dll' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','custom_dll',true)"> 🔌 掛載並呼叫外部客製 DLL（自動寫入 DUTs Connection）
-              </label>
-            </div>
-            ${dmode === 'utility' ? `
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '選擇呼叫模式（內建 Utility 或外部客製 DLL）', `
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <label class="bb-opt-pill ${dmode === 'utility' ? 'active' : ''}">
+                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'utility' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','utility',true)"> 🧰 內建 Utility 工具指令（時間戳 / GetCOM / CFile / MD5 / ChkLEN / CloseMsg）
+                </label>
+                <label class="bb-opt-pill ${dmode === 'custom_dll' ? 'active' : ''}">
+                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'custom_dll' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','custom_dll',true)"> 🔌 掛載並呼叫外部客製 DLL（自動寫入 DUTs Connection）
+                </label>
+              </div>
+            `)}
+            ${_bbStepBox('STEP 2', dmode === 'utility' ? '挑選 Utility 指令動作與參數' : '設定外部 DLL 檔名與呼叫參數', dmode === 'utility' ? `
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
                 ${[
                   ['gen_dt', '🕒 GenDT 時間戳', '產生日期時間字串（:Utility.GenDT）存入變數供寫入裝置或 Log'],
@@ -4266,79 +4339,83 @@
                   ['two_float', '🔢 2Float 轉小數', '將原始整數或除以除數並格式化為固定小數位數 (:Utility.2Float)'],
                   ['get_devid', '🔍 GetDevID 取裝置ID', '透過 USB Port Chain 與關鍵字取得 Parent Device ID (:Utility.GetDevID)']
                 ].map(([ak, al, atip]) => `
-                  <button type="button" class="btn" data-pop-tip="${_esc(atip)}" style="padding:5px 11px; font-size:0.93rem; font-weight:800; ${uact === ak ? 'background:#1E293B; color:#FFF;' : ''}" onclick="bbUpdateField(${idx},'util_action','${ak}',true)">${al}</button>
+                  <button type="button" class="bb-opt-pill ${uact === ak ? 'active' : ''}" data-pop-tip="${_esc(atip)}" style="padding:5px 11px;" onclick="bbUpdateField(${idx},'util_action','${ak}',true)">${al}</button>
                 `).join('')}
               </div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px;">
-                <label style="font-size:0.93rem; font-weight:700;">階段標題 (Title)
-                  <input value="${_esc(c.title || 'Utility Step')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;">
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:9px; padding-top:4px;">
+                <label style="font-size:0.93rem; font-weight:800;">階段標題 (Title)
+                  <input value="${_esc(c.title || 'Utility Step')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
                 ${uact === 'get_com' ? `
-                  <label style="font-size:0.93rem; font-weight:700;">PortID / Token <input value="${_esc(c.port_id || '*$(PortID)')}" oninput="bbUpdateField(${idx},'port_id',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">目標 UART 別名 <input value="${_esc(c.target_alias || 'LinuxUART')}" oninput="bbUpdateField(${idx},'target_alias',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">PortID / Token <input value="${_esc(c.port_id || '*$(PortID)')}" oninput="bbUpdateField(${idx},'port_id',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">目標 UART 別名 <input value="${_esc(c.target_alias || 'LinuxUART')}" oninput="bbUpdateField(${idx},'target_alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'cfile' ? `
-                  <label style="font-size:0.93rem; font-weight:700;">來源路徑 <input value="${_esc(c.src_path || '.\\\\capture\\\\shot.bmp')}" oninput="bbUpdateField(${idx},'src_path',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">目的路徑 <input value="${_esc(c.dst_path || '.\\\\Record\\\\shot.bmp')}" oninput="bbUpdateField(${idx},'dst_path',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">來源路徑 <input value="${_esc(c.src_path || '.\\\\capture\\\\shot.bmp')}" oninput="bbUpdateField(${idx},'src_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">目的路徑 <input value="${_esc(c.dst_path || '.\\\\Record\\\\shot.bmp')}" oninput="bbUpdateField(${idx},'dst_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'fchksum' ? `
-                  <label style="font-size:0.93rem; font-weight:700;">資料夾 <input value="${_esc(c.file_dir || '.\\\\API')}" oninput="bbUpdateField(${idx},'file_dir',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">檔名 <input value="${_esc(c.file_name || 'sample.ini')}" oninput="bbUpdateField(${idx},'file_name',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">預期 MD5 <input value="${_esc(c.expect_md5 || '*$(sampleMD5)')}" oninput="bbUpdateField(${idx},'expect_md5',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">資料夾 <input value="${_esc(c.file_dir || '.\\\\API')}" oninput="bbUpdateField(${idx},'file_dir',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">檔名 <input value="${_esc(c.file_name || 'sample.ini')}" oninput="bbUpdateField(${idx},'file_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">預期 MD5 <input value="${_esc(c.expect_md5 || '*$(sampleMD5)')}" oninput="bbUpdateField(${idx},'expect_md5',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'show_img' ? `
-                  <label style="font-size:0.93rem; font-weight:700;">圖片檔名 <input value="${_esc(c.img_file || 'Loimage.gif')}" oninput="bbUpdateField(${idx},'img_file',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">圖片檔名 <input value="${_esc(c.img_file || 'Loimage.gif')}" oninput="bbUpdateField(${idx},'img_file',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'chk_len' ? `
-                  <label style="font-size:0.93rem; font-weight:700;">來源變數 <input value="${_esc(c.src_expr || '*(rawData)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">預期字元長度 <input value="${_esc(c.expect_len ?? '70')}" oninput="bbUpdateField(${idx},'expect_len',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">來源變數 <input value="${_esc(c.src_expr || '*(rawData)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">預期字元長度 <input value="${_esc(c.expect_len ?? '70')}" oninput="bbUpdateField(${idx},'expect_len',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'cmd' ? `
-                  <label style="font-size:0.93rem; font-weight:700;">執行檔路徑 <input value="${_esc(c.cmd_exe || '{0}\\\\SPT_repeater.exe')}" oninput="bbUpdateField(${idx},'cmd_exe',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">傳入參數 <input value="${_esc(c.cmd_args ?? '')}" oninput="bbUpdateField(${idx},'cmd_args',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">執行檔路徑 <input value="${_esc(c.cmd_exe || '{0}\\\\SPT_repeater.exe')}" oninput="bbUpdateField(${idx},'cmd_exe',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">傳入參數 <input value="${_esc(c.cmd_args ?? '')}" oninput="bbUpdateField(${idx},'cmd_args',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'close_msg' ? `
-                  <div style="font-size:0.8rem; color:#475569; align-self:center;">呼叫 <code>:CloseMessage</code> 關閉先前的圖片提示視窗</div>
+                  <div style="font-size:0.93rem; color:#475569; align-self:center;">呼叫 <code>:CloseMessage</code> 關閉先前的圖片提示視窗</div>
                 ` : uact === 'imei_chk' ? `
-                  <label style="font-size:0.93rem; font-weight:700;">模式 (gIMEI / veyIMEI) <input value="${_esc(c.imei_mode || 'veyIMEI')}" oninput="bbUpdateField(${idx},'imei_mode',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">IMEI 來源變數 <input value="${_esc(c.src_expr || '*(gIMEI)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">模式 (gIMEI / veyIMEI) <input value="${_esc(c.imei_mode || 'veyIMEI')}" oninput="bbUpdateField(${idx},'imei_mode',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">IMEI 來源變數 <input value="${_esc(c.src_expr || '*(gIMEI)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'crc16' ? `
-                  <label style="font-size:0.93rem; font-weight:700;">校驗類型 <input value="${_esc(c.chk_type || 'CRC16MBHL')}" oninput="bbUpdateField(${idx},'chk_type',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">輸入字串 / 變數 <input value="${_esc(c.src_expr || '*(rawData)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">存進變數 ($) <input value="${_esc(c.var_name || 'gCRC')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">校驗類型 <input value="${_esc(c.chk_type || 'CRC16MBHL')}" oninput="bbUpdateField(${idx},'chk_type',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">輸入字串 / 變數 <input value="${_esc(c.src_expr || '*(rawData)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">存進變數 ($) <input value="${_esc(c.var_name || 'gCRC')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'two_float' ? `
-                  <label style="font-size:0.93rem; font-weight:700;">輸入數值/變數 <input value="${_esc(c.src_expr || '*(rawVal)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">小數位數 <input value="${_esc(c.decimals || '2')}" oninput="bbUpdateField(${idx},'decimals',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">除數 (選填) <input value="${_esc(c.divisor || '1')}" oninput="bbUpdateField(${idx},'divisor',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">存進變數 ($) <input value="${_esc(c.var_name || 'gFloat')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">輸入數值/變數 <input value="${_esc(c.src_expr || '*(rawVal)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">小數位數 <input value="${_esc(c.decimals || '2')}" oninput="bbUpdateField(${idx},'decimals',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">除數 (選填) <input value="${_esc(c.divisor || '1')}" oninput="bbUpdateField(${idx},'divisor',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">存進變數 ($) <input value="${_esc(c.var_name || 'gFloat')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'get_devid' ? `
-                  <label style="font-size:0.93rem; font-weight:700;">Port Chain <input value="${_esc(c.port_id || '[1-1-4]')}" oninput="bbUpdateField(${idx},'port_id',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">裝置關鍵字 <input value="${_esc(c.child_kw || 'USB')}" oninput="bbUpdateField(${idx},'child_kw',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">存進變數 ($) <input value="${_esc(c.var_name || 'gDevID')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">Port Chain <input value="${_esc(c.port_id || '[1-1-4]')}" oninput="bbUpdateField(${idx},'port_id',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">裝置關鍵字 <input value="${_esc(c.child_kw || 'USB')}" oninput="bbUpdateField(${idx},'child_kw',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">存進變數 ($) <input value="${_esc(c.var_name || 'gDevID')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : `
-                  <label style="font-size:0.93rem; font-weight:700;">時間格式 <input value="${_esc(c.dt_fmt || 'yyyyMMddhhmmss')}" oninput="bbUpdateField(${idx},'dt_fmt',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:700;">存進變數 ($) <input value="${_esc(c.var_name || 'sDATE1')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">時間格式 <input value="${_esc(c.dt_fmt || 'yyyyMMddhhmmss')}" oninput="bbUpdateField(${idx},'dt_fmt',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">存進變數 ($) <input value="${_esc(c.var_name || 'sDATE1')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 `}
               </div>
             ` : `
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px;">
-                <label style="font-size:0.93rem; font-weight:700;">DLL 檔名 (例 dllCam.dll) <input value="${_esc(c.dll_file || 'AutLabs.dll')}" oninput="bbUpdateField(${idx},'dll_file',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                <label style="font-size:0.93rem; font-weight:700;">連線別名 (Alias) <input value="${_esc(c.dll_alias || 'autLabs')}" oninput="bbUpdateField(${idx},'dll_alias',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                <label style="font-size:0.93rem; font-weight:700;">DUTs 初始參數 <input value="${_esc(c.init_arg || '')}" oninput="bbUpdateField(${idx},'init_arg',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                <label style="font-size:0.93rem; font-weight:700;">呼叫指令 (Send) <input value="${_esc(c.send_cmd || '')}" oninput="bbUpdateField(${idx},'send_cmd',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                <label style="font-size:0.93rem; font-weight:700;">Ref 擷取變數 <input value="${_esc(c.ref || '')}" placeholder="例 items 或 $ret" oninput="bbUpdateField(${idx},'ref',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
-                <label style="font-size:0.93rem; font-weight:700;">Validation (支援 %SELF) <input value="${_esc(c.validation || '')}" placeholder="例 (items,%SELF,,)" oninput="bbUpdateField(${idx},'validation',this.value)" class="mono" style="width:100%; margin-top:2px; padding:5px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;"></label>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:9px;">
+                <label style="font-size:0.93rem; font-weight:800;">DLL 檔名 (例 dllCam.dll) <input value="${_esc(c.dll_file || 'AutLabs.dll')}" oninput="bbUpdateField(${idx},'dll_file',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                <label style="font-size:0.93rem; font-weight:800;">連線別名 (Alias) <input value="${_esc(c.dll_alias || 'autLabs')}" oninput="bbUpdateField(${idx},'dll_alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                <label style="font-size:0.93rem; font-weight:800;">DUTs 初始參數 <input value="${_esc(c.init_arg || '')}" oninput="bbUpdateField(${idx},'init_arg',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                <label style="font-size:0.93rem; font-weight:800;">呼叫指令 (Send) <input value="${_esc(c.send_cmd || '')}" oninput="bbUpdateField(${idx},'send_cmd',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                <label style="font-size:0.93rem; font-weight:800;">Ref 擷取變數 <input value="${_esc(c.ref || '')}" placeholder="例 items 或 $ret" oninput="bbUpdateField(${idx},'ref',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                <label style="font-size:0.93rem; font-weight:800;">Validation (支援 %SELF) <input value="${_esc(c.validation || '')}" placeholder="例 (items,%SELF,,)" oninput="bbUpdateField(${idx},'validation',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
               </div>
-            `}
+            `, { tinted: true })}
           </div>
         `;
       }
 
       case 'teardown':
         return `
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <label style="flex:1; min-width:240px; cursor:pointer; padding:12px; border-radius:8px; border:1.5px solid ${c.teardown_mode !== '97_98_99' ? '#E11D48' : '#CBD5E1'}; background:${c.teardown_mode !== '97_98_99' ? '#FFF1F2' : '#F8FAFC'}; font-weight:800;">
-              <input type="radio" name="bbTd_${idx}" ${c.teardown_mode !== '97_98_99' ? 'checked' : ''} onchange="bbUpdateField(${idx},'teardown_mode','97_only',true)">
-              🧹 標準 Phase 97 清理（無論 PASS/FAIL 都斷電＋關所有 COM Port）
-            </label>
-            <label style="flex:1; min-width:240px; cursor:pointer; padding:12px; border-radius:8px; border:1.5px solid ${c.teardown_mode === '97_98_99' ? '#E11D48' : '#CBD5E1'}; background:${c.teardown_mode === '97_98_99' ? '#FFF1F2' : '#F8FAFC'}; font-weight:800;">
-              <input type="radio" name="bbTd_${idx}" ${c.teardown_mode === '97_98_99' ? 'checked' : ''} onchange="bbUpdateField(${idx},'teardown_mode','97_98_99',true)">
-              🔀 加開 Phase 98 (PASS 綠燈) ＋ Phase 99 (FAIL 紅燈) 雙分流清理
-            </label>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '🧹 選擇收尾斷電與通訊清理策略', `
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <label class="bb-opt-pill ${c.teardown_mode !== '97_98_99' ? 'active' : ''}" style="flex:1; min-width:240px; padding:11px 14px;">
+                  <input type="radio" name="bbTd_${idx}" ${c.teardown_mode !== '97_98_99' ? 'checked' : ''} onchange="bbUpdateField(${idx},'teardown_mode','97_only',true)">
+                  <span>🧹 標準 Phase 97 清理（無論 PASS/FAIL 都斷電＋關所有 COM Port）</span>
+                </label>
+                <label class="bb-opt-pill ${c.teardown_mode === '97_98_99' ? 'active' : ''}" style="flex:1; min-width:240px; padding:11px 14px;">
+                  <input type="radio" name="bbTd_${idx}" ${c.teardown_mode === '97_98_99' ? 'checked' : ''} onchange="bbUpdateField(${idx},'teardown_mode','97_98_99',true)">
+                  <span>🔀 加開 Phase 98 (PASS 綠燈) ＋ Phase 99 (FAIL 紅燈) 雙分流清理</span>
+                </label>
+              </div>
+            `)}
           </div>
         `;
 
@@ -4354,20 +4431,20 @@
           ['ping', '🌐 加入網路'],
         ];
         return `
-          <div style="background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:10px; padding:14px;">
-            <div style="font-weight:900; color:#92400E; font-size:0.95rem; margin-bottom:6px;">📦 此「群組方框」目前尚未放入子積木</div>
-            <div style="font-size:0.93rem; color:#78350F; margin-bottom:10px;">
-              您可以直接點擊下方按鈕加入子積木（例如：先下 <b>💬 指令</b> 上電 ➔ 再呼叫 <b>🧪 儀器</b> 量測），設定頁面會自動展開為 <code>#${gIdx + 1}.1</code>、<code>#${gIdx + 1}.2</code> 逐頁設定，產出時共用同一個 <b>Phase</b> 與 <b>Title</b>！
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-              ${quickChoices.map(([k, lbl]) => `
-                <button type="button" class="btn" style="padding:5px 11px; font-size:0.93rem; font-weight:800; background:#FFFFFF; border:1.5px solid #D97706; color:#92400E;"
-                  onclick="bbGroupAddChild(${gIdx}, '${k}'); bbJumpQa(${gIdx}, 0);">${lbl}</button>
-              `).join('')}
-            </div>
-            <label style="font-weight:700; font-size:0.93rem;">群組共用標題 (Phase Title)
-              <input value="${_esc(c.title || '自訂機能群組')}" oninput="bbGroupSetField(${gIdx},'title',this.value)" style="width:100%; max-width:340px; display:block; margin-top:4px; padding:6px 9px; border:1px solid #F59E0B; border-radius:6px;">
-            </label>
+          <div class="bb-step-stack">
+            ${_bbStepBox('STEP 1', '📦 設定群組共用標題與快速加入子積木', `
+              <div style="font-size:0.93rem; color:#475569;">
+                您可以直接點擊下方按鈕加入子積木（例如：先下 <b>💬 指令</b> 上電 ➔ 再呼叫 <b>🧪 儀器</b> 量測），設定頁面會自動展開為 <code>#${gIdx + 1}.1</code>、<code>#${gIdx + 1}.2</code> 逐頁設定，產出時共用同一個 <b>Phase</b> 與 <b>Title</b>！
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                ${quickChoices.map(([k, lbl]) => `
+                  <button type="button" class="bb-opt-pill" onclick="bbGroupAddChild(${gIdx}, '${k}'); bbJumpQa(${gIdx}, 0);">${lbl}</button>
+                `).join('')}
+              </div>
+              <label style="font-weight:800; font-size:0.93rem; max-width:360px;">群組共用標題 (Phase Title)
+                <input value="${_esc(c.title || '自訂機能群組')}" oninput="bbGroupSetField(${gIdx},'title',this.value)" style="width:100%; display:block; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+              </label>
+            `)}
           </div>
         `;
       }
@@ -4392,6 +4469,7 @@
           const isRed = !!meta.exclusivePage;
           const isChild = (ent.subIdx >= 0);
           return `
+            ${ni > 0 ? '<span class="bb-progress-arrow" aria-hidden="true">➔</span>' : ''}
             <button type="button" onclick="bbJumpQa(${ni}, -1, true)" class="bb-step-pill ${isAct ? 'active' : ''} ${isRed ? 'is-red' : ''}"
               style="${isChild ? 'border-left:3.5px solid #D97706;' : ''}"
               title="${ent.parentGroup ? _esc('所屬群組：' + ((ent.parentGroup.config && ent.parentGroup.config.title) || '群組')) : ''}">

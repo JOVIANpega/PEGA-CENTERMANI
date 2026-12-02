@@ -4272,6 +4272,16 @@ def run_all_verifications():
                           and "#F4F7FC" in cb_107,
                           "v0.8.112 STEP 1/3白底與2/4柔和霧藍交替 + 區塊呼吸間距檢查通過")
 
+                    # [v0.8.113] 底部進度條流程箭頭(➔) + 全積木統一 _bbStepBox/bb-step-stack 步驟框線與 AGENTS.md Rule #7
+                    agents_txt_113 = open(os.path.join(PROJECT_ROOT, "AGENTS.md"), "r", encoding="utf-8").read()
+                    check("bb-progress-arrow" in cb_107
+                          and "bb-step-stack" in cb_107
+                          and "bb-opt-pill" in cb_107
+                          and "function _bbStepBox(" in cb_107
+                          and cb_107.count("_bbStepBox(") >= 20
+                          and "STEP 1 / 2 / 3 / 4" in agents_txt_113,
+                          "v0.8.113 底部流程條箭頭 + 全積木步驟框線標準化 + AGENTS.md Rule #7 寫入檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
