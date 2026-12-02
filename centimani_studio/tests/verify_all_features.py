@@ -4282,6 +4282,16 @@ def run_all_verifications():
                           and "STEP 1 / 2 / 3 / 4" in agents_txt_113,
                           "v0.8.113 底部流程條箭頭 + 全積木步驟框線標準化 + AGENTS.md Rule #7 寫入檢查通過")
 
+                    # [v0.8.114] comm_cmd STEP 2 方案 B+C 合體版(情境卡 + ①➔②➔③流程解剖連動) + 測試結束白話描述
+                    check("bb-scen-grid" in cb_107
+                          and "bb-flow-3" in cb_107
+                          and "bbSelectCommScenario" in cb_107
+                          and "_buildExtractAnatomyHtml" in cb_107
+                          and "bbOnLogMouseUp" in cb_107
+                          and "固定單站：開程式直接進入本測試站" in cb_107
+                          and "多站切換：開程式先跳站別選單" in cb_107,
+                          "v0.8.114 comm_cmd 方案B+C雙向連動介面與測試結束白話說明檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

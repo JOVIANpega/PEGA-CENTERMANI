@@ -806,6 +806,17 @@
         .bb-opt-pill { cursor:pointer; padding:6px 12px; border-radius:8px; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#1E293B; font-size:0.93rem; font-weight:800; transition:all 0.13s ease; display:inline-flex; align-items:center; gap:6px; }
         .bb-opt-pill:hover { background:#E0F2FE !important; border-color:#38BDF8 !important; color:#0369A1; }
         .bb-opt-pill.active { background:#EFF6FF !important; border:2px solid #2563EB !important; color:#1E3A8A; box-shadow:0 2px 5px rgba(37,99,235,0.12); }
+        .bb-scen-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:9px; }
+        .bb-scen-card { background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:9px; padding:9px 11px; cursor:pointer; text-align:left; transition:all 0.13s ease; display:flex; flex-direction:column; gap:3px; }
+        .bb-scen-card:hover { background:#E0F2FE !important; border-color:#38BDF8 !important; }
+        .bb-scen-card.active { background:#EFF6FF !important; border:2px solid #2563EB !important; box-shadow:0 2px 6px rgba(37,99,235,0.14); }
+        .bb-flow-3 { display:grid; grid-template-columns:minmax(230px, 1.15fr) auto minmax(220px, 1fr) auto minmax(200px, 0.95fr); gap:8px; align-items:stretch; }
+        @media (max-width: 980px) { .bb-flow-3 { grid-template-columns:1fr; } .bb-flow-arrow { transform:rotate(90deg); padding:2px 0; } }
+        .bb-flow-panel { background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:9px; padding:10px 12px; display:flex; flex-direction:column; gap:8px; min-width:0; }
+        .bb-flow-num { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:999px; background:#2563EB; color:#FFFFFF; font-family:Consolas, monospace; font-size:0.82rem; font-weight:900; flex-shrink:0; }
+        .bb-flow-arrow { display:flex; align-items:center; justify-content:center; font-size:1.25rem; font-weight:900; color:#2563EB; user-select:none; }
+        .bb-anatomy { display:flex; align-items:center; gap:5px; flex-wrap:wrap; background:#F8FAFC; border:1.5px solid #CBD5E1; border-radius:7px; padding:7px 9px; }
+        .bb-tok { padding:2px 7px; border-radius:5px; font-family:Consolas, monospace; font-size:0.89rem; font-weight:800; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .bb-chk-step-title { display:inline-flex; align-items:center; gap:9px; font-weight:900; font-size:0.99rem; color:#0F172A; }
         .bb-chk-step-num { display:inline-flex; align-items:center; justify-content:center; padding:2px 9px; border-radius:6px; background:#1E293B; color:#FFFFFF; font-family:Consolas, monospace; font-size:0.84rem; font-weight:900; flex-shrink:0; letter-spacing:0.4px; }
         .bb-chk-step-num.s4 { background:#475569; }
@@ -1436,17 +1447,136 @@
     };
   }
 
+  function _buildExtractAnatomyHtml(c, sim) {
+    const m = String(c.extract_mode || 'within').toLowerCase();
+    if (m === 'split') {
+      const spLbl = (c.split_sep === ' ') ? '空白' : (c.split_sep || ':');
+      return `
+        <span class="bb-tok" style="background:#DBEAFE; color:#1E40AF;">依「${_esc(spLbl)}」切</span>
+        <span style="color:#64748B; font-weight:900;">➔</span>
+        <span class="bb-tok" style="background:#E2E8F0; color:#334155;">取第 ${_esc(c.split_idx || '1')} 段</span>
+        <span style="color:#64748B; font-weight:900;">➔</span>
+        <span class="bb-tok" style="background:#FEF08A; color:#854D0E; border:1px solid #F59E0B;">${_esc(sim.text)}</span>
+      `;
+    }
+    if (m === 'sub') {
+      return `
+        <span class="bb-tok" style="background:#DBEAFE; color:#1E40AF;">第 ${_esc(c.sub_start || '0')} 碼起</span>
+        <span style="color:#64748B; font-weight:900;">➔</span>
+        <span class="bb-tok" style="background:#E2E8F0; color:#334155;">取 ${_esc(c.sub_len || '8')} 碼</span>
+        <span style="color:#64748B; font-weight:900;">➔</span>
+        <span class="bb-tok" style="background:#FEF08A; color:#854D0E; border:1px solid #F59E0B;">${_esc(sim.text)}</span>
+      `;
+    }
+    return `
+      <span class="bb-tok" style="background:#DBEAFE; color:#1E40AF;">左：${_esc(c.left_delim || '(行首)')}</span>
+      <span style="color:#64748B; font-weight:900;">➔</span>
+      <span class="bb-tok" style="background:#FEF08A; color:#854D0E; border:1px solid #F59E0B;">${_esc(sim.text)}</span>
+      <span style="color:#64748B; font-weight:900;">➔</span>
+      <span class="bb-tok" style="background:#E2E8F0; color:#334155;">右：${_esc(c.right_delim || '\\n')}</span>
+    `;
+  }
+
+  function _detectCommScenario(c) {
+    if (c.extract_mode === 'reply_only') return 'reply_only';
+    if (c.comm_scenario && ['prefix_str', 'numeric_lim', 'custom_auto'].includes(c.comm_scenario)) {
+      return c.comm_scenario;
+    }
+    return (c.val_type === '%f' || c.val_type === '%d') ? 'numeric_lim' : 'prefix_str';
+  }
+
+  window.bbSelectCommScenario = function (idx, scenKey) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const c = it.config;
+    c.comm_scenario = scenKey;
+    const isDefaultVerLog = !c.sample_log || c.sample_log.includes('version=1.0.0_release');
+    const isDefaultNumLog = c.sample_log && c.sample_log.includes('Temp=42.5');
+    if (scenKey === 'reply_only') {
+      c.extract_mode = 'reply_only';
+      c.reply_keyword = c.reply_keyword || 'PASS';
+    } else if (scenKey === 'prefix_str') {
+      if (c.extract_mode === 'reply_only' || !c.extract_mode) c.extract_mode = 'within';
+      c.val_type = '%s';
+      if (isDefaultNumLog) {
+        c.sample_log = 'root@DUT:~# cat /etc/version\nFW version=1.0.0_release\nroot@DUT:~#';
+        c.left_delim = 'version=';
+        c.right_delim = '\\n';
+        c.var_name = 'DUT_FW';
+        c.expect_min = '1.0.0_release';
+        c.expect_max = '';
+        it._lastTarget = '1.0.0_release';
+      } else {
+        const sim = _simulateExtract(c);
+        if (sim.ok && sim.text && (!c.expect_min || isDefaultNumLog)) c.expect_min = sim.text;
+        c.expect_max = '';
+      }
+    } else if (scenKey === 'numeric_lim') {
+      if (c.extract_mode === 'reply_only' || !c.extract_mode) c.extract_mode = 'within';
+      if (c.val_type !== '%d') c.val_type = '%f';
+      if (isDefaultVerLog) {
+        c.sample_log = 'root@DUT:~# cat /tmp/sensor\nTemp=42.5\nroot@DUT:~#';
+        c.left_delim = 'Temp=';
+        c.right_delim = '\\n';
+        c.var_name = 'DUT_TEMP';
+        c.expect_min = '20.0';
+        c.expect_max = '65.0';
+        it._lastTarget = '42.5';
+      } else {
+        const sim = _simulateExtract(c);
+        const num = parseFloat(sim.text);
+        if (sim.ok && !isNaN(num) && (!c.expect_max || isNaN(Number(c.expect_min)))) {
+          c.expect_min = String(Number((num * 0.9).toFixed(2)));
+          c.expect_max = String(Number((num * 1.1).toFixed(2)));
+        }
+      }
+    } else {
+      if (c.extract_mode === 'reply_only' || !c.extract_mode) c.extract_mode = 'within';
+    }
+    it.configured = true;
+    bbRender();
+    if (scenKey === 'custom_auto') {
+      const ta = document.getElementById(`bbSampleLog_${idx}`);
+      if (ta) ta.focus();
+    }
+  };
+
+  window.bbOnLogMouseUp = function (idx) {
+    const ta = document.getElementById(`bbSampleLog_${idx}`);
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!ta || !it || typeof ta.selectionStart !== 'number') return;
+    if (ta.selectionEnd <= ta.selectionStart) return;
+    const picked = ta.value.slice(ta.selectionStart, ta.selectionEnd).trim();
+    if (!picked || picked === it._lastTarget) return;
+    const tgtEl = document.getElementById(`bbTargetTxt_${idx}`);
+    if (tgtEl) tgtEl.value = picked;
+    window.bbAutoInferExtract(idx);
+  };
+
   window.bbRefreshExtractPreview = function (idx) {
     const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    const c = it.config || {};
+    const res = _simulateExtract(c);
+    const anat = document.getElementById(`bbExtractAnatomy_${idx}`);
+    if (anat) anat.innerHTML = _buildExtractAnatomyHtml(c, res);
     const box = document.getElementById('bbExtractSimBox');
-    if (!it || !box) return;
-    const res = _simulateExtract(it.config || {});
-    box.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-        <span>🔍 試算擷取結果：<b class="mono" style="background:#FEF08A; color:#854D0E; padding:1px 7px; border-radius:4px;">${_esc(res.text)}</b></span>
-        <span class="mono" style="font-size:0.90rem; color:#1E40AF;">產生語法：${_esc(res.expr)}</span>
-      </div>
-    `;
+    if (box) {
+      const passDesc = c.extract_mode === 'reply_only'
+        ? `回傳含 "${_esc(c.reply_keyword || 'PASS')}" 即 PASS`
+        : (c.val_type === '%s'
+            ? `$${_esc(c.var_name || 'DUT_FW')} = "${_esc(c.expect_min || '')}"`
+            : `$${_esc(c.var_name || 'DUT_FW')} 介於 ${_esc(c.expect_min || '0')} ~ ${_esc(c.expect_max || '0')}`);
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <span>🔍 試算結果：<b class="mono" style="background:#FEF08A; color:#854D0E; padding:1px 7px; border-radius:4px;">${_esc(res.text)}</b> <span style="color:#475569; margin-left:6px;">(PASS 條件：<b>${passDesc}</b>)</span></span>
+          <span class="mono" style="font-size:0.90rem; color:#1E40AF; font-weight:800;">產生語法：${_esc(res.expr)}</span>
+        </div>
+      `;
+    }
+    const iniBox = document.getElementById('bbLinkedIniBadgeBox');
+    if (iniBox) iniBox.innerHTML = _renderLinkedIniBadge(it, idx);
   };
 
   window.bbSetInstFilter = function (filterKey) {
@@ -1762,7 +1892,7 @@
         break;
       }
       case 'end':
-        out.push(`System.ini [System]: StationName=${BB_STATE.exportOpts.station_name_mode === 'ask' ? '(留空開機詢問)' : '鎖定目前站名'}`);
+        out.push(`System.ini [System]: StationName=${BB_STATE.exportOpts.station_name_mode === 'ask' ? '(留空，開程式跳出站別選單)' : '寫入目前站名（開程式直接進本站）'}`);
         out.push(`System.ini [Checksum]: 匯出時由 LoadScript.dll 自動寫入 64 碼簽章`);
         break;
       case 'group':
@@ -2791,16 +2921,23 @@
       case 'end':
         return `
           <div class="bb-step-stack">
-            ${_bbStepBox('STEP 1', '🏁 測試流程終點與匯出選項', `
+            ${_bbStepBox('STEP 1', '🏁 測試流程終點與啟動選項', `
               <div style="font-size:0.93rem; color:#475569;">點擊右下角「完成設定，看總覽匯出」即可檢視全部步驟並產生測試包。</div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
-                <label style="font-size:0.93rem; font-weight:800; color:#0F172A;">啟動站別 (StationName)
-                  <select onchange="BB_STATE.exportOpts.station_name_mode=this.value; bbUpdateField(${idx},'confirmed',true,false)" style="width:100%; margin-top:4px; padding:7px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
-                    <option value="fixed" ${BB_STATE.exportOpts.station_name_mode !== 'ask' ? 'selected' : ''}>指定站別直接啟動 (寫入站名)</option>
-                    <option value="ask" ${BB_STATE.exportOpts.station_name_mode === 'ask' ? 'selected' : ''}>留空 (執行時彈窗選擇站別)</option>
-                  </select>
-                </label>
-                <label class="bb-opt-pill ${BB_STATE.exportOpts.no_hw_phase_pause ? 'active' : ''}" style="align-self:end; padding:8px 12px;">
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; align-items:start;">
+                <div>
+                  <label style="font-size:0.93rem; font-weight:800; color:#0F172A; display:block;">開啟 Centimani 主程式時如何選站？ (System.ini StationName)
+                    <select onchange="BB_STATE.exportOpts.station_name_mode=this.value; bbUpdateField(${idx},'confirmed',true,true)" style="width:100%; margin-top:4px; padding:7px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                      <option value="fixed" ${BB_STATE.exportOpts.station_name_mode !== 'ask' ? 'selected' : ''}>固定單站：開程式直接進入本測試站（寫入 StationName=站名）</option>
+                      <option value="ask" ${BB_STATE.exportOpts.station_name_mode === 'ask' ? 'selected' : ''}>多站切換：開程式先跳站別選單（StationName 留空）</option>
+                    </select>
+                  </label>
+                  <div style="margin-top:6px; font-size:0.89rem; color:#475569; line-height:1.45; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:6px 10px;">
+                    ${BB_STATE.exportOpts.station_name_mode === 'ask'
+                      ? '• 若同一個 Excel 內含多個站別分頁（如 FT1＋FT2），打開程式會先彈窗讓作業員點選要測哪一站。'
+                      : '• 作業員打開 Centimani.exe 就直接開始測這一站，不會多問一遍要測哪一站（產線單站最常用）。'}
+                  </div>
+                </div>
+                <label class="bb-opt-pill ${BB_STATE.exportOpts.no_hw_phase_pause ? 'active' : ''}" style="padding:10px 14px; margin-top:24px;">
                   <input type="checkbox" ${BB_STATE.exportOpts.no_hw_phase_pause ? 'checked' : ''} onchange="BB_STATE.exportOpts.no_hw_phase_pause=this.checked; bbUpdateField(${idx},'confirmed',true,true)">
                   <span>⏸️ 無硬體試跑版 (儀器先設為 Phase = -1)</span>
                 </label>
@@ -3040,72 +3177,150 @@
               `}
             `, { subtitle: '自動註冊 DUTs 連線與產生通訊腳本' })}
 
-            ${_bbStepBox('STEP 2', '回傳檢查與字串擷取設定', `
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                ${[
-                  ['within', '✂️ 頭尾夾字串 (WithinString)'],
-                  ['split', '🪓 符號分段取第N欄 (SplitString)'],
-                  ['sub', '📐 固定位置切字 (SubString)'],
-                  ['reply_only', '🔎 只比對關鍵字 (PASS/OK)']
-                ].map(([em, lbl]) => `
-                  <label class="bb-opt-pill ${c.extract_mode === em ? 'active' : ''}">
-                    <input type="radio" name="bbExtMode_${idx}" ${c.extract_mode === em ? 'checked' : ''} onchange="bbUpdateField(${idx},'extract_mode','${em}',true)"> ${lbl}
-                  </label>
-                `).join('')}
-              </div>
+            ${_bbStepBox('STEP 2', '回傳檢查與字串擷取設定', (() => {
+              const scen = _detectCommScenario(c);
+              const scenCards = [
+                ['reply_only', '🔎 只看有沒有 PASS', '只要回傳包含關鍵字（如 PASS / OK）就算過關，不需擷取變數。'],
+                ['prefix_str', '🏷️ 抓前綴關鍵字後的字', '例：version=1.0.0_release，抓取標籤後到換行前的文字。'],
+                ['numeric_lim', '📊 抓數值並比上下限', '例：Temp=42.5，擷取數字後檢查是否落在 DL ~ UL 範圍。'],
+                ['custom_auto', '🧪 貼 Log 反白自動推導', '貼上實機多行 Console 回傳，用滑鼠反白目標文字自動分析。']
+              ];
+              const passDesc = c.extract_mode === 'reply_only'
+                ? `回傳含 "${_esc(c.reply_keyword || 'PASS')}" 即 PASS`
+                : (c.val_type === '%s'
+                    ? `$${_esc(c.var_name || 'DUT_FW')} = "${_esc(c.expect_min || '')}"`
+                    : `$${_esc(c.var_name || 'DUT_FW')} 介於 ${_esc(c.expect_min || '0')} ~ ${_esc(c.expect_max || '0')}`);
+              return `
+                <!-- 方案 C｜4 種白話情境快選卡 -->
+                <div class="bb-scen-grid">
+                  ${scenCards.map(([sk, st, sd]) => `
+                    <button type="button" class="bb-scen-card ${scen === sk ? 'active' : ''}" onclick="bbSelectCommScenario(${idx}, '${sk}')">
+                      <div style="font-size:0.95rem; font-weight:900; color:#0F172A;">${st}</div>
+                      <div style="font-size:0.86rem; color:#475569; line-height:1.4;">${sd}</div>
+                    </button>
+                  `).join('')}
+                </div>
 
-              ${c.extract_mode === 'reply_only' ? `
-                <label style="font-weight:800; font-size:0.93rem;">期待回傳要包含哪個字 (寫進 Reply)：
-                  <input value="${_esc(c.reply_keyword || 'PASS')}" oninput="bbUpdateField(${idx},'reply_keyword',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:180px; margin-left:6px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px;">
-                </label>
-              ` : `
-                <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
-                  <label style="display:block; font-size:0.92rem; font-weight:800; color:#1E293B;">📋 貼上 Console 實際吐出的整串文字，再用滑鼠「反白」想抓的那一截（例如某個 SN 或數值）：
-                    <textarea id="bbSampleLog_${idx}" rows="3" oninput="bbUpdateField(${idx},'sample_log',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box; font-size:0.92rem;">${_esc(c.sample_log || '')}</textarea>
-                  </label>
-                  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                    <input id="bbTargetTxt_${idx}" value="${_esc(item._lastTarget || '')}" placeholder="或直接在此貼入欲抓取目標片段 (例 1.0.0_release)" class="mono" style="flex:1; min-width:200px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; font-size:0.92rem;">
-                    <button type="button" class="bb-sfis-btn blue" style="font-weight:900;" onclick="bbAutoInferExtract(${idx})">✨ 依反白/目標自動找擷取語法</button>
-                  </div>
-                  <div id="bbInferResultBox" style="display:${Array.isArray(item._extractCandidates) && item._extractCandidates.length ? 'block' : 'none'};">
-                    ${Array.isArray(item._extractCandidates) && item._extractCandidates.length ? `
-                      <div style="font-size:0.90rem; font-weight:800; color:#0F172A; margin-bottom:4px;">💡 已針對 <code>${_esc(item._lastTarget || '')}</code> 算出 ${item._extractCandidates.length} 種擷取方案（點選切換）：</div>
+                ${c.extract_mode === 'reply_only' ? `
+                  <!-- 精簡關鍵字檢查模式 -->
+                  <div class="bb-flow-panel" style="gap:10px;">
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                      <label style="font-weight:800; font-size:0.94rem; color:#0F172A;">期待待測物回傳要包含哪個關鍵字（寫進 Excel Reply 欄）：
+                        <input value="${_esc(c.reply_keyword || 'PASS')}" oninput="bbUpdateField(${idx},'reply_keyword',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:190px; margin-left:6px; padding:6px 10px; border:1.5px solid #94A3B8; border-radius:6px;">
+                      </label>
                       <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                        ${item._extractCandidates.map((cd, ci) => `
-                          <button type="button" onclick="bbApplyInferCandidate(${idx}, ${ci})" class="bb-opt-pill mono ${item._activeCandIdx === ci ? 'active' : ''}" style="padding:4px 9px; font-size:0.90rem;">
-                            ${_esc(cd.label)}
-                          </button>
+                        ${['PASS', 'OK', 'Ready', '#'].map(kw => `
+                          <button type="button" class="bb-opt-pill ${(c.reply_keyword || 'PASS') === kw ? 'active' : ''}" style="padding:4px 10px;" onclick="bbUpdateField(${idx},'reply_keyword','${kw}',true)">${kw}</button>
                         `).join('')}
                       </div>
-                    ` : ''}
-                  </div>
-                </div>
-
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
-                  <label style="font-size:0.93rem; font-weight:800;">存成變數名稱 ($)
-                    <input value="${_esc(c.var_name || 'DUT_FW')}" oninput="bbUpdateField(${idx},'var_name',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                  </label>
-                  <label style="font-size:0.93rem; font-weight:800;">比對型態與標準值/上下限
-                    <div style="display:flex; gap:4px; margin-top:3px;">
-                      <select onchange="bbUpdateField(${idx},'val_type',this.value,true)" class="mono" style="padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
-                        <option value="%s" ${c.val_type === '%s' ? 'selected' : ''}>字串</option>
-                        <option value="%f" ${c.val_type === '%f' ? 'selected' : ''}>小數</option>
-                        <option value="%d" ${c.val_type === '%d' ? 'selected' : ''}>整數</option>
-                      </select>
-                      <input value="${_esc(c.expect_min ?? '')}" placeholder="下限/目標字" oninput="bbUpdateField(${idx},'expect_min',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
-                      ${c.val_type !== '%s' ? `<input value="${_esc(c.expect_max ?? '')}" placeholder="上限" oninput="bbUpdateField(${idx},'expect_max',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">` : ''}
                     </div>
-                  </label>
-                </div>
+                  </div>
+                ` : `
+                  <!-- 方案 B｜① 貼原文 ➔ ② 解剖切字邊界 ➔ ③ 存變數與 PASS 門檻 -->
+                  <div class="bb-flow-3">
+                    <!-- ① 貼上原文並標出目標 -->
+                    <div class="bb-flow-panel">
+                      <div style="display:flex; align-items:center; gap:7px; font-weight:900; font-size:0.94rem; color:#0F172A;">
+                        <span class="bb-flow-num">1</span>
+                        <span>貼上 Console 回傳並選目標</span>
+                      </div>
+                      <textarea id="bbSampleLog_${idx}" rows="3"
+                        oninput="bbUpdateField(${idx},'sample_log',this.value); bbRefreshExtractPreview(${idx});"
+                        onmouseup="bbOnLogMouseUp(${idx})"
+                        class="mono" style="width:100%; padding:7px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box; font-size:0.90rem; line-height:1.45;">${_esc(c.sample_log || '')}</textarea>
+                      <div style="display:flex; gap:6px; align-items:center;">
+                        <input id="bbTargetTxt_${idx}" value="${_esc(item._lastTarget || '')}" placeholder="輸入或反白想抓的字 (例 1.0.0_release)" class="mono" style="flex:1; min-width:0; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; font-size:0.90rem;">
+                        <button type="button" class="bb-sfis-btn blue" style="padding:6px 11px; font-size:0.90rem;" onclick="bbAutoInferExtract(${idx})">✨ 自動辨識</button>
+                      </div>
+                      ${(Array.isArray(item._extractCandidates) && item._extractCandidates.length) ? `
+                        <div id="bbInferResultBox" style="display:flex; gap:5px; flex-wrap:wrap;">
+                          ${item._extractCandidates.map((cd, ci) => `
+                            <button type="button" onclick="bbApplyInferCandidate(${idx}, ${ci})" class="bb-opt-pill mono ${item._activeCandIdx === ci ? 'active' : ''}" style="padding:3px 8px; font-size:0.85rem;">${_esc(cd.label)}</button>
+                          `).join('')}
+                        </div>
+                      ` : `<div id="bbInferResultBox" style="display:none;"></div>`}
+                    </div>
 
-                <div id="bbExtractSimBox" style="background:#FFFFFF; border:1.5px solid #94A3B8; border-radius:6px; padding:7px 11px; font-size:0.93rem;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-                    <span>🔍 試算擷取結果：<b class="mono" style="background:#FEF08A; color:#854D0E; padding:1px 7px; border-radius:4px;">${_esc(sim.text)}</b></span>
-                    <span class="mono" style="font-size:0.90rem; color:#1E40AF;">產生語法：${_esc(sim.expr)}</span>
+                    <div class="bb-flow-arrow" aria-hidden="true">➔</div>
+
+                    <!-- ② 確認切字解剖與邊界 -->
+                    <div class="bb-flow-panel">
+                      <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                        <span style="display:inline-flex; align-items:center; gap:7px; font-weight:900; font-size:0.94rem; color:#0F172A;">
+                          <span class="bb-flow-num">2</span>
+                          <span>切字方式與邊界</span>
+                        </span>
+                        <select onchange="bbUpdateField(${idx},'extract_mode',this.value,true)" style="padding:3px 7px; border:1.5px solid #94A3B8; border-radius:6px; font-size:0.88rem; font-weight:800;">
+                          <option value="within" ${c.extract_mode !== 'split' && c.extract_mode !== 'sub' ? 'selected' : ''}>頭尾夾字 (WithinString)</option>
+                          <option value="split" ${c.extract_mode === 'split' ? 'selected' : ''}>符號分段 (SplitString)</option>
+                          <option value="sub" ${c.extract_mode === 'sub' ? 'selected' : ''}>定長切字 (SubString)</option>
+                        </select>
+                      </div>
+                      <div id="bbExtractAnatomy_${idx}" class="bb-anatomy">${_buildExtractAnatomyHtml(c, sim)}</div>
+                      <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px;">
+                        ${c.extract_mode === 'split' ? `
+                          <label style="font-size:0.88rem; font-weight:800;">分隔符號
+                            <input value="${_esc(c.split_sep || ':')}" oninput="bbUpdateField(${idx},'split_sep',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                          </label>
+                          <label style="font-size:0.88rem; font-weight:800;">取第幾段 (0起算)
+                            <input type="number" value="${_esc(c.split_idx || '1')}" oninput="bbUpdateField(${idx},'split_idx',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                          </label>
+                        ` : c.extract_mode === 'sub' ? `
+                          <label style="font-size:0.88rem; font-weight:800;">起始位置 (0起算)
+                            <input type="number" value="${_esc(c.sub_start || '0')}" oninput="bbUpdateField(${idx},'sub_start',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                          </label>
+                          <label style="font-size:0.88rem; font-weight:800;">擷取字數
+                            <input type="number" value="${_esc(c.sub_len || '8')}" oninput="bbUpdateField(${idx},'sub_len',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                          </label>
+                        ` : `
+                          <label style="font-size:0.88rem; font-weight:800;">前面寫什麼？(左邊界)
+                            <input value="${_esc(c.left_delim ?? '')}" oninput="bbUpdateField(${idx},'left_delim',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                          </label>
+                          <label style="font-size:0.88rem; font-weight:800;">到哪結束？(右邊界)
+                            <input value="${_esc(c.right_delim ?? '\\n')}" oninput="bbUpdateField(${idx},'right_delim',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                          </label>
+                        `}
+                      </div>
+                    </div>
+
+                    <div class="bb-flow-arrow" aria-hidden="true">➔</div>
+
+                    <!-- ③ 存變數與 PASS 門檻 -->
+                    <div class="bb-flow-panel">
+                      <div style="display:flex; align-items:center; gap:7px; font-weight:900; font-size:0.94rem; color:#0F172A;">
+                        <span class="bb-flow-num">3</span>
+                        <span>存變數與 PASS 門檻</span>
+                      </div>
+                      <label style="font-size:0.88rem; font-weight:800;">存成變數名稱 ($)
+                        <input value="${_esc(c.var_name || 'DUT_FW')}" oninput="bbUpdateField(${idx},'var_name',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                      </label>
+                      <div>
+                        <span style="font-size:0.88rem; font-weight:800; display:block; margin-bottom:3px;">抓到後如何才算 PASS？</span>
+                        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                          <select onchange="bbUpdateField(${idx},'val_type',this.value,true)" style="padding:6px 7px; border:1.5px solid #94A3B8; border-radius:6px; font-weight:800; font-size:0.88rem;">
+                            <option value="%s" ${c.val_type === '%s' ? 'selected' : ''}>字串等於</option>
+                            <option value="%f" ${c.val_type === '%f' ? 'selected' : ''}>小數介於</option>
+                            <option value="%d" ${c.val_type === '%d' ? 'selected' : ''}>整數介於</option>
+                          </select>
+                          <input value="${_esc(c.expect_min ?? '')}" placeholder="${c.val_type === '%s' ? '標準字串' : '下限 DL'}" oninput="bbUpdateField(${idx},'expect_min',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="flex:1; min-width:72px; padding:6px 7px; border:1.5px solid #94A3B8; border-radius:6px;">
+                          ${c.val_type !== '%s' ? `<input value="${_esc(c.expect_max ?? '')}" placeholder="上限 UL" oninput="bbUpdateField(${idx},'expect_max',this.value); bbRefreshExtractPreview(${idx});" class="mono" style="flex:1; min-width:72px; padding:6px 7px; border:1.5px solid #94A3B8; border-radius:6px;">` : ''}
+                        </div>
+                      </div>
+                      <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.88rem; font-weight:800; color:#334155; cursor:pointer; margin-top:auto;">
+                        <input type="checkbox" ${c.use_ini_var ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_ini_var',this.checked); bbRefreshExtractPreview(${idx});"> 抽出門檻到 Global.ini
+                      </label>
+                    </div>
+                  </div>
+                `}
+
+                <div id="bbExtractSimBox" style="background:#FFFFFF; border:1.5px solid #94A3B8; border-radius:7px; padding:8px 12px; font-size:0.93rem;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <span>🔍 試算結果：<b class="mono" style="background:#FEF08A; color:#854D0E; padding:1px 7px; border-radius:4px;">${_esc(sim.text)}</b> <span style="color:#475569; margin-left:6px;">(PASS 條件：<b>${passDesc}</b>)</span></span>
+                    <span class="mono" style="font-size:0.90rem; color:#1E40AF; font-weight:800;">產生語法：${_esc(sim.expr)}</span>
                   </div>
                 </div>
-              `}
-            `, { tinted: true, subtitle: '支援貼上 Log 反白自動推導 Ref 語法' })}
+              `;
+            })(), { tinted: true, subtitle: '先選右下方情境 ➔ 再依 ① ➔ ② ➔ ③ 檢查並雙向連動' })}
 
             ${showAdv ? _bbStepBox('STEP 3', '<span class="bb-adv-badge">⚙️ 進階設定</span> 通訊控制與擷取邊界微調', `
               <div class="bb-adv-box">
@@ -4727,8 +4942,8 @@
           <div style="display:flex; align-items:center; gap:8px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:8px; padding:7px 12px; font-size:0.93rem; color:#1E3A8A; font-weight:700;">
             <span>🎯 啟動站別：</span>
             <select onchange="BB_STATE.exportOpts.station_name_mode=this.value" style="flex:1; padding:4px 6px; border:1px solid #93C5FD; border-radius:5px; font-weight:700;">
-              <option value="fixed" ${BB_STATE.exportOpts.station_name_mode !== 'ask' ? 'selected' : ''}>指定站別直接啟動 (寫入站名)</option>
-              <option value="ask" ${BB_STATE.exportOpts.station_name_mode === 'ask' ? 'selected' : ''}>留空 (執行時彈窗選擇站別)</option>
+              <option value="fixed" ${BB_STATE.exportOpts.station_name_mode !== 'ask' ? 'selected' : ''}>固定單站：開程式直接進入本測試站（寫入 StationName=站名）</option>
+              <option value="ask" ${BB_STATE.exportOpts.station_name_mode === 'ask' ? 'selected' : ''}>多站切換：開程式先跳站別選單（StationName 留空）</option>
             </select>
           </div>
           <label style="display:flex; align-items:center; gap:8px; background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:8px; padding:8px 12px; font-size:0.93rem; color:#92400E; font-weight:800; cursor:pointer;" title="勾選後匯出即為「無儀器試跑版」：自動把儀器測項改寫為 Phase = -1 並卸載 Mount，Office PC 直接試跑；回產線改回 1,2... 與 Mount 即可。">
