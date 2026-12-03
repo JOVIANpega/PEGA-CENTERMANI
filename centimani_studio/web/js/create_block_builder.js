@@ -7079,7 +7079,7 @@
                 <div style="background:${BB_STATE.exportOpts.no_hw_phase_pause ? '#FFFBEB' : '#ECFDF5'}; border:1.5px solid ${BB_STATE.exportOpts.no_hw_phase_pause ? '#F59E0B' : '#10B981'}; border-radius:8px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                   <div style="font-size:0.9rem; color:${BB_STATE.exportOpts.no_hw_phase_pause ? '#92400E' : '#065F46'}; font-weight:800;">
                     ${totalRfRows > 0
-                      ? `✅ 已就緒：<b>共 ${totalRfRows} 筆測項</b>（匯出時會依 Wi-Fi / BT / LTE 自動分開 Phase 寫入主表並建立 Marco 子頁）。${BB_STATE.exportOpts.no_hw_phase_pause ? '<br><span style="color:#B45309;">⚠️ 注意：目前開啟「無硬體試跑 (Phase = -1)」，匯出主表會將 Phase 設為 <code>-1</code> 暫停；實際上機量測時請於下一頁取消勾選。</span>' : ''}`
+                      ? `✅ 已就緒：<b>共 ${totalRfRows} 筆測項</b>（匯出時會依 Wi-Fi 2.4G / Wi-Fi 5G / BT / LTE 自動分開 Phase 寫入主表並建立 Marco 子頁）。${BB_STATE.exportOpts.no_hw_phase_pause ? '<br><span style="color:#B45309;">⚠️ 注意：目前開啟「無硬體試跑 (Phase = -1)」，匯出主表會將 Phase 設為 <code>-1</code> 暫停；實際上機量測時請於下一頁取消勾選。</span>' : ''}`
                       : `⚠️ 尚無測項 — 請在上方挑選技術並點選至少 1 個頻段。`}
                   </div>
                   <button type="button" class="btn btn-primary-green" style="padding:6px 15px; font-weight:900;" onclick="bbGoView('export')">🚀 完成設定，前往「一鍵產出 Excel」 ▶</button>
@@ -7178,7 +7178,7 @@
                         ['DMM', '📏 電錶'],
                         ['AUDIO', '🔊 聲學'],
                         ['LED', '💡 色光'],
-                        ['RF', '📶 RF 大圖卡'],
+                        ['RF', '📶 RF'],
                         ['ALL', `全部 (${insts.length})`]
                       ].map(([fid, flbl]) => `
                         <button type="button" class="bb-inst-pill ${activeFilter === fid && !q ? 'active' : ''}" onclick="BB_STATE.instSearch=''; bbSetInstFilter('${fid}')">${flbl}</button>

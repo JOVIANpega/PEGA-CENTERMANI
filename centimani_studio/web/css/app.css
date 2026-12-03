@@ -1041,15 +1041,27 @@
 .cyber-card[data-theme="indigo"]:hover .cc-title,
 .cyber-card[data-theme="indigo"].active .cc-title { color: #E0E7FF; }
 
-/* ======================== Scheme 2: Horizontal Accordion Cards ======================== */
+/* ======================== Scheme 2: 3 + 2 Balanced Home Module Cards ======================== */
 .acc-row {
-  display: flex;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 20px;
   min-height: 440px;
   align-items: stretch;
 }
+.acc-row .acc-card {
+  grid-column: span 2;
+  min-height: 210px;
+}
+.acc-row .acc-card:nth-child(4),
+.acc-row .acc-card:nth-child(5) {
+  grid-column: span 3;
+}
 @media (max-width: 960px) {
-  .acc-row { flex-direction: column; min-height: auto; }
+  .acc-row { grid-template-columns: 1fr; }
+  .acc-row .acc-card,
+  .acc-row .acc-card:nth-child(4),
+  .acc-row .acc-card:nth-child(5) { grid-column: auto; min-height: auto; }
 }
 .acc-card {
   position: relative;

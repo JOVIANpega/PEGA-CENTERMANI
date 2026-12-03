@@ -549,10 +549,13 @@ def run_all_verifications():
             mb_rows_all = list(wb_dll["MB"].iter_rows(min_row=2, values_only=True))
             mb_inst_cols = [str(r[4] or "").strip() for r in mb_rows_all if r and r[4]]
             wb_dll.close()
-            # 驗證單次綁定規範：同一區塊內 Instrument 不連續重複填寫；RF 多 TX/RX 共用單一 Phase 與多個 Title
+            # 驗證單次綁定規範：同一 Phase 區塊內 Instrument 不連續重複填寫；RF 2.4G/5G TX 與 RX 各自獨立 Phase 與多個 Title
             consec_dup_inst = []
             prev_nonempty_i = None
             for ri_mb, r_mb in enumerate(mb_rows_all, 2):
+                ph_mb = str(r_mb[1] or "").strip() if r_mb and len(r_mb) > 1 else ""
+                if ph_mb:
+                    prev_nonempty_i = None
                 iv_mb = str(r_mb[4] or "").strip() if r_mb and len(r_mb) > 4 else ""
                 if iv_mb and iv_mb == prev_nonempty_i:
                     consec_dup_inst.append((ri_mb, iv_mb))
@@ -561,9 +564,9 @@ def run_all_verifications():
             rf_phases_mb = [str(r[1] or "").strip() for r in rf_rows_mb if str(r[1] or "").strip()]
             rf_titles_mb = [str(r[2] or "").strip() for r in rf_rows_mb if str(r[2] or "").strip()]
             rf_insts_mb = [str(r[4] or "").strip() for r in rf_rows_mb if str(r[4] or "").strip()]
-            check(len(consec_dup_inst) == 0, "Instrument 欄位僅於區塊首列或切換功能時寫入一次（無連續重複列）", str(consec_dup_inst))
-            check(len(rf_phases_mb) == 2 and rf_phases_mb[0] != rf_phases_mb[1] and len(rf_titles_mb) == 3 and rf_insts_mb == ["MeasWIFI", "GenWIFI"],
-                  "RF TX 與 RX 各自獨立 Phase、各自獨立 Title，且 MeasWIFI/GenWIFI 各只寫一次",
+            check(len(consec_dup_inst) == 0, "Instrument 欄位僅於各 Phase 區塊首列或切換功能時寫入一次（同區塊無連續重複列）", str(consec_dup_inst))
+            check(len(rf_phases_mb) == 3 and len(set(rf_phases_mb)) == 3 and len(rf_titles_mb) == 3 and rf_insts_mb == ["MeasWIFI", "MeasWIFI", "GenWIFI"],
+                  "RF Wi-Fi 2.4G TX / 5G TX / 2.4G RX 各自獨立 Phase 與 Title，且各 Phase 首列宣告一次 Instrument",
                   f"P={rf_phases_mb}, T={len(rf_titles_mb)}, I={rf_insts_mb}")
             from core.golden_data import _get_local_dll_versions as _get_loc_dlls
             expected_ni_ver = _get_loc_dlls().get("daqusbni.dll", "1.0.5.0")
@@ -5189,6 +5192,54 @@ def run_all_verifications():
                           and "width:min(430px, 100%)" in cb_151
                           and "height:205px;" in cb_151,
                           "v0.8.157 RF 單項微調預設收合、清除重設按鈕與分頁主圖 3 倍放大 (205px) 檢查通過")
+
+                    # [v0.8.158] 分類鈕更名「📶 RF」+ 首頁 5 張圖卡改為 3+2 網格 + Wi-Fi 2.4G / 5G 各自拆開獨立 Phase
+                    css_158 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "css", "app.css"), "r", encoding="utf-8").read()
+                    res_158_rf = post_json("/api/generate_new_standalone", {
+                        "project_name": "RF_158_BAND_SPLIT",
+                        "station_name": "WIFI_BANDS",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "run_syntax_check": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": "", "isn_pattern": ""},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "RF_158_BAND_SPLIT", "station": "WIFI_BANDS", "dut_count": 1}},
+                            {"kind": "inst", "config": {
+                                "inst_mode": "rf", "rf_engine": "iqxel", "inst_name": "InstIQApiA",
+                                "title_name": "WIFI 2.4G 5G Split",
+                                "settings_str": "192.168.100.254,1,2,1,60000,PathLoss.ini",
+                                "tx_tests": [
+                                    {"channel": "6", "bw": "20", "mcs": "7", "antenna": "1", "target_pwr": "15", "pwr_min": "13", "pwr_max": "17", "evm_min": "-50", "evm_max": "-28"},
+                                    {"channel": "36", "bw": "20", "mcs": "7", "antenna": "1", "target_pwr": "15", "pwr_min": "13", "pwr_max": "17", "evm_min": "-50", "evm_max": "-28"}
+                                ],
+                                "rx_tests": [
+                                    {"channel": "6", "bw": "20", "mcs": "7", "antenna": "1", "rx_level": "-59"},
+                                    {"channel": "36", "bw": "20", "mcs": "7", "antenna": "1", "rx_level": "-59"}
+                                ]
+                            }},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_98_99"}},
+                        ],
+                    })
+                    ws_158 = _parse_v50(res_158_rf["excel_path"])
+                    rows_158 = ws_158.get("stations", {}).get("WIFI_BANDS") or []
+                    p_tx24 = next((str(r.get("Phase") or "") for r in rows_158 if str(r.get("Marco") or "") == "WIFI Tx MCS" and str(r.get("Send") or "").startswith("6,")), "")
+                    p_tx5  = next((str(r.get("Phase") or "") for r in rows_158 if str(r.get("Marco") or "") == "WIFI Tx MCS" and str(r.get("Send") or "").startswith("36,")), "")
+                    p_rx24 = next((str(r.get("Phase") or "") for r in rows_158 if str(r.get("Marco") or "") == "WIFI Rx MCS" and str(r.get("Send") or "").startswith("6,")), "")
+                    p_rx5  = next((str(r.get("Phase") or "") for r in rows_158 if str(r.get("Marco") or "") == "WIFI Rx MCS" and str(r.get("Send") or "").startswith("36,")), "")
+                    check("['RF', '📶 RF']" in cb_151
+                          and "📶 RF 大圖卡" not in cb_151
+                          and "Wi-Fi 2.4G / Wi-Fi 5G / BT / LTE 自動分開 Phase" in cb_151
+                          and "grid-template-columns: repeat(6, minmax(0, 1fr))" in css_158
+                          and "grid-column: span 2" in css_158
+                          and "grid-column: span 3" in css_158
+                          and res_158_rf.get("status") == "ok"
+                          and (res_158_rf.get("audit_report") or {}).get("error_count") == 0
+                          and all(p != "" for p in (p_tx24, p_tx5, p_rx24, p_rx5))
+                          and len({p_tx24, p_tx5, p_rx24, p_rx5}) == 4,
+                          "v0.8.158 RF 分類按鈕更名、首頁 3+2 網格排版與 Wi-Fi 2.4G/5G TX/RX 四段獨立 Phase 檢查通過",
+                          f"phases=(tx24={p_tx24}, tx5={p_tx5}, rx24={p_rx24}, rx5={p_rx5})")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

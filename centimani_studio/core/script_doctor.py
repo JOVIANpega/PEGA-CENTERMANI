@@ -2355,65 +2355,62 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
 
     rf_run_mode = f"*$({_make_ini_switch_var(workspace, inst_name, sheet_name=sheet_name)})" if use_ini_switch else "0"
     block_rows = []
-    seen_tx = set()
-    tx_first_done = False
-    tx_phase_val = _alloc_phase() if tx_tests else ""
-    for t in tx_tests:
-        ch = str(t.get("channel", "6")).strip()
-        bw = str(t.get("bw", "20")).strip()
-        mcs = str(t.get("mcs", "7")).strip()
-        ant = str(t.get("antenna", "1")).strip()
-        tkey = (ch, bw, mcs, ant)
-        if tkey in seen_tx:
-            continue
-        seen_tx.add(tkey)
-        tpwr = str(t.get("target_pwr", "15")).strip()
-        pmin = str(t.get("pwr_min", "13")).strip()
-        pmax = str(t.get("pwr_max", "17")).strip()
-        emin = str(t.get("evm_min", "-50")).strip()
-        emax = str(t.get("evm_max", "-28")).strip()
-        lbl = f"WIFI TX{ant}_CH{ch} MCS{mcs}_BW{bw}"
-        is_first_tx = not tx_first_done
-        tx_first_done = True
-        block_rows.append({
-            "Index": "", "Phase": ("" if (same_phase or not is_first_tx) else tx_phase_val),
-            "Title": f"{rf_run_mode},{lbl}", "Marco": "WIFI Tx MCS",
-            "Instrument": "MeasWIFI" if is_first_tx else "",
-            "Switch": inst_name if is_first_tx else "",
-            "Send": f"{ch},{bw},{mcs},{ant},{tpwr},{pmin},{pmax},{emin},{emax},{lbl}",
-            "Reply": "", "EndPrompt": "", "Ref": "", "Validation": "",
-            "Prompt": "", "Waiting": "", "ExecMode": "1",
-            "Description": f"RF#-#{lbl} ({pmin}~{pmax}dBm)", "TestID": "WFOT036"
-        })
 
-    # RX 獨立佔下一個 Phase（不與 TX 共用 Phase，對齊產線分 Phase 原則）
-    seen_rx = set()
-    rx_first_done = False
-    rx_phase_val = _alloc_phase() if rx_tests else ""
-    for r in rx_tests:
-        ch = str(r.get("channel", "6")).strip()
-        bw = str(r.get("bw", "20")).strip()
-        mcs = str(r.get("mcs", "7")).strip()
-        ant = str(r.get("antenna", "1")).strip()
-        rkey = (ch, bw, mcs, ant)
-        if rkey in seen_rx:
-            continue
-        seen_rx.add(rkey)
-        rlvl = str(r.get("rx_level", "-59")).strip()
-        lbl = f"WIFI RX{ant}_CH{ch} MCS{mcs}_BW{bw}"
-        is_first_rx = not rx_first_done
-        rx_first_done = True
-        rx_ph_val = "" if (same_phase or not is_first_rx) else rx_phase_val
-        block_rows.append({
-            "Index": "", "Phase": rx_ph_val,
-            "Title": f"{rf_run_mode},{lbl}", "Marco": "WIFI Rx MCS",
-            "Instrument": "GenWIFI" if is_first_rx else "",
-            "Switch": inst_name if is_first_rx else "",
-            "Send": f"{ch},{bw},{mcs},{ant},{rlvl},{lbl}",
-            "Reply": "", "EndPrompt": "", "Ref": "", "Validation": "",
-            "Prompt": "", "Waiting": "", "ExecMode": "1",
-            "Description": f"RF#-#{lbl} ({rlvl}dBm)", "TestID": "WFOT036"
-        })
+    def _is_wifi_24g(row_dict):
+        try:
+            return int(float(str(row_dict.get("channel", "6")).strip())) < 32
+        except ValueError:
+            return True
+
+    def _append_wifi_phase(sub_tests, is_rx):
+        if not sub_tests:
+            return
+        seen_k = set()
+        first_done = False
+        phase_val = _alloc_phase()
+        marco_nm = "WIFI Rx MCS" if is_rx else "WIFI Tx MCS"
+        inst_col = "GenWIFI" if is_rx else "MeasWIFI"
+        for rw in sub_tests:
+            ch = str(rw.get("channel", "6")).strip()
+            bw = str(rw.get("bw", "20")).strip()
+            mcs = str(rw.get("mcs", "7")).strip()
+            ant = str(rw.get("antenna", "1")).strip()
+            rkey = (ch, bw, mcs, ant)
+            if rkey in seen_k:
+                continue
+            seen_k.add(rkey)
+            is_first = not first_done
+            first_done = True
+            if is_rx:
+                rlvl = str(rw.get("rx_level", "-59")).strip()
+                lbl = f"WIFI RX{ant}_CH{ch} MCS{mcs}_BW{bw}"
+                send_str = f"{ch},{bw},{mcs},{ant},{rlvl},{lbl}"
+                desc_str = f"RF#-#{lbl} ({rlvl}dBm)"
+            else:
+                tpwr = str(rw.get("target_pwr", "15")).strip()
+                pmin = str(rw.get("pwr_min", "13")).strip()
+                pmax = str(rw.get("pwr_max", "17")).strip()
+                emin = str(rw.get("evm_min", "-50")).strip()
+                emax = str(rw.get("evm_max", "-28")).strip()
+                lbl = f"WIFI TX{ant}_CH{ch} MCS{mcs}_BW{bw}"
+                send_str = f"{ch},{bw},{mcs},{ant},{tpwr},{pmin},{pmax},{emin},{emax},{lbl}"
+                desc_str = f"RF#-#{lbl} ({pmin}~{pmax}dBm)"
+            block_rows.append({
+                "Index": "", "Phase": ("" if (same_phase or not is_first) else phase_val),
+                "Title": f"{rf_run_mode},{lbl}", "Marco": marco_nm,
+                "Instrument": inst_col if is_first else "",
+                "Switch": inst_name if is_first else "",
+                "Send": send_str,
+                "Reply": "", "EndPrompt": "", "Ref": "", "Validation": "",
+                "Prompt": "", "Waiting": "", "ExecMode": "1",
+                "Description": desc_str, "TestID": "WFOT036"
+            })
+
+    # Wi-Fi 2.4G TX、Wi-Fi 5G TX、Wi-Fi 2.4G RX、Wi-Fi 5G RX 各自獨立 Phase
+    _append_wifi_phase([t for t in tx_tests if _is_wifi_24g(t)], is_rx=False)
+    _append_wifi_phase([t for t in tx_tests if not _is_wifi_24g(t)], is_rx=False)
+    _append_wifi_phase([r for r in rx_tests if _is_wifi_24g(r)], is_rx=True)
+    _append_wifi_phase([r for r in rx_tests if not _is_wifi_24g(r)], is_rx=True)
 
     # BT / BLE TX 獨立 Phase
     seen_bt_tx = set()
