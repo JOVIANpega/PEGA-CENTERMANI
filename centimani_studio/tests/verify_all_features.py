@@ -116,6 +116,11 @@ def run_all_verifications():
             print(f"  ❌ [FAIL] {title}" + (f" ({detail})" if detail else ""))
             raise AssertionError(f"驗收失敗: {title} {detail}")
 
+    _global_cfg_bak = None
+    if os.path.exists(app_server.CONFIG_FILE):
+        with open(app_server.CONFIG_FILE, "r", encoding="utf-8") as _gf:
+            _global_cfg_bak = _gf.read()
+
     try:
         # ---------------------------------------------------------------------
         # 1. 書籤一：模擬上傳 Zebra_20190417_TestFlow.XLSX -> 拖拉 ET5X_FA5 Phase 順序 -> 匯出 *_FIXED.xlsx
@@ -5144,11 +5149,21 @@ def run_all_verifications():
                           and "const showHmi = hasHmi;" in cb_151,
                           "v0.8.153 RF 挑選牆 3 欄動態大圖卡＋有人機介面移除切換傳統欄位檢查通過")
 
+                    # [v0.8.154] 匯出鈕更名為「匯出 script files + INI + Checksum」＋ RF 大圖卡字體連動 --app-font-size 放大 ＋ 保護使用者 config.json
+                    check("💾 匯出 script files + INI + Checksum" in cb_151
+                          and "匯出 16 欄測試包 + INI + Checksum" not in cb_151
+                          and "#createBlockBuilderRoot .bb-rf-family-card" in cb_151
+                          and 'style="font-size:0.95rem; color:#334155;' in cb_151,
+                          "v0.8.154 匯出按鈕更名、RF 卡片字體放大連動 --app-font-size 與保護 config.json 檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
         return True
     finally:
+        if _global_cfg_bak is not None:
+            with open(app_server.CONFIG_FILE, "w", encoding="utf-8") as _gf:
+                _gf.write(_global_cfg_bak)
         server.shutdown()
         app_server.open_folder_in_explorer = orig_open_folder
         app_server.launch_excel_file_async = orig_launch_excel

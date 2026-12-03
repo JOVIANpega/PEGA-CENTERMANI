@@ -945,7 +945,7 @@
         .bb-fx-cmd-row { display:grid; grid-template-columns:36px 1.25fr 1fr 88px 92px auto; gap:8px; align-items:center; background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:7px 9px; }
         @media (max-width: 900px) { .bb-fx-cmd-row { grid-template-columns:1fr 1fr; } }
         #createBlockBuilderRoot { font-size:var(--app-font-size, 15px); }
-        #createBlockBuilderRoot label, #createBlockBuilderRoot input, #createBlockBuilderRoot select, #createBlockBuilderRoot textarea, #createBlockBuilderRoot .bb-chk-step-body { font-size:1rem; }
+        #createBlockBuilderRoot label, #createBlockBuilderRoot input, #createBlockBuilderRoot select, #createBlockBuilderRoot textarea, #createBlockBuilderRoot .bb-chk-step-body, #createBlockBuilderRoot .bb-inst-split, #createBlockBuilderRoot .bb-rf-family-card { font-size:1rem; }
         #createBlockBuilderRoot code, #createBlockBuilderRoot .mono { font-size:0.98em; }
         #createBlockBuilderRoot .bb-chk-step-body button:not(.bb-step-pill):not(.bb-substep-pill) { font-size:0.98rem; }
       `;
@@ -5089,10 +5089,10 @@
       return `
         <button type="button" class="bb-hmi-btn"
           data-pop-tip="${_esc(nm)}（${_esc(roleHint)}）— ${_esc(metaObj.Desc || fallbackDesc)}${missDll ? '｜【可正常產生 Excel Script】缺本機 DLL 僅表示本機尚未放驅動，產出至產線電腦即可跑' : ''}｜點擊切換為此儀器"
-          style="padding:5px 10px; font-size:0.83rem; background:${isSel ? '#DC2626' : (missDll ? '#FFFBEB' : '#FFFFFF')}; color:${isSel ? '#FFFFFF' : '#0F172A'}; border-color:${isSel ? '#991B1B' : (missDll ? '#F59E0B' : '#94A3B8')}; display:inline-flex; align-items:center; gap:5px;"
+          style="padding:6px 12px; font-size:0.94rem; background:${isSel ? '#DC2626' : (missDll ? '#FFFBEB' : '#FFFFFF')}; color:${isSel ? '#FFFFFF' : '#0F172A'}; border-color:${isSel ? '#991B1B' : (missDll ? '#F59E0B' : '#94A3B8')}; display:inline-flex; align-items:center; gap:6px;"
           onclick="bbSelectBuilderInst(${idx},'${_esc(nm)}')">
           <span class="mono" style="font-weight:900;">${_esc(nm)}</span>
-          <span style="font-size:0.74rem; color:${tagColor}; font-weight:800;">${tagText}</span>
+          <span style="font-size:0.84rem; color:${tagColor}; font-weight:800;">${tagText}</span>
         </button>
       `;
     };
@@ -5206,15 +5206,15 @@
         </div>
 
         <!-- 方案 C：我想測什麼意圖篩選列 -->
-        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:7px; background:#FFFFFF; border:1.5px solid #BFDBFE; border-radius:9px; padding:9px 12px;">
-          <span style="font-weight:900; font-size:0.9rem; color:#0F172A;">🔍 我想測什麼：</span>
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; background:#FFFFFF; border:1.5px solid #BFDBFE; border-radius:9px; padding:10px 13px;">
+          <span style="font-weight:900; font-size:1rem; color:#0F172A;">🔍 我想測什麼：</span>
           ${intentTabs.map(([ik, ilbl]) => `
             <button type="button" class="bb-opt-pill ${intentKey === ik ? 'active' : ''}"
               data-pop-tip="立即篩選出適合此測試項目的 RF 儀器大圖卡"
-              style="padding:5px 12px; font-size:0.86rem;"
+              style="padding:6px 13px; font-size:0.95rem;"
               onclick="bbSetRfIntentFilter('${ik}')">${ilbl}</button>
           `).join('')}
-          ${intentKey !== 'all' ? `<button type="button" class="bb-hmi-btn" style="margin-left:auto; padding:4px 10px; font-size:0.82rem;" onclick="bbSetRfIntentFilter('all')">↺ 重置顯示全部 (6 類)</button>` : ''}
+          ${intentKey !== 'all' ? `<button type="button" class="bb-hmi-btn" style="margin-left:auto; padding:5px 11px; font-size:0.9rem;" onclick="bbSetRfIntentFilter('all')">↺ 重置顯示全部 (6 類)</button>` : ''}
         </div>
 
         <!-- 統一放大 3 欄動態圖卡網格：每列固定 3 張大圖卡（含進場階梯動畫＋懸停浮起與圖片微放大） -->
@@ -5226,17 +5226,17 @@
               <div class="bb-rf-family-card ${hasSel ? 'is-sel' : ''}" style="background:${hasSel ? '#FFFDFD' : fc.cardBg}; border-color:${hasSel ? '#DC2626' : fc.border}; animation-delay:${ci * 55}ms;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                   <div style="min-width:0;">
-                    <div style="font-weight:900; color:#0F172A; font-size:1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${fc.title}</div>
-                    <div style="font-size:0.76rem; color:#475569; font-weight:700; margin-top:2px;">${fc.catLabel}</div>
+                    <div style="font-weight:900; color:#0F172A; font-size:1.05rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${fc.title}</div>
+                    <div style="font-size:0.86rem; color:#475569; font-weight:700; margin-top:2px;">${fc.catLabel}</div>
                   </div>
-                  <span style="font-size:0.74rem; font-weight:900; padding:2px 9px; border-radius:999px; background:${fc.badgeBg}; color:${fc.badgeColor}; white-space:nowrap; flex-shrink:0;">${fc.badge}</span>
+                  <span style="font-size:0.84rem; font-weight:900; padding:2px 10px; border-radius:999px; background:${fc.badgeBg}; color:${fc.badgeColor}; white-space:nowrap; flex-shrink:0;">${fc.badge}</span>
                 </div>
 
                 <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-radius:9px; padding:8px; overflow:hidden; display:grid; grid-template-columns:${isDualImg ? '1fr 1fr' : '1fr'}; gap:8px; align-items:center;">
                   ${fc.imgs.map(im => `<img src="${im.src}" alt="${_esc(im.alt)}" style="width:100%; height:112px; object-fit:contain; display:block;">`).join('')}
                 </div>
 
-                <div style="font-size:0.84rem; color:#334155; line-height:1.5;">${fc.desc}</div>
+                <div style="font-size:0.95rem; color:#334155; line-height:1.5;">${fc.desc}</div>
 
                 <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:2px;">
                   ${fc.models.map(([nm, roleHint, fbDesc]) => renderModelChip(nm, roleHint, fbDesc)).join('')}
@@ -8566,7 +8566,7 @@
           </div>
           <div style="display:flex; gap:10px; align-items:center; flex-shrink:0;">
             <button type="button" class="btn" style="height:42px; padding:0 16px; font-size:0.94rem; font-weight:800; white-space:nowrap;" onclick="bbJumpQa(${Math.max(0, totalPages - 1)}, -1, true)">◀ 回上一個積木</button>
-            <button type="button" class="bb-exp-cta" onclick="bbExportExcel(false)">💾 匯出 16 欄測試包 + INI + Checksum</button>
+            <button type="button" class="bb-exp-cta" onclick="bbExportExcel(false)">💾 匯出 script files + INI + Checksum</button>
           </div>
         </div>
       </div>

@@ -281,7 +281,12 @@ const FLOW_GUIDE_DATA = {
 function applyLoadedSettings(s) {
   if (!s) return;
   APP_SETTINGS = Object.assign({}, APP_SETTINGS, s);
-  try { localStorage.setItem('centimani_app_settings', JSON.stringify(APP_SETTINGS)); } catch (e) {}
+  try {
+    localStorage.setItem('centimani_app_settings', JSON.stringify(APP_SETTINGS));
+    if (APP_SETTINGS.intro_font_size) {
+      localStorage.setItem('centimani_intro_font_size', String(APP_SETTINGS.intro_font_size));
+    }
+  } catch (e) {}
   const fs = parseInt(APP_SETTINGS.intro_font_size, 10) || 15;
   document.documentElement.style.fontSize = fs + 'px';
   document.body.style.fontSize = fs + 'px';
