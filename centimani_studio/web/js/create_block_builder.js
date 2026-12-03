@@ -2035,6 +2035,31 @@
     bbRender();
   };
 
+  window.bbRfResetWizard = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const c = it.config;
+    c.rf_wiz_wifi24 = true;
+    c.rf_wiz_wifi5 = false;
+    c.rf_wiz_bt = false;
+    c.rf_wiz_lte = false;
+    c.rf_wiz_dir = 'both';
+    c.rf_wiz_wifi_scope = 'std';
+    c.wifi_antennas = ['1'];
+    c.bt_ant_mode = 'ant1';
+    c.bt_antennas = ['1'];
+    c.rf_quick_mode = 'tx';
+    c.tx_tests = [];
+    c.rx_tests = [];
+    c.bt_tx_tests = [];
+    c.bt_rx_tests = [];
+    c.lte_tests = [];
+    c.rf_adv_tune_open = false;
+    it.configured = false;
+    bbRender();
+  };
+
   window.bbRfWizardUpdate = function (idx, key, val) {
     const it = window.bbGetBlockByNavIdx(idx);
     if (!it) return;
@@ -4959,9 +4984,9 @@
     return `
       <div style="background:linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 100%); border:1.5px solid #93C5FD; border-radius:10px; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
         <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; flex:1; min-width:260px;">
-          <div style="background:#FFFFFF; border:1.5px solid #BFDBFE; border-radius:8px; padding:5px 8px; width:215px; flex-shrink:0; text-align:center;">
-            <img src="${frontSrc}" alt="${_esc(selectedName)}" style="width:100%; height:72px; object-fit:contain; display:block;">
-            <div style="font-size:0.74rem; font-weight:800; color:#475569; margin-top:2px;">目前使用接孔：<b style="color:#D97706;">${_esc(c.rf_port || (isIqFlex ? 'RF1' : (isMt8870 ? 'TRX1 Port1' : 'RF1A')))}</b></div>
+          <div style="background:#FFFFFF; border:1.5px solid #BFDBFE; border-radius:10px; padding:10px 14px; width:min(430px, 100%); flex-shrink:0; text-align:center;">
+            <img src="${frontSrc}" alt="${_esc(selectedName)}" style="width:100%; height:205px; object-fit:contain; display:block;">
+            <div style="font-size:0.86rem; font-weight:800; color:#475569; margin-top:6px;">目前使用接孔：<b style="color:#D97706;">${_esc(c.rf_port || (isIqFlex ? 'RF1' : (isMt8870 ? 'TRX1 Port1' : 'RF1A')))}</b></div>
           </div>
           <div style="display:flex; flex-direction:column; gap:5px;">
             <div style="font-weight:900; font-size:1.05rem; color:#0F172A;">${_esc(modelDisplay)}</div>
@@ -6712,25 +6737,32 @@
                       <button type="button" class="bb-opt-pill ${wizScope === 'std' ? 'active' : ''}" data-pop-tip="產線預設：2.4G 取 CH1/6/11，5G 取各 Band 代表頻點 (CH36/48/64/100/149/165)，兼顧覆蓋率與節拍時間" style="padding:4px 11px; font-size:0.85rem;" onclick="bbRfWizardUpdate(${idx},'rf_wiz_wifi_scope','std')">🌿 方案 A：標準高/中/低及 5G 代表頻點（預設）</button>
                       <button type="button" class="bb-opt-pill ${wizScope === 'all' ? 'active' : ''}" data-pop-tip="DVT 掃描進階選項：展開 2.4G CH1~CH11 全部頻道與 5G 全部 25 個頻道（含 BT 3 頻 TX+RX）" style="padding:4px 11px; font-size:0.85rem;" onclick="bbRfWizardUpdate(${idx},'rf_wiz_wifi_scope','all')">📡 進階：展開所有 CH1~CH11 / 全 5G 頻道</button>
                     </div>
-                    <button type="button" class="btn" data-pop-tip="依上方勾選的技術、Wi-Fi 1~8 根天線與頻率範圍，立即重新產生完整測試清單至 STEP 2" style="padding:8px 16px; font-size:0.93rem; font-weight:900; border:none; border-radius:7px; color:#FFFFFF; background:${wizIsSynced ? '#15803D' : '#1D4ED8'}; box-shadow:0 2px 8px rgba(15,23,42,0.22); cursor:pointer;" onclick="bbRfGenerateComboWizard(${idx})">
-                      ${wizIsSynced ? `✅ 已同步產生 ${totalRfRows} 筆測項（可按此重置）` : `⚡ 立即產生全部 ${wizTotalEst} 筆測項 ➔ 寫入 STEP 2`}
-                    </button>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                      <button type="button" class="bb-hmi-btn" data-pop-tip="清除目前所有 RF / BT / LTE 測項並將天線與勾選條件重設回初始狀態" style="padding:7px 12px; font-size:0.88rem; color:#B91C1C; border-color:#FCA5A5; background:#FFFFFF;" onclick="bbRfResetWizard(${idx})">🗑️ 清除重設（回到初始）</button>
+                      <button type="button" class="btn" data-pop-tip="依上方勾選的技術、Wi-Fi 1~8 根天線與頻率範圍，立即重新產生完整測試清單至 STEP 2" style="padding:8px 16px; font-size:0.93rem; font-weight:900; border:none; border-radius:7px; color:#FFFFFF; background:${wizIsSynced ? '#15803D' : '#1D4ED8'}; box-shadow:0 2px 8px rgba(15,23,42,0.22); cursor:pointer;" onclick="bbRfGenerateComboWizard(${idx})">
+                        ${wizIsSynced ? `✅ 已同步產生 ${totalRfRows} 筆測項（可按此重置）` : `⚡ 立即產生全部 ${wizTotalEst} 筆測項 ➔ 寫入 STEP 2`}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
-                <!-- 單項分頁檢視與細調 -->
-                <div style="background:#F8FAFC; border:1.5px solid #93C5FD; border-radius:9px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
-                  <div style="font-weight:900; color:#0F172A; font-size:0.96rem;">📌 或切換單項技術微調頻段（點一下檢視或增減 <span class="mono" style="color:#1D4ED8;">${_esc(selectedName)}</span> 個別頻道）</div>
-                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    ${techList.map(([tk, tlbl, allowed, ttip]) => `
-                      <button type="button" class="bb-hmi-btn ${rfTech === tk ? 'active' : ''}"
-                        ${allowed ? '' : 'disabled'}
-                        data-pop-tip="${_esc(ttip)}"
-                        style="padding:7px 14px; font-size:0.93rem; ${!allowed ? 'opacity:0.45; cursor:not-allowed; background:#F1F5F9;' : ''}"
-                        onclick="bbRfSetTech(${idx},'${tk}')">${tlbl}</button>
-                    `).join('')}
-                  </div>
-                </div>
+                <!-- 進階單項微調頻道（預設收合折疊；預設只看上方快速組合精靈） -->
+                <div class="bb-acc-c accent-blue ${c.rf_adv_tune_open ? 'is-open' : ''}">
+                  <button type="button" class="bb-acc-c-hdr" onclick="bbUpdateField(${idx},'rf_adv_tune_open',${!c.rf_adv_tune_open},true)">
+                    <span style="font-weight:900; color:#0F172A; font-size:0.96rem;">📌 進階單項技術微調頻段（預設收合・點開可逐筆增減 <span class="mono" style="color:#1D4ED8;">${_esc(selectedName)}</span> 個別頻道）</span>
+                    <span class="bb-acc-c-chev">${c.rf_adv_tune_open ? '▲ 收合進階微調' : '▼ 展開進階微調'}</span>
+                  </button>
+                  ${c.rf_adv_tune_open ? `
+                    <div class="bb-acc-c-body" style="display:flex; flex-direction:column; gap:10px;">
+                      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        ${techList.map(([tk, tlbl, allowed, ttip]) => `
+                          <button type="button" class="bb-hmi-btn ${rfTech === tk ? 'active' : ''}"
+                            ${allowed ? '' : 'disabled'}
+                            data-pop-tip="${_esc(ttip)}"
+                            style="padding:7px 14px; font-size:0.93rem; ${!allowed ? 'opacity:0.45; cursor:not-allowed; background:#F1F5F9;' : ''}"
+                            onclick="bbRfSetTech(${idx},'${tk}')">${tlbl}</button>
+                        `).join('')}
+                      </div>
 
                 ${(rfTech === 'wifi24' || rfTech === 'wifi5') ? `
                   <div style="background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:9px; padding:11px; display:flex; flex-direction:column; gap:9px;">
@@ -6867,6 +6899,9 @@
                     </div>
                   </div>
                 `)}
+                    </div>
+                  ` : ''}
+                </div>
               </div>
             `;
 

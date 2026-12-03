@@ -5181,6 +5181,15 @@ def run_all_verifications():
                           and "◀ 一般儀器" in cb_151,
                           "v0.8.156 極簡清爽版頂部列與 185px 特大 RF 實拍卡片檢查通過")
 
+                    # [v0.8.157] 單項技術微調預設收合折疊 + 清除重設回到初始按鈕 + 我想測什麼頁主圖放大 3 倍 (205px)
+                    check("window.bbRfResetWizard = function" in cb_151
+                          and "🗑️ 清除重設（回到初始）" in cb_151
+                          and "rf_adv_tune_open" in cb_151
+                          and "預設收合・點開可逐筆增減" in cb_151
+                          and "width:min(430px, 100%)" in cb_151
+                          and "height:205px;" in cb_151,
+                          "v0.8.157 RF 單項微調預設收合、清除重設按鈕與分頁主圖 3 倍放大 (205px) 檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
