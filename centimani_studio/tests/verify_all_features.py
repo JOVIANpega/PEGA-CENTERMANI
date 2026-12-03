@@ -5137,9 +5137,9 @@ def run_all_verifications():
                           and "我想測什麼：" in cb_151
                           and "/images/E4418B.png" in cb_151
                           and "/images/SAn9000.png" in cb_151
-                          and "/images/vnxRFSW.png" in cb_151
-                          and "height:112px" in cb_151,
-                          "v0.8.152 方案 C「我想測什麼」意圖篩選與全系列 112px 均一放大雙圖卡檢查通過")
+                          and "/images/OSP120_Module.png" in cb_151
+                          and "height:128px" in cb_151,
+                          "v0.8.152 方案 C「我想測什麼」意圖篩選與全系列 128px 均一放大雙圖卡檢查通過")
 
                     # [v0.8.153] RF 大圖卡改為每列最多 3 張＋動態進場/懸停縮放動畫；有人機介面機台全面隱藏「切換傳統欄位」
                     check("grid-template-columns:repeat(3, minmax(0, 1fr))" in cb_151
@@ -5155,6 +5155,21 @@ def run_all_verifications():
                           and "#createBlockBuilderRoot .bb-rf-family-card" in cb_151
                           and 'style="font-size:0.95rem; color:#334155;' in cb_151,
                           "v0.8.154 匯出按鈕更名、RF 卡片字體放大連動 --app-font-size 與保護 config.json 檢查通過")
+
+                    # [v0.8.155] 修復誤選儀器迷路 BUG + RF 6 張大圖卡間距 36px 與懸停 A3 漫畫提示窗 + IMAGE\instruments 歸檔與 R&S OSP120 實圖
+                    idx_155 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "index.html"), "r", encoding="utf-8").read()
+                    srv_155 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "app_server.py"), "r", encoding="utf-8").read()
+                    osp_dir = os.path.join(PROJECT_ROOT, "IMAGE", "instruments")
+                    check("window.bbOpenInstChooser = function" in cb_151
+                          and "◀ 回到左右儀器清單（DAQ/電源/電錶）" in cb_151
+                          and "📶 切換 RF 大圖挑選牆（6 大類）" in cb_151
+                          and "row-gap:36px;" in cb_151
+                          and "target.classList.contains('bb-rf-family-card')" in idx_155
+                          and 'os.path.join(PROJECT_ROOT, "IMAGE", "instruments")' in srv_155
+                          and os.path.getsize(os.path.join(osp_dir, "OSP120.png")) > 50000
+                          and os.path.getsize(os.path.join(osp_dir, "OSP120_Module.png")) > 50000
+                          and os.path.getsize(os.path.join(osp_dir, "OSP120_Back.png")) > 50000,
+                          "v0.8.155 儀器不迷路導覽＋RF 36px 寬距動態提示卡＋IMAGE\\instruments 與 R&S OSP120 實機圖檢查通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

@@ -821,12 +821,12 @@
         .bb-inst-split.is-rf-gallery .bb-inst-list-col { flex:none; width:100%; max-width:100%; }
         .bb-inst-split.is-rf-gallery .bb-inst-list-wrap { max-height:none; overflow-y:visible; }
         .bb-inst-split.is-rf-gallery .bb-inst-hmi-col { display:none; }
-        .bb-rf-cat-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; }
+        .bb-rf-cat-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); column-gap:18px; row-gap:36px; }
         @keyframes bbRfCardRise {
           from { opacity:0; transform:translateY(12px) scale(0.98); }
           to { opacity:1; transform:translateY(0) scale(1); }
         }
-        .bb-rf-family-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; }
+        .bb-rf-family-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); column-gap:18px; row-gap:36px; }
         @media (max-width: 1024px) { .bb-rf-family-grid, .bb-rf-cat-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 640px) { .bb-rf-family-grid, .bb-rf-cat-grid { grid-template-columns:1fr; } }
         .bb-rf-family-card { background:#FFFFFF; border:1.5px solid #93C5FD; border-radius:12px; padding:14px 15px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; transition:transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, background-color 0.22s ease; animation:bbRfCardRise 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; will-change:transform, opacity; }
@@ -5111,11 +5111,12 @@
       {
         title: 'LitePoint IQxel-MW 系列',
         catLabel: '① Wi-Fi / BT 無線綜合測試儀',
-        badge: '實機・8孔 RF1A~4B',
+        badge: '⭐ 產線最推薦・8孔 RF1A~4B',
         badgeBg: '#DCFCE7', badgeColor: '#166534',
         cardBg: '#FFFFFF', border: '#93C5FD',
         imgs: [{ src: '/images/InstIQApiA.png', alt: 'LitePoint IQxel-MW' }],
-        desc: '支援 <b>Wi-Fi 2.4G / 5G (1~8T)</b>・<b>BT/BLE</b>・<b>11ah</b>，同時測 TX 功率/EVM 與 RX 靈敏度；可設定 A/B 雙槽共用同台不同 Route。',
+        hintShort: '💡 游標移過查看功能說明與推薦原因（2.4G/5G・BT・1~8T）',
+        tipText: '【最推薦｜Wi-Fi 2.4G/5G + BT 全能主力機】支援 1~8 根天線 TX 功率/EVM 與 RX 靈敏度全測，也可測 11ah；支援 A/B 雙槽共用同台不同 Route（XelM8-A / XelM8-B）。',
         intents: ['all', 'wifi_bt', 'wifi5_mimo'],
         models: [
           ['XelM8-A', 'LitePoint Route A / MT7682', 'LitePoint IQxel-MW Route A'],
@@ -5126,11 +5127,12 @@
       {
         title: 'LitePoint IQflex',
         catLabel: '① Wi-Fi / BT 無線綜合測試儀',
-        badge: '實機・2孔 RF1/RF2',
+        badge: '⭐ 2.4G輕巧推薦・2孔 RF1/RF2',
         badgeBg: '#DCFCE7', badgeColor: '#166534',
         cardBg: '#FFFFFF', border: '#93C5FD',
         imgs: [{ src: '/images/IQFlex-A.png', alt: 'LitePoint IQflex' }],
-        desc: '支援 <b>Wi-Fi 2.4GHz</b> ＋ <b>BT / BLE</b> TX/RX 雙測（簡潔雙孔機台，點入自動隱藏 5G 與多天線限制提醒）。',
+        hintShort: '💡 游標移過查看功能說明與推薦原因（2.4GHz + BT 雙測）',
+        tipText: '【純 2.4G + BT 產品首選】前面板精簡 RF1/RF2 兩孔，同時測 Wi-Fi 2.4GHz 與 BT/BLE 的 TX/RX；點入自動隱藏 5GHz（若需測 5G 或 4~8 天線請選 IQxel-MW）。',
         intents: ['all', 'wifi_bt'],
         models: [
           ['IQFlex-A', 'LitePoint IQflex 2.4G/BT', 'LitePoint IQflex 實機'],
@@ -5139,11 +5141,12 @@
       {
         title: 'Anritsu MT8870A',
         catLabel: '① Wi-Fi / BT 無線綜合測試儀',
-        badge: '安立知・模組化',
+        badge: '安立知・多模推薦',
         badgeBg: '#FEE2E2', badgeColor: '#991B1B',
         cardBg: '#FFFFFF', border: '#93C5FD',
         imgs: [{ src: '/images/MT8870A.png', alt: 'Anritsu MT8870A' }],
-        desc: '模組化機箱支援 <b>Wi-Fi 2.4G/5G</b>・<b>BT</b>・<b>LTE Cellular</b> 多模測試（可測蜂巢式頻段與多天線配置）。',
+        hintShort: '💡 游標移過查看功能說明與推薦原因（Wi-Fi + BT + LTE）',
+        tipText: '【含 LTE 蜂巢產品推薦】模組化 TRX 機箱，同時支援 Wi-Fi 2.4G/5G、BT 與 LTE Cellular 多模測試；本機缺 DLL 仍可正常產出正式腳本。',
         intents: ['all', 'wifi_bt', 'wifi5_mimo'],
         models: [
           ['MT8870A', 'Anritsu 安立知', 'Anritsu MT8870A RF Tester'],
@@ -5156,7 +5159,8 @@
         badgeBg: '#FEF3C7', badgeColor: '#92400E',
         cardBg: '#FFFBEB', border: '#F59E0B',
         imgs: [{ src: '/images/U2004A.png', alt: 'Keysight U2004A' }, { src: '/images/E4418B.png', alt: 'Agilent E4418B' }],
-        desc: '只量測 <b>RF 發射總功率 dBm</b>（無 EVM 調變分析與 RX 收包功能）；產線快速單純測發射功率時選用。',
+        hintShort: '💡 游標移過查看功能說明與推薦機型（U2004A / E4418B）',
+        tipText: '只量測 RF 發射總功率 dBm（無 EVM 調變分析與 RX 收包功能）；U2004A 為 USB 感測頭（免 GPIB 卡推薦），E4418B 為 Agilent GPIB 單通道功率計。',
         intents: ['all', 'pm'],
         models: [
           ['U2004A', 'Keysight USB Power Sensor', 'Keysight USB 平均功率計'],
@@ -5170,7 +5174,8 @@
         badgeBg: '#EDE9FE', badgeColor: '#5B21B6',
         cardBg: '#F5F3FF', border: '#A78BFA',
         imgs: [{ src: '/images/FC6000-1.png', alt: 'Mini-Circuits FC6000' }, { src: '/images/SAn9000.png', alt: 'Keysight N9000' }],
-        desc: '量測 <b>433MHz Sub-G</b> 頻偏飄移 (FC6000)、單音頻率精度或頻譜 Mask／諧波雜散檢驗 (N9000)。',
+        hintShort: '💡 游標移過查看功能說明與適用頻段（433MHz / 頻譜）',
+        tipText: '測 433MHz Sub-G 頻偏飄移與功率首選 Mini-Circuits FCPM-6000RC (FC6000)；要做單音精度或頻譜 Mask／諧波雜散檢驗選 Keysight N9000A (SAn9000)。',
         intents: ['all', 'subg'],
         models: [
           ['FC6000', 'Mini-Circuits 433MHz', 'Mini-Circuits FCPM-6000RC 頻率/功率計'],
@@ -5183,8 +5188,9 @@
         badge: '分路切換',
         badgeBg: '#E2E8F0', badgeColor: '#334155',
         cardBg: '#F8FAFC', border: '#94A3B8',
-        imgs: [{ src: '/images/OSP120.png', alt: 'R&S OSP120' }, { src: '/images/vnxRFSW.png', alt: 'Vaunix USB Switch' }],
-        desc: '<b>多天線或多槽位分路切換矩陣</b>（配合雙孔／四孔儀器擴充成 4T~8T 切換量測；本身不量測 RF 數值）。',
+        imgs: [{ src: '/images/OSP120.png', alt: 'R&S OSP120' }, { src: '/images/OSP120_Module.png', alt: 'R&S OSP120 切換模組' }],
+        hintShort: '💡 游標移過查看功能說明與搭配用途（OSP120 / Vaunix）',
+        tipText: '多天線或多槽位 RF 路徑切換矩陣（R&S OSP120 機架式 / Vaunix USB），用來幫雙孔或四孔儀器擴充成 4T~8T 分路量測；切換開關本身不量測數值。',
         intents: ['all', 'switch', 'wifi5_mimo'],
         models: [
           ['OSP120', 'R&S OSP120 切換盒', 'Rohde & Schwarz RF 切換開關箱'],
@@ -5196,13 +5202,16 @@
     const visibleCards = familyCards.filter(fc => fc.intents.includes(intentKey));
 
     return `
-      <div style="display:flex; flex-direction:column; gap:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:8px; padding:9px 12px;">
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:8px; padding:10px 14px;">
           <div>
-            <div style="font-size:0.94rem; font-weight:900; color:#1E3A8A;">📶 全系列 RF 射頻儀器大圖挑選牆（先點「我想測什麼」立即篩出對應大圖卡）</div>
-            <div style="font-size:0.8rem; color:#475569; margin-top:2px;">💡 標示 <b style="color:#B45309;">可產檔(缺本機DLL)</b> <b>一樣能正常產生 100% 正確 Excel Script</b>，僅提示本機 <code>Device\</code> 尚未放入該機台驅動（到產線電腦即可跑）。</div>
+            <div style="font-size:0.98rem; font-weight:900; color:#1E3A8A;">📶 全系列 RF 射頻儀器大圖挑選牆（滑鼠移到卡片上看推薦說明，點型號立即設定）</div>
+            <div style="font-size:0.84rem; color:#475569; margin-top:2px;">💡 標示 <b style="color:#B45309;">可產檔(缺本機DLL)</b> <b>一樣能正常產生 Excel Script</b>，僅提示本機 <code>Device\</code> 尚未放入該機台驅動。</div>
           </div>
-          <button type="button" class="bb-hmi-btn" style="padding:5px 11px; background:#FFFFFF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbToggleInstListCollapse()">🔼 直接看目前儀器設定（${_esc(selectedName)}）</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#FFFFFF; border-color:#94A3B8; color:#334155;" onclick="bbOpenInstChooser('USABLE')">◀ 切回全部儀器清單（DAQ/電源/電錶）</button>
+            <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#FFFFFF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbToggleInstListCollapse()">🔼 只看目前設定（${_esc(selectedName)}）</button>
+          </div>
         </div>
 
         <!-- 方案 C：我想測什麼意圖篩選列 -->
@@ -5217,13 +5226,15 @@
           ${intentKey !== 'all' ? `<button type="button" class="bb-hmi-btn" style="margin-left:auto; padding:5px 11px; font-size:0.9rem;" onclick="bbSetRfIntentFilter('all')">↺ 重置顯示全部 (6 類)</button>` : ''}
         </div>
 
-        <!-- 統一放大 3 欄動態圖卡網格：每列固定 3 張大圖卡（含進場階梯動畫＋懸停浮起與圖片微放大） -->
+        <!-- 統一放大 3 欄動態大圖卡網格：每列固定 3 張大圖卡，上下 row-gap 36px 寬鬆呼吸，滑鼠移入顯示 A3 漫畫說明泡泡 -->
         <div class="bb-rf-family-grid">
           ${visibleCards.map((fc, ci) => {
             const hasSel = fc.models.some(([nm]) => nm === selectedName);
             const isDualImg = fc.imgs.length > 1;
             return `
-              <div class="bb-rf-family-card ${hasSel ? 'is-sel' : ''}" style="background:${hasSel ? '#FFFDFD' : fc.cardBg}; border-color:${hasSel ? '#DC2626' : fc.border}; animation-delay:${ci * 55}ms;">
+              <div class="bb-rf-family-card ${hasSel ? 'is-sel' : ''}"
+                data-pop-tip="${_esc(fc.tipText)}"
+                style="background:${hasSel ? '#FFFDFD' : fc.cardBg}; border-color:${hasSel ? '#DC2626' : fc.border}; animation-delay:${ci * 55}ms;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                   <div style="min-width:0;">
                     <div style="font-weight:900; color:#0F172A; font-size:1.05rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${fc.title}</div>
@@ -5233,10 +5244,10 @@
                 </div>
 
                 <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-radius:9px; padding:8px; overflow:hidden; display:grid; grid-template-columns:${isDualImg ? '1fr 1fr' : '1fr'}; gap:8px; align-items:center;">
-                  ${fc.imgs.map(im => `<img src="${im.src}" alt="${_esc(im.alt)}" style="width:100%; height:112px; object-fit:contain; display:block;">`).join('')}
+                  ${fc.imgs.map(im => `<img src="${im.src}" alt="${_esc(im.alt)}" style="width:100%; height:128px; object-fit:contain; display:block;">`).join('')}
                 </div>
 
-                <div style="font-size:0.95rem; color:#334155; line-height:1.5;">${fc.desc}</div>
+                <div style="font-size:0.95rem; color:#334155; background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:7px; padding:5px 9px; font-weight:700;">${fc.hintShort}</div>
 
                 <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:2px;">
                   ${fc.models.map(([nm, roleHint, fbDesc]) => renderModelChip(nm, roleHint, fbDesc)).join('')}
@@ -5251,6 +5262,13 @@
 
   window.bbSetRfIntentFilter = function (key) {
     BB_STATE.rfIntentFilter = key || 'all';
+    bbRender();
+  };
+
+  window.bbOpenInstChooser = function (filterKey) {
+    BB_STATE.instFilter = filterKey || 'USABLE';
+    BB_STATE.instSearch = '';
+    BB_STATE.instListCollapsed = false;
     bbRender();
   };
 
@@ -6207,7 +6225,10 @@
           <div style="display:flex; flex-direction:column; gap:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
               <div style="font-weight:900; font-size:1.02rem; color:#0F172A;">🧪 傳統參數模式：<span class="mono" style="color:#DC2626;">${_esc(selectedName)}</span></div>
-              <span style="font-size:0.86rem; font-weight:700; color:#64748B; background:#F1F5F9; padding:3px 9px; border-radius:999px;">${hasHmi ? '目前手動檢視傳統欄位' : '此機型無專用人機，使用標準欄位'}</span>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <button type="button" class="bb-hmi-btn" style="padding:4px 11px; background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbOpenInstChooser(/IQ|XelM8|MT8870|U2004|E4418|RFSW|OSP|SAn|SFE|FC6000/i.test('${_esc(selectedName)}') ? 'RF' : 'USABLE')">🔄 選錯了？重選其他儀器 / RF 大圖卡</button>
+                <span style="font-size:0.86rem; font-weight:700; color:#64748B; background:#F1F5F9; padding:3px 9px; border-radius:999px;">此機型無專用人機，使用標準欄位</span>
+              </div>
             </div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
               <label style="font-size:0.95rem; font-weight:700;">測項名稱 (Title)
@@ -7107,9 +7128,12 @@
           <div style="background:#FEF2F2; border:1.5px solid #EF4444; border-radius:10px; padding:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <button type="button" class="bb-hmi-btn" style="padding:5px 11px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="bbToggleInstListCollapse()">
-                  ${isCollapsed ? (hmiKind === 'rf' ? `📶 展開 RF 大圖挑選牆（目前：${_esc(selectedName)}）` : `▶ 展開儀器清單（${_esc(selectedName)}）`) : '◀ 收合清單'}
-                </button>
+                ${isCollapsed ? `
+                  <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="bbOpenInstChooser('USABLE')">◀ 回到左右儀器清單（DAQ/電源/電錶）</button>
+                  <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbOpenInstChooser('RF')">📶 切換 RF 大圖挑選牆（6 大類）</button>
+                ` : `
+                  <button type="button" class="bb-hmi-btn" style="padding:5px 11px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="bbToggleInstListCollapse()">◀ 收合清單</button>
+                `}
                 <span style="font-weight:900; font-size:1rem; color:#991B1B;">🔴 儀器與人機設定（目前已選：<span class="mono">${_esc(selectedName)}</span>）</span>
               </div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
