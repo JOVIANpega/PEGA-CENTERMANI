@@ -4691,6 +4691,20 @@ def run_all_verifications():
                           and "z-index: 99998;" in css_131,
                           "v0.8.134 智慧左右側 2.5D 漫畫提示窗（0 佔頁高＋鄰居閃避＋短弧線）檢查通過")
 
+                    # [v0.8.135] 積木泡泡緊湊 fit-content、03 LOG / 04 CODE / 05 VERIFY 內頁補齊提示、規則寫入 AGENTS.md + universal_ui
+                    with open(os.path.join(STUDIO_DIR, "web", "js", "sfis_hmi.js"), "r", encoding="utf-8") as f_sf135:
+                        sf_135 = f_sf135.read()
+                    with open(os.path.join(os.path.dirname(STUDIO_DIR), "AGENTS.md"), "r", encoding="utf-8") as f_ag135:
+                        ag_135 = f_ag135.read()
+                    check("width:fit-content; max-width:min(620px, 100%);" in cb_107
+                          and "btnTicBatchRescan" in idx_131
+                          and "語意＆代碼庫逐行掃描" in idx_131
+                          and "btnToolsLaunchDll" in idx_131
+                          and "官方 DLLtest.exe" in idx_131
+                          and "sfisHmiRunAll()" in sf_135 and "data-pop-tip=" in sf_135
+                          and "智慧左右靠邊 A3 2.5D 漫畫泡泡" in ag_135,
+                          "v0.8.135 積木泡泡緊湊 fit-content、三大功能內頁提示完整化與雙規範歸檔檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

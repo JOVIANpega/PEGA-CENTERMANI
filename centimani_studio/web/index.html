@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Centimani Studio V2.4 — 智慧腳本健檢修復與母體產生工作台</title>
-<link rel="stylesheet" href="/css/app.css?v=0.8.134">
+<link rel="stylesheet" href="/css/app.css?v=0.8.135">
 <script>
 (function(){
   try {
@@ -31,7 +31,7 @@
 <div class="top-header">
   <div class="brand-group" style="flex-wrap:wrap; align-items:center; gap:10px;">
     <span class="brand-title">Centimani Studio V2.4</span>
-    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.134</span>
+    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.135</span>
     <div class="top-nav-pills">
       <button id="topNavHome" class="top-nav-pill active" onclick="switchTab('home')">🏠 首頁</button>
       <button id="topNavAudit" class="top-nav-pill" style="display:none;" onclick="switchTab('audit')">🔍 01 腳本健檢</button>
@@ -856,14 +856,14 @@
         <label class="bold-title" style="font-size:0.93rem; color:var(--slate-900);">
           📋 請在此貼上 Centimani 錯誤 LOG / 彈窗訊息：
         </label>
-        <button class="btn" style="padding:2px 8px; font-size:0.8rem;" onclick="document.getElementById('txtLogInput').value=''; document.getElementById('diagResultContainer').style.display='none';">
+        <button class="btn" data-pop-tip="清除目前貼上的 LOG 片段並收合診斷報告結果，準備貼入下一筆錯誤訊息" style="padding:2px 8px; font-size:0.8rem;" onclick="document.getElementById('txtLogInput').value=''; document.getElementById('diagResultContainer').style.display='none';">
           ✕ 清空文字
         </button>
       </div>
       <textarea id="txtLogInput" rows="12" placeholder="請在此貼上錯誤 LOG 或彈窗訊息..."
         style="width:100%; height:240px; min-height:220px; font-family:'Consolas',monospace; font-size:0.87rem; line-height:1.45; padding:10px 12px; border:1px solid #CBD5E1; border-radius:6px; resize:vertical; background:#FFFFFF; color:#0F172A;"></textarea>
       <div style="margin-top:8px; display:flex; justify-content:flex-end;">
-        <button id="btnAnalyzeLog" class="btn btn-primary-green" onclick="analyzeLogInput()">
+        <button id="btnAnalyzeLog" data-pop-tip="立即解析貼上的錯誤文字或主控台訊息，比對 Checksum 異常、SFIS 斷線與儀器鎖定原因" class="btn btn-primary-green" onclick="analyzeLogInput()">
           🔍 立即診斷貼上文字
         </button>
       </div>
@@ -1500,10 +1500,10 @@
           </div>
 
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-            <button type="button" id="btnToolsLaunchDll" onclick="openCentimaniAuxTool('DLLtest.exe')" class="btn btn-primary-green" style="padding:8px 16px; font-size:0.9rem; font-weight:900;">
+            <button type="button" id="btnToolsLaunchDll" data-pop-tip="開啟目前掃描之 Centimani 目錄中的官方 DLLtest.exe，可直接載入 Device/*.dll 單發指令測試儀器回傳" onclick="openCentimaniAuxTool('DLLtest.exe')" class="btn btn-primary-green" style="padding:8px 16px; font-size:0.9rem; font-weight:900;">
               🧪 開啟 DLLtest.exe 單測儀器
             </button>
-            <button type="button" onclick="pickCentimaniDir()" class="btn" style="background:#FFFFFF; color:#1E293B; border:1.5px solid #94A3B8; padding:8px 12px; font-size:0.85rem; font-weight:800;">
+            <button type="button" data-pop-tip="選擇電腦上另一套機台的 Centimani 主程式資料夾，重新核對 Device/*.dll 與 NI-DAQmx 驅動狀態" onclick="pickCentimaniDir()" class="btn" style="background:#FFFFFF; color:#1E293B; border:1.5px solid #94A3B8; padding:8px 12px; font-size:0.85rem; font-weight:800;">
               📁 更換 / 重掃 Centimani 目錄
             </button>
           </div>
@@ -1531,13 +1531,13 @@
     <!-- 頂部子模式切換列 ＋ 代碼庫檔案條 -->
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#FFFFFF; border:1px solid #CBD5E1; border-radius:9px; padding:10px 14px; margin-bottom:10px;">
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <button id="btnTicSubBatch" type="button" class="tic-sub-tab active" style="font-size:0.96rem;" onclick="switchTicSubTab('batch')">🤖 整份 Excel 自動比對＆補齊 TestID</button>
-        <button id="btnTicSubSingle" type="button" class="tic-sub-tab" style="font-size:0.96rem;" onclick="switchTicSubTab('single')">🔍 單筆關鍵字速查（手動查碼／母體積木）</button>
+        <button id="btnTicSubBatch" type="button" class="tic-sub-tab active" data-pop-tip="挑選整份 TestFlow Excel，逐行比對缺漏或過期的 TestID / Error Code 並批次推薦替換" style="font-size:0.96rem;" onclick="switchTicSubTab('batch')">🤖 整份 Excel 自動比對＆補齊 TestID</button>
+        <button id="btnTicSubSingle" type="button" class="tic-sub-tab" data-pop-tip="輸入中英文關鍵字手動搜尋官方 5,253 筆代碼表，支援雙欄複製或一鍵套用到母體積木" style="font-size:0.96rem;" onclick="switchTicSubTab('single')">🔍 單筆關鍵字速查（手動查碼／母體積木）</button>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.94rem; color:#475569;">
         <span style="font-weight:700;">📄 代碼庫：</span>
         <span id="ticActiveFileText" class="mono" style="color:#0F172A; font-weight:700; max-width:340px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">載入中...</span>
-        <button class="btn btn-primary-blue" style="padding:5px 12px; font-size:0.92rem;" onclick="pickTicFileNative()">
+        <button class="btn btn-primary-blue" data-pop-tip="切換成專案資料夾內其他版本的 Test Item Code Excel（預設已預載 V2.04 官方總表）" style="padding:5px 12px; font-size:0.92rem;" onclick="pickTicFileNative()">
           📂 更換代碼表
         </button>
       </div>
@@ -1574,8 +1574,8 @@
           <input type="text" id="ticSearchK5" placeholder="關鍵字 5 (選填)"
             oninput="searchTicLive()" onkeydown="if(event.key==='Enter') searchTicLive()"
             style="flex:1; min-width:105px; padding:8px 10px; border:1.5px solid #94A3B8; border-radius:6px; font-size:0.96rem;">
-          <button type="button" class="btn btn-primary-blue" style="padding:8px 14px; font-size:0.95rem; font-weight:800;" onclick="searchTicLive()">🔍 搜尋</button>
-          <button type="button" class="btn btn-slate" style="padding:8px 12px; font-size:0.94rem;" onclick="clearTicSearchFields()">🧹 清空</button>
+          <button type="button" class="btn btn-primary-blue" data-pop-tip="依上方填入的 1~5 組關鍵字進行 AND 交集比對，列出符合之官方 Error Code" style="padding:8px 14px; font-size:0.95rem; font-weight:800;" onclick="searchTicLive()">🔍 搜尋</button>
+          <button type="button" class="btn btn-slate" data-pop-tip="清除所有搜尋關鍵字欄位並重置結果清單" style="padding:8px 12px; font-size:0.94rem;" onclick="clearTicSearchFields()">🧹 清空</button>
         </div>
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <span style="font-size:0.9rem; font-weight:700; color:#64748B;">🔥 常用快搜：</span>
@@ -1612,10 +1612,10 @@
 
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
             <div class="source-mode-bar">
-              <button id="btnTicModeMother" class="source-mode-tab active" onclick="switchTicTargetMode('mother')">
+              <button id="btnTicModeMother" class="source-mode-tab active" data-pop-tip="將選中的官方 TestID 寫入「0 → 1 積木建置器」對應的測項積木中" onclick="switchTicTargetMode('mother')">
                 🧩 方案一：套用至母體積木
               </button>
-              <button id="btnTicModeExcel" class="source-mode-tab" onclick="switchTicTargetMode('excel')">
+              <button id="btnTicModeExcel" class="source-mode-tab" data-pop-tip="挑選既有 TestFlow.xlsx 工作表中的測試列，直接補入選定的 TestID 與英文說明" onclick="switchTicTargetMode('excel')">
                 📄 方案二：寫入現有 Excel
               </button>
             </div>
@@ -1625,11 +1625,11 @@
           </div>
 
           <div id="ticExcelToolbar" style="display:none; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:8px 10px; margin-bottom:8px; gap:8px; flex-wrap:wrap; align-items:center;">
-            <button class="btn btn-primary-blue" style="padding:4px 10px; font-size:0.83rem;" onclick="pickExcelFromTic()">📂 選擇 Excel 檔案</button>
-            <button id="btnTicFilterMissing" class="filter-pill active" onclick="setTicExcelFilter('missing')">僅看缺 TestID 列</button>
-            <button id="btnTicFilterAll" class="filter-pill" onclick="setTicExcelFilter('all')">全部測試步驟</button>
+            <button class="btn btn-primary-blue" data-pop-tip="開啟檔案選取器挑選要補入 TestID 的 TestFlow Excel 檔案" style="padding:4px 10px; font-size:0.83rem;" onclick="pickExcelFromTic()">📂 選擇 Excel 檔案</button>
+            <button id="btnTicFilterMissing" class="filter-pill active" data-pop-tip="只列出 TestID 欄位空白或標為 B7PL025 / N/A 的待補步驟" onclick="setTicExcelFilter('missing')">僅看缺 TestID 列</button>
+            <button id="btnTicFilterAll" class="filter-pill" data-pop-tip="顯示 Excel 內全部測試步驟供逐一檢視或覆寫 TestID" onclick="setTicExcelFilter('all')">全部測試步驟</button>
             <span style="flex:1;"></span>
-            <button id="btnTicSaveExcel" class="btn btn-primary-green" style="padding:4px 10px; font-size:0.83rem; display:none;" onclick="saveTicExcelFixed()">💾 儲存 *_FIXED.xlsx + 簽章</button>
+            <button id="btnTicSaveExcel" class="btn btn-primary-green" data-pop-tip="套用並存成 *_FIXED.xlsx，同時重算 System.ini Checksum 簽章" style="padding:4px 10px; font-size:0.83rem; display:none;" onclick="saveTicExcelFixed()">💾 儲存 *_FIXED.xlsx + 簽章</button>
           </div>
 
           <div id="ticTargetAlert" class="alert-banner" style="display:none; font-size:0.83rem; padding:8px 10px;"></div>
@@ -1642,7 +1642,7 @@
     <div id="ticBatchWrap" style="display:block; font-size:0.98rem;">
       <div class="action-bar" style="flex-direction:column; align-items:stretch; gap:10px;">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <button id="btnTicBatchPickExcel" class="btn btn-primary-blue" style="padding:8px 15px; font-size:0.98rem; font-weight:800;" onclick="ticBatchPickAndAudit()">
+          <button id="btnTicBatchPickExcel" class="btn btn-primary-blue" data-pop-tip="挑選一份 TestFlow.xlsx 並自動列出所有測站工作表，供逐行比對 TestID" style="padding:8px 15px; font-size:0.98rem; font-weight:800;" onclick="ticBatchPickAndAudit()">
             📂 選擇 TestFlow Excel
           </button>
           <div style="display:inline-flex; align-items:center; gap:10px; padding:6px 12px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:7px; flex-wrap:wrap;">
@@ -1657,34 +1657,34 @@
               <option value="">全部測試站 (All Stations)</option>
             </select>
           </div>
-          <button id="btnTicBatchRescan" class="btn" style="padding:8px 16px; font-size:0.98rem; background:#2563EB; color:#FFFFFF; border:1px solid #1D4ED8; font-weight:800;" onclick="ticAuditExcel()">
+          <button id="btnTicBatchRescan" class="btn" data-pop-tip="對選取的 Excel 執行語意＆代碼庫逐行掃描，標出空白／過期／不符之 TestID 並推薦候選碼" style="padding:8px 16px; font-size:0.98rem; background:#2563EB; color:#FFFFFF; border:1px solid #1D4ED8; font-weight:800;" onclick="ticAuditExcel()">
             ▶ 開始逐行完整比對
           </button>
           <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.95rem; font-weight:700; color:#334155; cursor:pointer; margin-left:2px;">
             <input type="checkbox" style="width:16px; height:16px;" id="chkTicBatchUpdateDesc"> 套用時同步更新英文 Description
           </label>
           <span style="flex:1;"></span>
-          <button id="btnTicExportGapNew" class="btn" style="padding:7px 13px; font-size:0.95rem; background:#FFF1F2; color:#9F1239; border:1.5px solid #FDA4AF; font-weight:800; display:none;" onclick="ticExportNewItemRequests()">
+          <button id="btnTicExportGapNew" class="btn" data-pop-tip="將代碼庫查無合適項目的測項整理成新碼申請表並複製到剪貼簿" style="padding:7px 13px; font-size:0.95rem; background:#FFF1F2; color:#9F1239; border:1.5px solid #FDA4AF; font-weight:800; display:none;" onclick="ticExportNewItemRequests()">
             📋 複製「申請新碼」清單
           </button>
-          <button id="btnTicBatchApplySaveFixed" class="btn" style="padding:8px 14px; font-size:0.96rem; background:#0F766E; color:#FFFFFF; border:1px solid #115E59; font-weight:800; display:none;" onclick="ticApplyBatchToExcel(true)">
+          <button id="btnTicBatchApplySaveFixed" class="btn" data-pop-tip="保留原始 TestFlow 完整格式，寫入已勾選的新 TestID 並另存為 _Fixed_errorcode.xlsx" style="padding:8px 14px; font-size:0.96rem; background:#0F766E; color:#FFFFFF; border:1px solid #115E59; font-weight:800; display:none;" onclick="ticApplyBatchToExcel(true)">
             💾 另存原檔名_Fixed_errorcode.xlsx
           </button>
-          <button id="btnTicBatchApply" class="btn btn-primary-green" style="padding:8px 15px; font-size:0.98rem; font-weight:800; display:none;" onclick="ticApplyBatchToExcel(false)">
+          <button id="btnTicBatchApply" class="btn btn-primary-green" data-pop-tip="套用目前已打勾選定的所有 TestID 修改並直接輸出可檢視之結果檔" style="padding:8px 15px; font-size:0.98rem; font-weight:800; display:none;" onclick="ticApplyBatchToExcel(false)">
             💾 存檔為 *_Fixed_errorcode.xlsx
           </button>
         </div>
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
           <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
             <span style="font-size:0.94rem; font-weight:700; color:#64748B;">檢視：</span>
-            <button id="btnTicBatchFilterChanges" class="filter-pill active" style="font-size:0.95rem;" onclick="ticSetBatchFilter('changes')">🔍 只看建議修改與待選</button>
-            <button id="btnTicBatchFilterAll" class="filter-pill" style="font-size:0.95rem;" onclick="ticSetBatchFilter('all')">📋 查看本頁全部步驟</button>
-            <button id="btnTicBatchFilterNeedsReview" class="filter-pill" style="font-size:0.95rem;" onclick="ticSetBatchFilter('needs_review')">🟠 只看待手選</button>
-            <button id="btnTicGroupPhase" class="filter-pill active" style="font-size:0.95rem; margin-left:6px;" onclick="ticSetBatchGroupBy(TIC_BATCH_STATE.groupBy === 'phase' ? 'flat' : 'phase')">🧱 依 Phase 分段</button>
+            <button id="btnTicBatchFilterChanges" class="filter-pill active" data-pop-tip="只顯示缺少 TestID 或有推薦修改的異常列，方便快速確認" style="font-size:0.95rem;" onclick="ticSetBatchFilter('changes')">🔍 只看建議修改與待選</button>
+            <button id="btnTicBatchFilterAll" class="filter-pill" data-pop-tip="列出目前工作表的全部測試步驟與對應 TestID 狀態" style="font-size:0.95rem;" onclick="ticSetBatchFilter('all')">📋 查看本頁全部步驟</button>
+            <button id="btnTicBatchFilterNeedsReview" class="filter-pill" data-pop-tip="僅篩選無法完全自動匹配、需人工挑碼確認的測項列" style="font-size:0.95rem;" onclick="ticSetBatchFilter('needs_review')">🟠 只看待手選</button>
+            <button id="btnTicGroupPhase" class="filter-pill active" data-pop-tip="切換清單是否依 Phase 測試階段折疊分組顯示" style="font-size:0.95rem; margin-left:6px;" onclick="ticSetBatchGroupBy(TIC_BATCH_STATE.groupBy === 'phase' ? 'flat' : 'phase')">🧱 依 Phase 分段</button>
           </div>
           <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
-            <button type="button" class="btn" style="padding:6px 12px; font-size:0.94rem; background:#DCFCE7; color:#14532D; border:1px solid #86EFAC; font-weight:800;" onclick="ticAutoSelectTier('auto', false, true)">✔ 本頁自動配對全部打勾</button>
-            <button type="button" class="btn" style="padding:6px 12px; font-size:0.94rem; background:#F8FAFC; color:#475569; border:1px solid #CBD5E1; font-weight:700;" onclick="ticClearAllBatchSelections()">🧹 清空已選</button>
+            <button type="button" class="btn" data-pop-tip="將目前頁面上高信心度自動配對成功的建議 TestID 一次全部打勾套用" style="padding:6px 12px; font-size:0.94rem; background:#DCFCE7; color:#14532D; border:1px solid #86EFAC; font-weight:800;" onclick="ticAutoSelectTier('auto', false, true)">✔ 本頁自動配對全部打勾</button>
+            <button type="button" class="btn" data-pop-tip="取消目前已勾選的 TestID 套用項目" style="padding:6px 12px; font-size:0.94rem; background:#F8FAFC; color:#475569; border:1px solid #CBD5E1; font-weight:700;" onclick="ticClearAllBatchSelections()">🧹 清空已選</button>
           </div>
         </div>
       </div>
@@ -2048,15 +2048,15 @@
   <rect id="appComicRing" x="0" y="0" width="0" height="0" rx="10" fill="none" stroke="#D97706" stroke-width="2.4" stroke-dasharray="6 4" opacity="0"></rect>
   <path id="appComicHookPath" class="app-comic-hook-path" d="" fill="none" stroke="#D97706" stroke-width="2.6" stroke-dasharray="7 4" stroke-linecap="round" marker-end="url(#appComicArrowHead)" opacity="0"></path>
 </svg>
-<script src="/js/inst_hmi.js?v=0.8.134"></script>
-<script src="/js/audit_editors.js?v=0.8.134"></script>
-<script src="/js/flow_guide.js?v=0.8.134"></script>
-<script src="/js/block_sorter.js?v=0.8.134"></script>
-<script src="/js/script_qa.js?v=0.8.134"></script>
-<script src="/js/sfis_hmi.js?v=0.8.134"></script>
-<script src="/js/template_sku_wizard.js?v=0.8.134"></script>
-<script src="/js/create_block_builder.js?v=0.8.134"></script>
-<script src="/js/mtp_wizard.js?v=0.8.134"></script>
+<script src="/js/inst_hmi.js?v=0.8.135"></script>
+<script src="/js/audit_editors.js?v=0.8.135"></script>
+<script src="/js/flow_guide.js?v=0.8.135"></script>
+<script src="/js/block_sorter.js?v=0.8.135"></script>
+<script src="/js/script_qa.js?v=0.8.135"></script>
+<script src="/js/sfis_hmi.js?v=0.8.135"></script>
+<script src="/js/template_sku_wizard.js?v=0.8.135"></script>
+<script src="/js/create_block_builder.js?v=0.8.135"></script>
+<script src="/js/mtp_wizard.js?v=0.8.135"></script>
 <script>
 // 方案 A3 智慧左右側 2.5D 漫畫說明泡泡 ＋ SVG 動態虛線指向引線（不佔頁面高度；自動選左右空位並閃開鄰近按鈕，積木編排頁維持 #bbInspectorHelpBar）
 (function initGlobalButtonPopup() {

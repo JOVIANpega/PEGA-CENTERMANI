@@ -2267,9 +2267,9 @@ function renderSfisHmiWorkspace() {
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
               <span style="font-size:0.81rem; font-weight:900; color:#0F172A;">➕ 新增中間自訂測項（頭尾鎖定自動保留）：</span>
               <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
-                ${isMock ? `<button type="button" onclick="sfisResetMockDb()" class="btn" style="padding:3px 8px; font-size:0.84rem; background:#FEF3C7; color:#92400E; border-color:#F59E0B; font-weight:800;">↺ 重置 DB</button>` : ''}
+                ${isMock ? `<button type="button" onclick="sfisResetMockDb()" data-pop-tip="清除本機模擬資料庫內的已過站 ISN 紀錄，讓同顆條碼可以重新演練 Login 與 CheckRoute" class="btn" style="padding:3px 8px; font-size:0.84rem; background:#FEF3C7; color:#92400E; border-color:#F59E0B; font-weight:800;">↺ 重置 DB</button>` : ''}
                 <button type="button" onclick="sfisClearAllItems()" class="btn" style="padding:3px 8px; font-size:0.84rem; background:#FFFFFF; color:#64748B; border-color:#CBD5E1;" title="保留 Login / CheckRoute / Logout，僅清空自訂測項">清空中間區</button>
-                <button type="button" onclick="sfisHmiRunAll()" ${s.isRunning ? 'disabled' : ''} class="btn" style="padding:4px 11px; font-size:0.8rem; background:#059669; color:#FFFFFF; border:none; border-radius:6px; font-weight:800;">
+                <button type="button" onclick="sfisHmiRunAll()" data-pop-tip="從 Login 到 Logout 依目前卡片順序實際呼叫 WebService（或模擬伺服器），並在右側查看真實回傳與切字結果" ${s.isRunning ? 'disabled' : ''} class="btn" style="padding:4px 11px; font-size:0.8rem; background:#059669; color:#FFFFFF; border:none; border-radius:6px; font-weight:800;">
                   ${s.isRunning ? '⏳ 執行中...' : '▶ 依序實測全部步驟'}
                 </button>
               </div>
@@ -2306,8 +2306,8 @@ function renderSfisHmiWorkspace() {
                 ${selStBadge}
               </div>
               <div style="display:flex; gap:5px; align-items:center;">
-                <button type="button" onclick="sfisHmiRunStep(${selIdx})" class="btn" style="padding:4px 11px; font-size:0.8rem; background:#ECFDF5; color:#047857; border-color:#6EE7B7; font-weight:800;">⚡ 實測這步</button>
-                ${selItem.locked ? '<span style="font-size:0.84rem; font-weight:800; color:#475569; background:#F1F5F9; padding:3px 8px; border-radius:5px; border:1px solid #CBD5E1;">🔒 鎖定骨架</span>' : `<button type="button" onclick="sfisRemoveItem(${selIdx})" class="btn" style="padding:4px 8px; font-size:0.78rem; background:#FEF2F2; color:#DC2626; border-color:#FECACA;">🗑 刪除</button>`}
+                <button type="button" onclick="sfisHmiRunStep(${selIdx})" data-pop-tip="單獨對目前選中的 SFIS 步驟送出實測封包，即時檢視伺服器吐回字串與 Ref 擷取值" class="btn" style="padding:4px 11px; font-size:0.8rem; background:#ECFDF5; color:#047857; border-color:#6EE7B7; font-weight:800;">⚡ 實測這步</button>
+                ${selItem.locked ? '<span style="font-size:0.84rem; font-weight:800; color:#475569; background:#F1F5F9; padding:3px 8px; border-radius:5px; border:1px solid #CBD5E1;">🔒 鎖定骨架</span>' : `<button type="button" onclick="sfisRemoveItem(${selIdx})" data-pop-tip="從目前 SFIS 流程移除此中間自訂步驟" class="btn" style="padding:4px 8px; font-size:0.78rem; background:#FEF2F2; color:#DC2626; border-color:#FECACA;">🗑 刪除</button>`}
               </div>
             </div>
             ${selInputsHtml}
@@ -2342,10 +2342,10 @@ function renderSfisHmiWorkspace() {
             🛡️ <code>SFIS_SkipSaveResultOnFail=1</code>（失敗不上傳保護 ISN；產檔自動略過 Login/Logout 改由 INI 登入）
           </label>
           <div style="display:flex; gap:7px; flex-wrap:wrap;">
-            <button type="button" onclick="sfisHmiExport('new_template')" class="btn" style="padding:5px 12px; font-size:0.81rem; background:#15803D; color:#FFFFFF; border:none; border-radius:6px; font-weight:800;">📥 獨立產出純 SFIS Excel</button>
-            <button type="button" onclick="sfisHmiExport('insert_current')" class="btn" style="padding:5px 11px; font-size:0.81rem; background:#FFFFFF; color:#15803D; border:1.5px solid #16A34A; border-radius:6px; font-weight:800;">➕ 插入現開腳本開頭</button>
+            <button type="button" onclick="sfisHmiExport('new_template')" data-pop-tip="獨立產出一份標準 ExecMode=8 純 SFIS 測試母體 Excel 並自動開啟檢視" class="btn" style="padding:5px 12px; font-size:0.81rem; background:#15803D; color:#FFFFFF; border:none; border-radius:6px; font-weight:800;">📥 獨立產出純 SFIS Excel</button>
+            <button type="button" onclick="sfisHmiExport('insert_current')" data-pop-tip="保留目前正在編修的 Excel 其他工作表，直接把此套 SFIS 步驟插在測站最開頭" class="btn" style="padding:5px 11px; font-size:0.81rem; background:#FFFFFF; color:#15803D; border:1.5px solid #16A34A; border-radius:6px; font-weight:800;">➕ 插入現開腳本開頭</button>
             ${s.openedFromBuilderIdx >= 0
-              ? `<button type="button" onclick="sfisSyncToBuilderAndReturn()" class="btn btn-primary-green" style="padding:5px 14px; font-size:0.84rem; font-weight:900;">✅ 帶回「0 → 1 積木流程」 ▶</button>`
+              ? `<button type="button" onclick="sfisSyncToBuilderAndReturn()" data-pop-tip="將實測完畢的欄位參數與廠區設定帶回剛剛編輯的 getSFIS 積木頁" class="btn btn-primary-green" style="padding:5px 14px; font-size:0.84rem; font-weight:900;">✅ 帶回「0 → 1 積木流程」 ▶</button>`
               : `<button type="button" onclick="sfisSyncToBuilderAutoAdd()" class="btn" style="padding:5px 11px; font-size:0.81rem; background:#EFF6FF; color:#1E40AF; border:1.5px solid #3B82F6; border-radius:6px; font-weight:800;" title="將此 SFIS 流程步驟與帳號/廠區連線設定帶回『0 → 1 積木流程』">🛡️ 套用至「0 → 1 積木流程」</button>`}
           </div>
         </div>

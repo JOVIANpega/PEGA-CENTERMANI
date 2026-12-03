@@ -809,7 +809,7 @@
         .bb-step-pill.active { filter:none !important; opacity:1 !important; transform:translateY(-2px); border:2px solid #2563EB; background:#DBEAFE; box-shadow:0 4px 12px rgba(37,99,235,0.22); }
         .bb-step-pill.active.is-red { border-color:#DC2626; background:#FEE2E2; box-shadow:0 4px 12px rgba(220,38,38,0.22); }
         #bbPopWindow { display:none !important; }
-        .bb-inspector-bar { background:#FFFBEB; border:2px solid #78350F; border-radius:12px; padding:10px 14px; margin-top:14px; min-height:78px; display:flex; flex-direction:column; justify-content:center; gap:5px; box-shadow:0 4px 0 #D97706, 0 8px 16px rgba(180,83,9,0.09); }
+        .bb-inspector-bar { width:fit-content; max-width:min(620px, 100%); background:#FFFBEB; border:2px solid #78350F; border-radius:12px; padding:7px 14px; margin-top:12px; min-height:46px; display:flex; flex-direction:column; justify-content:center; gap:4px; box-shadow:0 4px 0 #D97706, 0 8px 16px rgba(180,83,9,0.09); }
         .bb-inspector-bar.is-comic-pop { animation:appComicPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1); }
         /* 方案 B 儀器設定頁（左側可摺疊垂直清單 ＋ 右側人機介面優先） */
         .bb-inst-split { display:flex; gap:12px; align-items:stretch; min-height:420px; }
@@ -975,9 +975,8 @@
     return `
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <span class="app-comic-badge">★ 積木說明泡泡</span>
-        <span style="font-weight:900; font-size:0.95rem; color:#78350F;">游標移到上方／左側任一積木，即刻彈出卡通虛線指向與範例</span>
+        <span style="font-weight:800; font-size:0.93rem; color:#78350F;">游標移到上方／左側卡片即顯示用途與範例（0 遮擋）</span>
       </div>
-      <div style="font-size:0.9rem; color:#475569; font-weight:700;">卡片與按鈕保持 0 遮擋，拖曳與點擊 ◀ ✔ ▶ 不被干擾。</div>
     `;
   }
 
