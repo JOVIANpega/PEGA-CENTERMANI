@@ -2804,18 +2804,28 @@
       const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
       const txL = Array.isArray(c.tx_tests) ? c.tx_tests : [];
       const rxL = Array.isArray(c.rx_tests) ? c.rx_tests : [];
+      const hasTx = (rfEng === 'mt7682_xelm8') ? (txL.length > 0 || c.include_tx_cal !== false) : (txL.length > 0);
       if (rfEng === 'mt7682_xelm8') {
-        txL.forEach((t, ti) => {
-          const ch = String(t.channel || '7').trim();
-          const rt = String(t.rate || '11ag_54').trim();
-          const tag = String(t.tag || `CH${ch}`).trim();
-          out.push({ titleBase: ti === 0 ? (c.title_name || 'MT7682 RF TX') : '', hideTitle: ti > 0, defRm: '0', defRt: '', send: `${tag},${ch},${rt},${t.target_pwr || '19'},${t.pwr_min || '17'},${t.pwr_max || '21'},${t.evm_max || '-25'}`, reply: 'Marco: TX', ref: _rfChToMhz(ch), val: '', em: '1', tid: 'WFOT036' });
-        });
+        if (hasTx) {
+          out.push({ titleBase: 'Set TX Index', defRm: '0', defRt: '', send: `:SetVal,"$txIndex","${c.tx_index || '21'}"`, reply: 'Marco: TX-Cal/TX', ref: 'WIFI 2.4G', val: '', em: '0', tid: 'B7PL025' });
+          txL.forEach((t) => {
+            const ch = String(t.channel || '7').trim();
+            const rt = String(t.rate || '11ag_54').trim();
+            const tag = (t.tag && t.tag !== 'Mid_OFDM-54') ? t.tag : `CH${ch}_${rt}`;
+            out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '3', send: `${tag},${rt},${ch},*(txIndex),${t.target_pwr || '19'},${t.pwr_min || '17'},${t.pwr_max || '21'},${t.evm_max || '-25'},500`, reply: 'Marco: TX', ref: _rfChToMhz(ch), val: '', em: '1', tid: 'WFOT036' });
+          });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':MT7682.StopTx', reply: '0 (TX 收尾)', ref: '', val: '', em: '3', tid: 'B7PL025' });
+        }
         rxL.forEach((r, ri) => {
           const ch = String(r.channel || '6').trim();
           const rt = String(r.rate || '11ag_54').trim();
-          const tag = String(r.tag || `CH${ch}`).trim();
-          out.push({ titleBase: (txL.length === 0 && ri === 0) ? (c.title_name || 'MT7682 RF RX') : '', hideTitle: !(txL.length === 0 && ri === 0), defRm: '0', defRt: '', send: `${tag},${ch},${rt},${r.rx_level || '-75'},${r.rx_min_ok || '900'}`, reply: 'Marco: RX', ref: _rfChToMhz(ch), val: '', em: '1', tid: 'WFOT036' });
+          const tag = (r.tag && r.tag !== 'CH1_OFDM-54') ? r.tag : `CH${ch}_${rt}`;
+          out.push({
+            titleBase: ri === 0 ? `${tag} Rx Test` : '', hideTitle: ri > 0,
+            overridePhase: (ri === 0 && hasTx) ? '下一個 Phase (獨立 RX)' : '',
+            defRm: '0', defRt: '3', send: `${tag},${rt},${ch},${r.rx_level || '-75'},${r.rx_min_ok || '900'},1000`,
+            reply: 'Marco: RX', ref: _rfChToMhz(ch), val: '', em: '1', tid: 'WFOT036'
+          });
         });
       } else {
         txL.forEach((t, ti) => {
@@ -2832,7 +2842,12 @@
           const mcs = String(r.mcs || '7').trim();
           const ant = String(r.antenna || '1').trim();
           const lbl = `WIFI RX_CH${ch} MCS${mcs}_BW${bw}`;
-          out.push({ titleBase: lbl, defRm: '0', defRt: '', send: `${ch},${bw},${mcs},${ant},${r.rx_level || '-59'},${lbl}`, reply: 'Marco: WIFI Rx MCS', ref: _rfChToMhz(ch), val: `GenWIFI (${r.rx_level || '-59'} dBm)`, em: '1', tid: 'WFOT036' });
+          out.push({
+            titleBase: lbl,
+            overridePhase: (ri === 0 && txL.length > 0) ? '下一個 Phase (獨立 RX)' : '',
+            defRm: '0', defRt: '', send: `${ch},${bw},${mcs},${ant},${r.rx_level || '-59'},${lbl}`,
+            reply: 'Marco: WIFI Rx MCS', ref: _rfChToMhz(ch), val: `GenWIFI (${r.rx_level || '-59'} dBm)`, em: '1', tid: 'WFOT036'
+          });
         });
       }
       if (!out.length) {

@@ -2279,6 +2279,9 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
     next_p = 1
     while next_p in used_p and next_p <= 96:
         next_p += 1
+    rx_p = next_p + 1
+    while rx_p in used_p and rx_p <= 96:
+        rx_p += 1
 
     blocks = _build_title_blocks(steps)
     p97_idx = len(steps)
@@ -2293,43 +2296,58 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
 
     rf_run_mode = f"*$({_make_ini_switch_var(workspace, inst_name, sheet_name=sheet_name)})" if use_ini_switch else "0"
     block_rows = []
-    last_inst = ""
+    seen_tx = set()
+    tx_first_done = False
     for t in tx_tests:
         ch = str(t.get("channel", "6")).strip()
         bw = str(t.get("bw", "20")).strip()
         mcs = str(t.get("mcs", "7")).strip()
         ant = str(t.get("antenna", "1")).strip()
+        tkey = (ch, bw, mcs, ant)
+        if tkey in seen_tx:
+            continue
+        seen_tx.add(tkey)
         tpwr = str(t.get("target_pwr", "15")).strip()
         pmin = str(t.get("pwr_min", "13")).strip()
         pmax = str(t.get("pwr_max", "17")).strip()
         emin = str(t.get("evm_min", "-50")).strip()
         emax = str(t.get("evm_max", "-28")).strip()
         lbl = f"WIFI TX_CH{ch} MCS{mcs}_BW{bw}"
-        row_inst = "MeasWIFI" if last_inst != "MeasWIFI" else ""
-        last_inst = "MeasWIFI"
+        is_first_tx = not tx_first_done
+        tx_first_done = True
         block_rows.append({
-            "Index": "", "Phase": ("" if (same_phase or block_rows) else str(next_p)),
+            "Index": "", "Phase": ("" if (same_phase or not is_first_tx) else str(next_p)),
             "Title": f"{rf_run_mode},{lbl}", "Marco": "WIFI Tx MCS",
-            "Instrument": row_inst, "Switch": inst_name if row_inst else "",
+            "Instrument": "MeasWIFI" if is_first_tx else "",
+            "Switch": inst_name if is_first_tx else "",
             "Send": f"{ch},{bw},{mcs},{ant},{tpwr},{pmin},{pmax},{emin},{emax},{lbl}",
             "Reply": "", "EndPrompt": "", "Ref": "", "Validation": "",
             "Prompt": "", "Waiting": "", "ExecMode": "1",
             "Description": f"RF#-#{lbl} ({pmin}~{pmax}dBm)", "TestID": "WFOT036"
         })
 
+    # RX 獨立佔下一個 Phase（不與 TX 共用 Phase，對齊產線分 Phase 原則）
+    seen_rx = set()
+    rx_first_done = False
     for r in rx_tests:
         ch = str(r.get("channel", "6")).strip()
         bw = str(r.get("bw", "20")).strip()
         mcs = str(r.get("mcs", "7")).strip()
         ant = str(r.get("antenna", "1")).strip()
+        rkey = (ch, bw, mcs, ant)
+        if rkey in seen_rx:
+            continue
+        seen_rx.add(rkey)
         rlvl = str(r.get("rx_level", "-59")).strip()
         lbl = f"WIFI RX_CH{ch} MCS{mcs}_BW{bw}"
-        row_inst = "GenWIFI" if last_inst != "GenWIFI" else ""
-        last_inst = "GenWIFI"
+        is_first_rx = not rx_first_done
+        rx_first_done = True
+        rx_ph_val = "" if (same_phase or not is_first_rx) else str(rx_p if tx_first_done else next_p)
         block_rows.append({
-            "Index": "", "Phase": ("" if (same_phase or block_rows) else str(next_p)),
+            "Index": "", "Phase": rx_ph_val,
             "Title": f"{rf_run_mode},{lbl}", "Marco": "WIFI Rx MCS",
-            "Instrument": row_inst, "Switch": inst_name if row_inst else "",
+            "Instrument": "GenWIFI" if is_first_rx else "",
+            "Switch": inst_name if is_first_rx else "",
             "Send": f"{ch},{bw},{mcs},{ant},{rlvl},{lbl}",
             "Reply": "", "EndPrompt": "", "Ref": "", "Validation": "",
             "Prompt": "", "Waiting": "", "ExecMode": "1",
@@ -2490,6 +2508,9 @@ def insert_rf_mt7682_block(workspace, sheet_name, inst_name="XelM8-A", title_nam
     next_p = 1
     while next_p in used_p and next_p <= 96:
         next_p += 1
+    rx_p = next_p + 1
+    while rx_p in used_p and rx_p <= 96:
+        rx_p += 1
 
     blocks = _build_title_blocks(steps)
     p97_idx = next((idx for idx, s in enumerate(steps) if str(s.get("Phase", "")).strip().split(":")[0].strip() in ("97", "98", "99")), len(steps))
@@ -2498,61 +2519,82 @@ def insert_rf_mt7682_block(workspace, sheet_name, inst_name="XelM8-A", title_nam
     inst_base = re.sub(r"-(A|B|\d+)$", "", inst_name, flags=re.I) or "XelM8"
     sw_expr = f'{inst_base}-{{2}},"1:{{3}}-{{4}}"' if use_slot_switch else inst_name
 
-    block_rows = [
-        {"Index": "", "Phase": str(next_p), "Title": "0,Set TX Index", "Marco": "", "Instrument": "WIFI 2.4G", "Switch": sw_expr, "Send": f':SetVal,"$txIndex","{tx_index}"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "PC#-#Set Power Index", "TestID": "B7PL025"},
-        {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": f':SetVal,"$XtaIndex","{xta_index}"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "PC#-#Set Xtal Index", "TestID": "B7PL025"},
-        {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": f':SetVal,"$OfData","{of_data}"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "PC#-#Set OffsetData", "TestID": "B7PL025"},
-    ]
-    if include_tx_cal:
-        c0 = tx_tests[0] if tx_tests else {}
-        ch = str(c0.get("channel") or "7").strip()
-        rt = str(c0.get("rate") or "11ag_54").strip()
-        tg = str(c0.get("tag") or "Mid_OFDM-54").strip()
-        tp = str(c0.get("target_pwr") or "19").strip()
-        pmin = str(c0.get("pwr_min") or "17").strip()
-        pmax = str(c0.get("pwr_max") or "21").strip()
-        emax = str(c0.get("evm_max") or "-25").strip()
+    block_rows = []
+    has_tx_section = bool(tx_tests or include_tx_cal)
+    if has_tx_section:
+        block_rows.extend([
+            {"Index": "", "Phase": str(next_p), "Title": "0,Set TX Index", "Marco": "", "Instrument": "WIFI 2.4G", "Switch": sw_expr, "Send": f':SetVal,"$txIndex","{tx_index}"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "PC#-#Set Power Index", "TestID": "B7PL025"},
+            {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": f':SetVal,"$XtaIndex","{xta_index}"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "PC#-#Set Xtal Index", "TestID": "B7PL025"},
+            {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": f':SetVal,"$OfData","{of_data}"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "PC#-#Set OffsetData", "TestID": "B7PL025"},
+        ])
+        if include_tx_cal:
+            c0 = next((x for x in tx_tests if str(x.get("channel") or "").strip() in ("6", "7")), tx_tests[0] if tx_tests else {})
+            ch = str(c0.get("channel") or "7").strip()
+            rt = str(c0.get("rate") or "11ag_54").strip()
+            tg = str(c0.get("tag") or f"CH{ch}_{rt}").strip()
+            tp = str(c0.get("target_pwr") or "19").strip()
+            pmin = str(c0.get("pwr_min") or "17").strip()
+            pmax = str(c0.get("pwr_max") or "21").strip()
+            emax = str(c0.get("evm_max") or "-25").strip()
+            block_rows.append({
+                "Index": "", "Phase": "", "Title": f"0,{tg} Tx Cal,3", "Marco": "TX-Cal",
+                "Instrument": "", "Switch": "",
+                "Send": f"{tg},{rt},{ch},*(txIndex),{tp},{pmin},{pmax},{emax},18,20,500",
+                "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "",
+                "ExecMode": "1", "Description": "WiFi TX Cal", "TestID": ""
+            })
+        seen_mt_tx = set()
+        for t in tx_tests:
+            ch = str(t.get("channel") or "1").strip()
+            rt = str(t.get("rate") or "11ag_54").strip()
+            if (ch, rt) in seen_mt_tx:
+                continue
+            seen_mt_tx.add((ch, rt))
+            raw_tg = str(t.get("tag") or "").strip()
+            tg = raw_tg if (raw_tg and raw_tg != "Mid_OFDM-54") else f"CH{ch}_{rt}"
+            tp = str(t.get("target_pwr") or "19").strip()
+            pmin = str(t.get("pwr_min") or "17").strip()
+            pmax = str(t.get("pwr_max") or "21").strip()
+            emax = str(t.get("evm_max") or "-25").strip()
+            block_rows.append({
+                "Index": "", "Phase": "", "Title": f"0,{tg} Tx Test,3", "Marco": "TX",
+                "Instrument": "", "Switch": "",
+                "Send": f"{tg},{rt},{ch},*(txIndex),{tp},{pmin},{pmax},{emax},500",
+                "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "",
+                "ExecMode": "1", "Description": "WiFi TX", "TestID": ""
+            })
+        # TX 測畢立即執行 StopTx 關閉發射，再切入下一個 RX Phase（對齊 Peter RF_Robot R161->R162）
         block_rows.append({
-            "Index": "", "Phase": "", "Title": f"0,{tg} Tx Cal,3", "Marco": "TX-Cal",
-            "Instrument": "", "Switch": "",
-            "Send": f"{tg},{rt},{ch},*(txIndex),{tp},{pmin},{pmax},{emax},18,20,500",
+            "Index": "", "Phase": "", "Title": "0,StopTx", "Marco": "",
+            "Instrument": "", "Switch": "", "Send": ":MT7682.StopTx",
             "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "",
-            "ExecMode": "1", "Description": "WiFi TX Cal", "TestID": ""
+            "ExecMode": "3", "Description": "Stop Tx", "TestID": "B7PL025"
         })
-    for t in tx_tests:
-        ch = str(t.get("channel") or "1").strip()
-        rt = str(t.get("rate") or "11ag_54").strip()
-        tg = str(t.get("tag") or f"CH{ch}_{rt}").strip()
-        tp = str(t.get("target_pwr") or "19").strip()
-        pmin = str(t.get("pwr_min") or "17").strip()
-        pmax = str(t.get("pwr_max") or "21").strip()
-        emax = str(t.get("evm_max") or "-25").strip()
-        block_rows.append({
-            "Index": "", "Phase": "", "Title": f"0,{tg} Tx Test,3", "Marco": "TX",
-            "Instrument": "", "Switch": "",
-            "Send": f"{tg},{rt},{ch},*(txIndex),{tp},{pmin},{pmax},{emax},500",
-            "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "",
-            "ExecMode": "1", "Description": "WiFi TX", "TestID": ""
-        })
+
+    # RX 獨立佔用下一個 Phase（與 TX 完全隔離）
+    seen_mt_rx = set()
+    rx_started = False
     for r in rx_tests:
         ch = str(r.get("channel") or "1").strip()
         rt = str(r.get("rate") or "11ag_54").strip()
-        tg = str(r.get("tag") or f"CH{ch}_{rt}").strip()
+        if (ch, rt) in seen_mt_rx:
+            continue
+        seen_mt_rx.add((ch, rt))
+        raw_tg = str(r.get("tag") or "").strip()
+        tg = raw_tg if (raw_tg and raw_tg != "CH1_OFDM-54") else f"CH{ch}_{rt}"
         rlvl = str(r.get("rx_level") or "-75").strip()
         pk_dl = str(r.get("rx_min_ok") or "900").strip()
+        is_first_rx = not rx_started
+        rx_started = True
         block_rows.append({
-            "Index": "", "Phase": "", "Title": f"0,{tg} Rx Test,3", "Marco": "RX",
-            "Instrument": "", "Switch": "",
+            "Index": "", "Phase": (str(rx_p if has_tx_section else next_p) if is_first_rx else ""),
+            "Title": f"0,{tg} Rx Test,3", "Marco": "RX",
+            "Instrument": "WIFI 2.4G" if is_first_rx else "",
+            "Switch": sw_expr if is_first_rx else "",
             "Send": f"{tg},{rt},{ch},{rlvl},{pk_dl},1000",
             "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "",
             "ExecMode": "1", "Description": "Start Rx", "TestID": ""
         })
-    block_rows.append({
-        "Index": "", "Phase": "", "Title": "0,StopTx", "Marco": "",
-        "Instrument": "", "Switch": "", "Send": ":MT7682.StopTx",
-        "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "",
-        "ExecMode": "3", "Description": "Stop Tx", "TestID": "B7PL025"
-    })
 
     mods = workspace.setdefault("_modified_cells", [])
     note_txt = f"透過 {inst_name} (MT7682 + XelM8) RF 人機介面插入"

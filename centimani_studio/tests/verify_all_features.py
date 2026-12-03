@@ -551,8 +551,8 @@ def run_all_verifications():
             rf_titles_mb = [str(r[2] or "").strip() for r in rf_rows_mb if str(r[2] or "").strip()]
             rf_insts_mb = [str(r[4] or "").strip() for r in rf_rows_mb if str(r[4] or "").strip()]
             check(len(consec_dup_inst) == 0, "Instrument 欄位僅於區塊首列或切換功能時寫入一次（無連續重複列）", str(consec_dup_inst))
-            check(len(rf_phases_mb) == 1 and len(rf_titles_mb) == 3 and rf_insts_mb == ["MeasWIFI", "GenWIFI"],
-                  "RF 多筆 TX/RX 共用單一 Phase、各自獨立 Title，且 MeasWIFI/GenWIFI 各只寫一次",
+            check(len(rf_phases_mb) == 2 and rf_phases_mb[0] != rf_phases_mb[1] and len(rf_titles_mb) == 3 and rf_insts_mb == ["MeasWIFI", "GenWIFI"],
+                  "RF TX 與 RX 各自獨立 Phase、各自獨立 Title，且 MeasWIFI/GenWIFI 各只寫一次",
                   f"P={rf_phases_mb}, T={len(rf_titles_mb)}, I={rf_insts_mb}")
             from core.golden_data import _get_local_dll_versions as _get_loc_dlls
             expected_ni_ver = _get_loc_dlls().get("daqusbni.dll", "1.0.5.0")
@@ -4809,16 +4809,30 @@ def run_all_verifications():
                     v137_rows = v137_ws.get("stations", {}).get("WIFI_RF") or []
                     v137_sends = [str(r.get("Send") or "") for r in v137_rows]
                     v137_marcos_col = [str(r.get("Marco") or "") for r in v137_rows]
+                    iq_tx_row = next((r for r in v137_rows if str(r.get("Marco") or "") == "WIFI Tx MCS"), {})
+                    iq_rx_row = next((r for r in v137_rows if str(r.get("Marco") or "") == "WIFI Rx MCS"), {})
+                    mt_tx_idx = next((i for i, r in enumerate(v136_st) if str(r.get("Send") or "") == ':SetVal,"$txIndex","21"'), -1)
+                    mt_stop_idx = next((i for i, r in enumerate(v136_st) if str(r.get("Send") or "") == ":MT7682.StopTx"), -1)
+                    mt_rx_idx = next((i for i, r in enumerate(v136_st) if str(r.get("Marco") or "") == "RX"), -1)
+                    mt_tx_phase = str((v136_st[mt_tx_idx] or {}).get("Phase") or "") if mt_tx_idx >= 0 else ""
+                    mt_rx_phase = str((v136_st[mt_rx_idx] or {}).get("Phase") or "") if mt_rx_idx >= 0 else ""
                     check(res_137_iq.get("status") == "ok"
                           and v137_ar.get("error_count") == 0
                           and "WIFI Tx MCS" in (v137_ws.get("marcos") or {})
                           and "WIFI Rx MCS" in (v137_ws.get("marcos") or {})
                           and "WIFI Tx MCS" in v137_marcos_col
                           and "WIFI Rx MCS" in v137_marcos_col
+                          and str(iq_tx_row.get("Phase") or "") != ""
+                          and str(iq_rx_row.get("Phase") or "") != ""
+                          and str(iq_tx_row.get("Phase")) != str(iq_rx_row.get("Phase"))
+                          and str(iq_rx_row.get("Instrument") or "") == "GenWIFI"
+                          and 0 <= mt_tx_idx < mt_stop_idx < mt_rx_idx
+                          and mt_tx_phase != "" and mt_rx_phase != "" and mt_tx_phase != mt_rx_phase
+                          and str((v136_st[mt_rx_idx] or {}).get("Instrument") or "") == "WIFI 2.4G"
                           and any(s.startswith("1,20,7,1,15,") for s in v137_sends)
                           and any(s.startswith("6,20,7,1,15,") for s in v137_sends),
-                          "v0.8.137 IQxel RF 多筆 Tx(CH1/6)+Rx(CH6) 與 WIFI Tx/Rx MCS 子頁產出 0 Error 通過",
-                          f"errs={v137_ar.get('errors')}, marcos={list((v137_ws.get('marcos') or {}).keys())}, sends={v137_sends}")
+                          "v0.8.140 IQxel 與 MT7682 之 TX / RX 各自獨立 Phase (+StopTx 置於 TX 尾端 RX 前) 0 Error 通過",
+                          f"iqPh={iq_tx_row.get('Phase')}/{iq_rx_row.get('Phase')}, mtIdx={mt_tx_idx}<{mt_stop_idx}<{mt_rx_idx}, mtPh={mt_tx_phase}/{mt_rx_phase}")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
