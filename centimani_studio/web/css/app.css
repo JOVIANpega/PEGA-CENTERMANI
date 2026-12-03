@@ -264,7 +264,10 @@
     right: 0;
   }
   .has-popup:hover .popup-card {
-    display: block;
+    display: none !important;
+  }
+  .has-popup .popup-card {
+    display: none !important;
   }
   @keyframes fadeInDown {
     from { opacity: 0; transform: translateY(-4px); }
@@ -279,7 +282,7 @@
   /* Main View Container */
   .main-content {
     flex: 1;
-    padding: 16px 20px;
+    padding: 16px 20px 58px 20px;
     overflow-y: auto;
     background: #FFFFFF;
     margin: 0;
@@ -2677,22 +2680,27 @@ button:not(:disabled):hover {
 }
 .app-btn-popup {
   position: fixed;
-  z-index: 99999;
-  display: none;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 12px;
-  max-width: min(760px, calc(100vw - 40px));
+  bottom: 8px;
+  width: min(1160px, calc(100vw - 40px));
+  max-width: calc(100vw - 40px);
+  min-height: 36px;
   background: #F0F9FF;
   color: #0F172A;
   border: 1.5px solid #38BDF8;
   border-left: 5px solid #0284C7;
   border-radius: 9px;
-  padding: 7px 14px;
+  padding: 6px 14px;
   font-size: calc(var(--app-font-size, 15px) * 0.90);
-  line-height: 1.45;
-  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.16);
+  line-height: 1.4;
+  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.14);
   pointer-events: none;
+  box-sizing: border-box;
 }
 /* ======================== 1->N Editor Option-A Layered Grids ======================== */
 .hub-grid-4col {

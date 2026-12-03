@@ -6394,6 +6394,7 @@
     } else {
       host.innerHTML = _renderStackView();
     }
+    if (typeof window._syncAppFooterBar === 'function') window._syncAppFooterBar();
   };
 
   window.bbInsertImportedMtpBlocks = function (importedBlocks, sheetLabel) {

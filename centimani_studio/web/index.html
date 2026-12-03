@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Centimani Studio V2.4 — 智慧腳本健檢修復與母體產生工作台</title>
-<link rel="stylesheet" href="/css/app.css?v=0.8.131">
+<link rel="stylesheet" href="/css/app.css?v=0.8.132">
 <script>
 (function(){
   try {
@@ -31,7 +31,7 @@
 <div class="top-header">
   <div class="brand-group" style="flex-wrap:wrap; align-items:center; gap:10px;">
     <span class="brand-title">Centimani Studio V2.4</span>
-    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.131</span>
+    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.132</span>
     <div class="top-nav-pills">
       <button id="topNavHome" class="top-nav-pill active" onclick="switchTab('home')">🏠 首頁</button>
       <button id="topNavAudit" class="top-nav-pill" style="display:none;" onclick="switchTab('audit')">🔍 01 腳本健檢</button>
@@ -816,7 +816,7 @@
       <!-- 原生零卡頓檔案選取器 (支援本機秒選秒傳) -->
       <input type="file" id="localLogFileInput" accept=".log,.txt,.csv,.LOG,.TXT,.CSV" style="display:none;" onchange="handleNativeLogSelected(this)">
       <div class="action-bar" style="margin-bottom:6px;">
-        <button id="btnPickLog" class="btn btn-primary-blue" onclick="document.getElementById('localLogFileInput').click()">
+        <button id="btnPickLog" class="btn btn-primary-blue" data-pop-tip="開啟檔案總管選取產線或本機產出之 Centimani .log / .csv 紀錄檔，自動統計 PASS/FAIL、耗時並標出失敗步驟" onclick="document.getElementById('localLogFileInput').click()">
           📂 點此選擇要分析的 Log / CSV 檔案（支援幾百K大檔秒速解析）
         </button>
         <span style="flex:1;"></span>
@@ -1107,7 +1107,7 @@
           <input id="wizMultiSkuChk" type="checkbox" onchange="if(typeof window.onWizMultiSkuCheckboxChange==='function') window.onWizMultiSkuCheckboxChange(this.checked);" style="width:17px; height:17px; accent-color:#4F46E5; cursor:pointer;">
           <span>🎯 啟用多 SKU 分流設定（依 SFIS 機種／MO／區域自動切分測項或 DL／UL）</span>
         </label>
-        <button id="btnWizMultiSkuEdit" type="button" class="btn" style="padding:4px 12px; font-size:0.84rem; background:#EEF2FF; color:#3730A3; border:1.5px solid #818CF8; font-weight:800;" onclick="openTemplateSkuWizard('create')">⚙️ 設定 SKU 規則</button>
+        <button id="btnWizMultiSkuEdit" type="button" class="btn" data-pop-tip="設定多機種／料號 (4:P,F) 分流規則，依 SFIS 欄位或 69MO 清單決定哪些測項略過與個別 DL/UL" style="padding:4px 12px; font-size:0.84rem; background:#EEF2FF; color:#3730A3; border:1.5px solid #818CF8; font-weight:800;" onclick="openTemplateSkuWizard('create')">⚙️ 設定 SKU 規則</button>
       </div>
       <div id="wizTemplateSkuBanner" style="display:none; background:#EEF2FF; border:1.5px solid #818CF8; border-radius:8px; padding:8px 12px; margin-bottom:10px;"></div>
 
@@ -1229,20 +1229,20 @@
         <div style="font-weight:800; font-size:calc(var(--app-font-size, 15px) * 1.1); color:#0F172A; margin-bottom:12px;">選擇一份既有的 TestFlow.xlsx 開始編修</div>
 
         <div style="display:flex; justify-content:center; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
-          <button class="btn btn-primary-blue" style="padding:10px 24px; font-size:calc(var(--app-font-size, 15px) * 1.05); font-weight:800; box-shadow:0 4px 10px rgba(37,99,235,0.25);" onclick="document.getElementById('localExcelPickerInput').click()">
+          <button class="btn btn-primary-blue" data-pop-tip="挑選電腦裡現有的 TestFlow.xlsx 載入編修（支援 System.ini / Global.ini 修改、拖曳調順序、跳轉設定與補插儀器）" style="padding:10px 24px; font-size:calc(var(--app-font-size, 15px) * 1.05); font-weight:800; box-shadow:0 4px 10px rgba(37,99,235,0.25);" onclick="document.getElementById('localExcelPickerInput').click()">
             📂 選擇要編修的 TestFlow.xlsx
           </button>
-          <button class="btn" style="padding:10px 18px; font-size:calc(var(--app-font-size, 15px) * 1.0); font-weight:800; background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B;" onclick="openCopySheetModal()">
+          <button class="btn" data-pop-tip="將來源 Excel 的整張測站工作表完整複製到目標 Excel 並保留所有儲存格寬度、底色、合併與公式格式" style="padding:10px 18px; font-size:calc(var(--app-font-size, 15px) * 1.0); font-weight:800; background:#FEF3C7; color:#92400E; border:1.5px solid #F59E0B;" onclick="openCopySheetModal()">
             📋 跨檔案複製整張 Sheet（格式不跑掉）
           </button>
         </div>
 
         <div style="display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:16px; font-size:0.84rem; color:#64748B;">
           <span>檔案無需載入也可使用：</span>
-          <button id="btnEmptyEditorSkuWizard" class="btn" style="padding:4px 11px; font-size:0.82rem; font-weight:800; background:#EEF2FF; color:#3730A3; border:1px solid #818CF8;" onclick="openTemplateSkuWizard('edit')">
+          <button id="btnEmptyEditorSkuWizard" class="btn" data-pop-tip="不需先載入整份測試檔，直接編輯多 SKU（品種分流 4:P,F）設定規則與料號對照表" style="padding:4px 11px; font-size:0.82rem; font-weight:800; background:#EEF2FF; color:#3730A3; border:1px solid #818CF8;" onclick="openTemplateSkuWizard('edit')">
             🎯 多 SKU 分流設定
           </button>
-          <button class="btn" style="padding:4px 11px; font-size:0.82rem; font-weight:800; background:#F3E8FF; color:#6B21A8; border:1px solid #C084FC;" onclick="openTicFromEdit()">
+          <button class="btn" data-pop-tip="開啟 5,253 筆官方 Test Item Code V2.04 代碼庫，批次搜尋或補換測項 TestID 錯誤碼" style="padding:4px 11px; font-size:0.82rem; font-weight:800; background:#F3E8FF; color:#6B21A8; border:1px solid #C084FC;" onclick="openTicFromEdit()">
             🏷️ 批次補換 TestID
           </button>
         </div>
@@ -2039,30 +2039,55 @@
 
 <div id="mtpWizardModal" class="modal-backdrop" onclick="if(event.target===this && typeof closeMtpWizardModal==='function') closeMtpWizardModal()"></div>
 <div id="appGlobalBtnPop" class="app-btn-popup"></div>
-<script src="/js/inst_hmi.js?v=0.8.131"></script>
-<script src="/js/audit_editors.js?v=0.8.131"></script>
-<script src="/js/flow_guide.js?v=0.8.131"></script>
-<script src="/js/block_sorter.js?v=0.8.131"></script>
-<script src="/js/script_qa.js?v=0.8.131"></script>
-<script src="/js/sfis_hmi.js?v=0.8.131"></script>
-<script src="/js/template_sku_wizard.js?v=0.8.131"></script>
-<script src="/js/create_block_builder.js?v=0.8.131"></script>
-<script src="/js/mtp_wizard.js?v=0.8.131"></script>
+<script src="/js/inst_hmi.js?v=0.8.132"></script>
+<script src="/js/audit_editors.js?v=0.8.132"></script>
+<script src="/js/flow_guide.js?v=0.8.132"></script>
+<script src="/js/block_sorter.js?v=0.8.132"></script>
+<script src="/js/script_qa.js?v=0.8.132"></script>
+<script src="/js/sfis_hmi.js?v=0.8.132"></script>
+<script src="/js/template_sku_wizard.js?v=0.8.132"></script>
+<script src="/js/create_block_builder.js?v=0.8.132"></script>
+<script src="/js/mtp_wizard.js?v=0.8.132"></script>
 <script>
-// 方案 A：全站固定底端輕量提示列（僅在具有補充說明的按鈕／控制項顯示，絕不產生重複字面廢話與跟隨滑鼠遮擋黑框）
+// 方案 A：全站常駐底端固定說明欄（所有其他頁面常駐顯示；積木編排頁已有 #bbInspectorHelpBar 時自動讓位，絕不跳遮擋黑框）
 (function initGlobalButtonPopup() {
   const escH = (s) => String(s || '').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
   let activeEl = null;
   const getPop = () => document.getElementById('appGlobalBtnPop');
+  const isBbInspectorOn = () => {
+    const bbBar = document.getElementById('bbInspectorHelpBar');
+    return !!(bbBar && bbBar.offsetParent !== null);
+  };
+  const renderIdleFooter = () => {
+    const pop = getPop();
+    if (!pop) return;
+    pop.style.top = 'auto';
+    pop.style.bottom = '8px';
+    if (isBbInspectorOn()) {
+      pop.style.display = 'none';
+      return;
+    }
+    pop.style.display = 'flex';
+    pop.innerHTML = '<span style="font-weight:900; color:#0369A1; white-space:nowrap;">💡 操作提示列：</span><span style="color:#475569; font-weight:700;">將游標移到上方按鈕或功能圖示，此處會即時顯示用途說明（0 遮擋設計）</span>';
+  };
+  window._syncAppFooterBar = renderIdleFooter;
   const posPop = (pop, evt) => {
     const cy = evt ? (evt.clientY || 0) : 0;
-    if (cy >= window.innerHeight - 108) {
-      pop.style.top = '58px';
+    if (cy >= window.innerHeight - 92) {
+      pop.style.top = '56px';
       pop.style.bottom = 'auto';
     } else {
       pop.style.top = 'auto';
-      pop.style.bottom = '12px';
+      pop.style.bottom = '8px';
     }
+  };
+  const readPopupCardTip = (el) => {
+    const hp = el && el.closest ? el.closest('.has-popup') : null;
+    const pc = hp ? hp.querySelector('.popup-card') : null;
+    if (!pc) return '';
+    const items = Array.from(pc.querySelectorAll('li')).map(li => (li.textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    if (items.length) return items.join(' · ');
+    return (pc.textContent || '').replace(/\s+/g, ' ').trim();
   };
   document.addEventListener('mouseover', (e) => {
     const target = e.target && e.target.closest ? e.target.closest('button, .btn, .top-nav-pill, .bb-adv-toggle, [data-pop-tip]') : null;
@@ -2074,6 +2099,7 @@
     }
     activeEl = target;
     let tip = target.getAttribute('data-pop-tip');
+    if (!tip) tip = readPopupCardTip(target);
     if (!tip) {
       const nt = target.getAttribute('title');
       if (nt) {
@@ -2090,19 +2116,19 @@
     const rawLbl = (target.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 32);
     const cleanTip = String(tip || '').trim();
     if (!cleanTip || cleanTip === rawLbl) {
-      pop.style.display = 'none';
+      renderIdleFooter();
       return;
     }
     pop.innerHTML = (rawLbl && !cleanTip.startsWith(rawLbl))
-      ? `<span style="font-weight:900; color:#0369A1;">💡 ${escH(rawLbl)}：</span><span style="color:#0F172A; font-weight:700;">${escH(cleanTip)}</span>`
+      ? `<span style="font-weight:900; color:#0369A1; white-space:nowrap;">💡 ${escH(rawLbl)}：</span><span style="color:#0F172A; font-weight:700;">${escH(cleanTip)}</span>`
       : `<span style="color:#0F172A; font-weight:700;">💡 ${escH(cleanTip)}</span>`;
-    pop.style.display = 'block';
+    pop.style.display = 'flex';
     posPop(pop, e);
   });
   document.addEventListener('mousemove', (e) => {
     if (!activeEl) return;
     const pop = getPop();
-    if (pop && pop.style.display === 'block') posPop(pop, e);
+    if (pop && pop.style.display !== 'none') posPop(pop, e);
   });
   document.addEventListener('mouseout', (e) => {
     if (!activeEl) return;
@@ -2113,9 +2139,14 @@
       activeEl.removeAttribute('data-native-title');
     }
     activeEl = null;
-    const pop = getPop();
-    if (pop) pop.style.display = 'none';
+    renderIdleFooter();
   });
+  document.addEventListener('click', () => { setTimeout(renderIdleFooter, 40); }, true);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', renderIdleFooter);
+  } else {
+    renderIdleFooter();
+  }
 })();
 </script>
 <script>
