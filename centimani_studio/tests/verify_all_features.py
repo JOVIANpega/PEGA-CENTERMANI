@@ -4650,6 +4650,19 @@ def run_all_verifications():
                           "v0.8.130 比對積木跨變數 @*(sfMAC)(不重複@@) 與 INI *$(gMod_EXPECT) 實測 0 Error 通過",
                           f"errs={v130_ar.get('errors')}")
 
+                    # [v0.8.131] 方案 A 全站固定提示欄：積木區 #bbInspectorHelpBar 固定顯示、取消浮動黑框與重複按鈕廢話
+                    with open(os.path.join(STUDIO_DIR, "web", "index.html"), "r", encoding="utf-8") as f_idx131:
+                        idx_131 = f_idx131.read()
+                    with open(os.path.join(STUDIO_DIR, "web", "css", "app.css"), "r", encoding="utf-8") as f_css131:
+                        css_131 = f_css131.read()
+                    check("bbInspectorHelpBar" in cb_107
+                          and "_bbDefaultInspectorHtml" in cb_107
+                          and "#bbPopWindow { display:none !important; }" in cb_107
+                          and "點擊執行「" not in idx_131
+                          and "left: 50%;" in css_131
+                          and "background: #F0F9FF;" in css_131,
+                          "v0.8.131 方案 A 全站取消追蹤黑框與重複廢話提示、改為下方固定提示欄檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

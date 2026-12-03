@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Centimani Studio V2.4 — 智慧腳本健檢修復與母體產生工作台</title>
-<link rel="stylesheet" href="/css/app.css?v=0.8.130">
+<link rel="stylesheet" href="/css/app.css?v=0.8.131">
 <script>
 (function(){
   try {
@@ -31,7 +31,7 @@
 <div class="top-header">
   <div class="brand-group" style="flex-wrap:wrap; align-items:center; gap:10px;">
     <span class="brand-title">Centimani Studio V2.4</span>
-    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.130</span>
+    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.131</span>
     <div class="top-nav-pills">
       <button id="topNavHome" class="top-nav-pill active" onclick="switchTab('home')">🏠 首頁</button>
       <button id="topNavAudit" class="top-nav-pill" style="display:none;" onclick="switchTab('audit')">🔍 01 腳本健檢</button>
@@ -2039,26 +2039,30 @@
 
 <div id="mtpWizardModal" class="modal-backdrop" onclick="if(event.target===this && typeof closeMtpWizardModal==='function') closeMtpWizardModal()"></div>
 <div id="appGlobalBtnPop" class="app-btn-popup"></div>
-<script src="/js/inst_hmi.js?v=0.8.130"></script>
-<script src="/js/audit_editors.js?v=0.8.130"></script>
-<script src="/js/flow_guide.js?v=0.8.130"></script>
-<script src="/js/block_sorter.js?v=0.8.130"></script>
-<script src="/js/script_qa.js?v=0.8.130"></script>
-<script src="/js/sfis_hmi.js?v=0.8.130"></script>
-<script src="/js/template_sku_wizard.js?v=0.8.130"></script>
-<script src="/js/create_block_builder.js?v=0.8.130"></script>
-<script src="/js/mtp_wizard.js?v=0.8.130"></script>
+<script src="/js/inst_hmi.js?v=0.8.131"></script>
+<script src="/js/audit_editors.js?v=0.8.131"></script>
+<script src="/js/flow_guide.js?v=0.8.131"></script>
+<script src="/js/block_sorter.js?v=0.8.131"></script>
+<script src="/js/script_qa.js?v=0.8.131"></script>
+<script src="/js/sfis_hmi.js?v=0.8.131"></script>
+<script src="/js/template_sku_wizard.js?v=0.8.131"></script>
+<script src="/js/create_block_builder.js?v=0.8.131"></script>
+<script src="/js/mtp_wizard.js?v=0.8.131"></script>
 <script>
-// 全站按鍵滑鼠懸停說明 Popup（立即顯示該按鍵用途與操作方式，不延遲）
+// 方案 A：全站固定底端輕量提示列（僅在具有補充說明的按鈕／控制項顯示，絕不產生重複字面廢話與跟隨滑鼠遮擋黑框）
 (function initGlobalButtonPopup() {
   const escH = (s) => String(s || '').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
   let activeEl = null;
   const getPop = () => document.getElementById('appGlobalBtnPop');
   const posPop = (pop, evt) => {
-    const x = Math.min((evt.clientX || 200) + 14, window.innerWidth - 355);
-    const y = Math.min((evt.clientY || 200) + 16, window.innerHeight - 135);
-    pop.style.left = Math.max(8, x) + 'px';
-    pop.style.top = Math.max(8, y) + 'px';
+    const cy = evt ? (evt.clientY || 0) : 0;
+    if (cy >= window.innerHeight - 108) {
+      pop.style.top = '58px';
+      pop.style.bottom = 'auto';
+    } else {
+      pop.style.top = 'auto';
+      pop.style.bottom = '12px';
+    }
   };
   document.addEventListener('mouseover', (e) => {
     const target = e.target && e.target.closest ? e.target.closest('button, .btn, .top-nav-pill, .bb-adv-toggle, [data-pop-tip]') : null;
@@ -2076,20 +2080,22 @@
         target.setAttribute('data-native-title', nt);
         target.removeAttribute('title');
         tip = nt;
-      } else {
-        const lbl = (target.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 36);
-        tip = lbl ? `點擊執行「${lbl}」` : '';
       }
     } else if (target.hasAttribute('title')) {
       target.setAttribute('data-native-title', target.getAttribute('title'));
       target.removeAttribute('title');
     }
     const pop = getPop();
-    if (!pop || !tip) return;
+    if (!pop) return;
     const rawLbl = (target.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 32);
-    pop.innerHTML = (rawLbl && rawLbl !== tip)
-      ? `<div style="font-weight:900; color:#7DD3FC; margin-bottom:3px;">💡 ${escH(rawLbl)}</div><div style="color:#E2E8F0;">${escH(tip)}</div>`
-      : `<div style="color:#E2E8F0;">💡 ${escH(tip)}</div>`;
+    const cleanTip = String(tip || '').trim();
+    if (!cleanTip || cleanTip === rawLbl) {
+      pop.style.display = 'none';
+      return;
+    }
+    pop.innerHTML = (rawLbl && !cleanTip.startsWith(rawLbl))
+      ? `<span style="font-weight:900; color:#0369A1;">💡 ${escH(rawLbl)}：</span><span style="color:#0F172A; font-weight:700;">${escH(cleanTip)}</span>`
+      : `<span style="color:#0F172A; font-weight:700;">💡 ${escH(cleanTip)}</span>`;
     pop.style.display = 'block';
     posPop(pop, e);
   });

@@ -2679,15 +2679,19 @@ button:not(:disabled):hover {
   position: fixed;
   z-index: 99999;
   display: none;
-  max-width: 340px;
-  background: #0F172A;
-  color: #F8FAFC;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 12px;
+  max-width: min(760px, calc(100vw - 40px));
+  background: #F0F9FF;
+  color: #0F172A;
   border: 1.5px solid #38BDF8;
+  border-left: 5px solid #0284C7;
   border-radius: 9px;
-  padding: 9px 12px;
-  font-size: calc(var(--app-font-size, 15px) * 0.88);
-  line-height: 1.48;
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.38);
+  padding: 7px 14px;
+  font-size: calc(var(--app-font-size, 15px) * 0.90);
+  line-height: 1.45;
+  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.16);
   pointer-events: none;
 }
 /* ======================== 1->N Editor Option-A Layered Grids ======================== */
