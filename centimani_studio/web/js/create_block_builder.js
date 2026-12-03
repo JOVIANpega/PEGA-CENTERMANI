@@ -4526,21 +4526,27 @@
         </div>
       `
       : `
-        <svg viewBox="0 0 240 105" style="width:100%; max-width:${isZoom ? '360px' : '250px'}; background:#0F172A; border-radius:7px; border:1.5px solid #334155; display:block; margin:0 auto;">
-          <rect x="6" y="6" width="228" height="93" rx="6" fill="#1E293B" stroke="#475569"/>
-          <text x="14" y="23" fill="#38BDF8" font-size="10.5" font-weight="bold">LitePoint ${_esc(selectedName)}</text>
-          <rect x="16" y="42" width="32" height="24" rx="3" fill="#1D4ED8" stroke="#93C5FD" stroke-width="1.5"/>
-          <text x="32" y="57" fill="#FFFFFF" font-size="8.5" text-anchor="middle" font-weight="bold">LAN</text>
-          <text x="32" y="80" fill="#93C5FD" font-size="7.5" text-anchor="middle" font-weight="bold">① 接 PC</text>
-          <circle cx="112" cy="54" r="12" fill="#0F172A" stroke="#FBBF24" stroke-width="2.2"/>
-          <circle cx="112" cy="54" r="4" fill="#FBBF24"/>
-          <text x="112" y="80" fill="#FDE68A" font-size="8" text-anchor="middle" font-weight="bold">② RF1A</text>
-          <circle cx="164" cy="54" r="12" fill="#0F172A" stroke="#94A3B8" stroke-width="1.8"/>
-          <circle cx="164" cy="54" r="4" fill="#94A3B8"/>
-          <text x="164" y="80" fill="#CBD5E1" font-size="8" text-anchor="middle">RF2A</text>
-          <text x="206" y="58" fill="#64748B" font-size="7.5" text-anchor="middle">雙埠 RF</text>
-        </svg>
-        <div style="font-size:0.78rem; color:#475569; font-weight:700; margin-top:4px; text-align:center;">① 左方 LAN 接 PC ｜ ② 正面 ${_esc(rfPortText)} 接 SMA 線</div>
+        <div style="display:flex; flex-direction:column; gap:6px; width:100%; max-width:${isZoom ? '420px' : '270px'}; margin:0 auto;">
+          <div>
+            <div style="font-size:0.74rem; font-weight:900; color:#B45309; margin-bottom:2px; text-align:left;">▶ 前面板：RF1A ~ RF4B 接頭</div>
+            <div style="position:relative; width:100%; background:#FFFFFF; border:1.5px solid #F59E0B; border-radius:6px; overflow:hidden;">
+              <img src="/images/InstIQApiA.png" alt="LitePoint ${_esc(selectedName)} 前面板" style="width:100%; display:block; object-fit:contain;">
+              <span title="② 前面板 RF1A（Port 1）：接橘色高頻 SMA 線往待測板天線" style="position:absolute; left:30.2%; top:46.5%; transform:translate(-50%,-50%); width:${isZoom ? '25px' : '19px'}; height:${isZoom ? '25px' : '19px'}; border-radius:999px; background:rgba(217,119,6,0.92); color:#FFFFFF; font-size:${isZoom ? '12px' : '10px'}; font-weight:900; display:flex; align-items:center; justify-content:center; border:2px solid #FFFFFF; box-shadow:0 0 0 2px #D97706; cursor:help;">②</span>
+              <span title="RF2A（第2埠/多槽用）" style="position:absolute; left:43.4%; top:46.5%; transform:translate(-50%,-50%); width:${isZoom ? '20px' : '15px'}; height:${isZoom ? '20px' : '15px'}; border-radius:999px; background:rgba(100,116,139,0.75); color:#FFFFFF; font-size:9px; font-weight:900; display:flex; align-items:center; justify-content:center; border:1.5px dashed #FFFFFF; cursor:help;">2A</span>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:0.74rem; font-weight:900; color:#1D4ED8; margin-bottom:2px; text-align:left;">▶ 後面板：Ethernet LAN 控制孔</div>
+            <div style="position:relative; width:100%; background:#FFFFFF; border:1.5px solid #3B82F6; border-radius:6px; overflow:hidden;">
+              <img src="/images/IQxelM_Back.png" alt="LitePoint ${_esc(selectedName)} 後面板" style="width:100%; display:block; object-fit:contain;">
+              <span title="① 後面板 Ethernet LAN 孔：接藍色網路線連回 PC (192.168.100.254)" style="position:absolute; left:42.2%; top:53.5%; transform:translate(-50%,-50%); width:${isZoom ? '25px' : '19px'}; height:${isZoom ? '25px' : '19px'}; border-radius:999px; background:rgba(37,99,235,0.92); color:#FFFFFF; font-size:${isZoom ? '12px' : '10px'}; font-weight:900; display:flex; align-items:center; justify-content:center; border:2px solid #FFFFFF; box-shadow:0 0 0 2px #2563EB; cursor:help;">①</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:4px; font-size:0.77rem; font-weight:800;">
+          <span style="color:#1D4ED8;">① 後面板 Ethernet 孔</span>
+          <span style="color:#B45309;">② 前面板 ${_esc(rfPortText)}</span>
+        </div>
       `;
 
     const explainText = dir === 'tx'

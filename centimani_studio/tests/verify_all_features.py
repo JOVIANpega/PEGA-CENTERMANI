@@ -4882,6 +4882,22 @@ def run_all_verifications():
                           "v0.8.142 MT8870A 產出含正確 InstAnritsu/Settings + DUTs TCP LAN 連線與 Global.ini 參數且 0 Error 通過",
                           f"mt={mt_meta_out.get('Settings')}, has_lan={has_lan_conn}, errs={v142_ar.get('errors')}")
 
+                    # [v0.8.143] LitePoint IQxel-M 前後面板實機接線圖、Mini-Circuits FCPM-6000RC 廠牌修正、與「⚙️ 系統與環境設定」移至「📖 語法小抄」隔壁
+                    iq_f_sz = os.path.getsize(os.path.join(PROJECT_ROOT, "IMAGES", "InstIQApiA.png"))
+                    iq_b_sz = os.path.getsize(os.path.join(PROJECT_ROOT, "IMAGES", "IQxelM_Back.png"))
+                    fc_sz = os.path.getsize(os.path.join(PROJECT_ROOT, "IMAGES", "FC6000-1.png"))
+                    idx_143 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "index.html"), "r", encoding="utf-8").read()
+                    pos_qa_143 = idx_143.find('id="topBtnQaCheatsheet"')
+                    pos_set_143 = idx_143.find('id="btnHomeSettings"')
+                    check(iq_f_sz > 100000 and iq_b_sz > 100000 and fc_sz > 20000
+                          and "/images/InstIQApiA.png" in rf_wiring_slice
+                          and "/images/IQxelM_Back.png" in rf_wiring_slice
+                          and 0 < pos_qa_143 < pos_set_143
+                          and (pos_set_143 - pos_qa_143) < 420
+                          and idx_143.count('id="btnHomeSettings"') == 1,
+                          "v0.8.143 IQxel-M 前後面板實機接孔圖 + FC6000 Mini-Circuits 圖卡 + 系統設定移至語法小抄隔壁檢查通過",
+                          f"iqF={iq_f_sz}, iqB={iq_b_sz}, gap={pos_set_143 - pos_qa_143}")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
