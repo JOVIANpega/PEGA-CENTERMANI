@@ -328,6 +328,14 @@
       sk.dut_conn = 'UART';
       sk.dut_query_cmd = 'mfg wifi get-country-code';
       sk.dut_prefix_kw = 'countrycodeis';
+    } else if (reasonKey === 'robot_skip') {
+      sk.title_name = 'Check Robot Skip Gate';
+      sk.source_mode = 'ROBOT_SKIP';
+      sk.result_var = 'FStatusreturn';
+      sk.compare_mode = 'SKIP_GATE';
+      sk.skip_keyword = 'Skip';
+      sk.robot_query_enabled = true;
+      sk.offline_wrap = false;
     } else if (reasonKey === 'custom') {
       sk.compare_mode = 'BRANCH_RULES';
     }
@@ -383,7 +391,9 @@
     const isInline = !!(TSW.inlineHost && document.body.contains(TSW.inlineHost));
     const statusText = sk.compare_mode === 'DUT_COMPARE'
       ? `國別 / 一對一比對 (${sk.source_mode} ${sk.cust_field || ''})`
-      : `已設定 ${skuCodes.length} 支 SKU · ${guardsCount} 處跳測閘門`;
+      : (sk.compare_mode === 'SKIP_GATE'
+        ? `機械手 / 空槽 Skip 閘門 (${sk.result_var || 'FStatusreturn'} == ${sk.skip_keyword || 'Skip'})`
+        : `已設定 ${skuCodes.length} 支 SKU · ${guardsCount} 處跳測閘門`);
     const statusEl = document.getElementById(isInline ? 'tswInlineStatus' : 'tswFooterStatus');
     if (statusEl) {
       statusEl.textContent = statusText;
@@ -475,6 +485,10 @@
             <div>🌐 區域 / 國別碼不同</div>
             <div style="font-size:0.84rem; font-weight:600; color:#64748B;">SFIS CountryCode vs DUT</div>
           </button>
+          <button type="button" class="tsw-reason-btn ${TSW.reason === 'robot_skip' ? 'active' : ''}" onclick="tswSelectReason('robot_skip')">
+            <div>🤖 空槽 Skip 哨兵閘門</div>
+            <div style="font-size:0.84rem; font-weight:600; color:#64748B;">Robot FStatusreturn == Skip</div>
+          </button>
           <button type="button" class="tsw-reason-btn ${TSW.reason === 'custom' ? 'active' : ''}" onclick="tswSelectReason('custom')">
             <div>✏️ 自由設定</div>
             <div style="font-size:0.84rem; font-weight:600; color:#64748B;">自訂 SFIS 欄位與分支</div>
@@ -490,6 +504,7 @@
                 <option value="ISN_ITEMINFO" ${sk.source_mode === 'ISN_ITEMINFO' ? 'selected' : ''}>ISN_ITEMINFO (工單/料號)</option>
                 <option value="ITEM_CUSTINFO_N" ${sk.source_mode === 'ITEM_CUSTINFO_N' ? 'selected' : ''}>ITEM_CUSTINFO_N (客製欄位)</option>
                 <option value="ISN_BASEINFO" ${sk.source_mode === 'ISN_BASEINFO' ? 'selected' : ''}>ISN_BASEINFO (基本欄位 SNE 等)</option>
+                <option value="ROBOT_SKIP" ${sk.source_mode === 'ROBOT_SKIP' ? 'selected' : ''}>Robot FStatusQuery (機械手空槽狀態)</option>
                 <option value="MANUAL_ONLY" ${sk.source_mode === 'MANUAL_ONLY' ? 'selected' : ''}>不連 SFIS (僅用 Global.ini 預設)</option>
               </select>
             </label>
@@ -503,6 +518,7 @@
                 <option value="BRANCH_RULES" ${sk.compare_mode === 'BRANCH_RULES' ? 'selected' : ''}>多 SKU 規格分支</option>
                 <option value="EXTERNAL_TXT" ${sk.compare_mode === 'EXTERNAL_TXT' ? 'selected' : ''}>外部 .txt 名單檔比對</option>
                 <option value="DUT_COMPARE" ${sk.compare_mode === 'DUT_COMPARE' ? 'selected' : ''}>一對一比對 DUT 指令</option>
+                <option value="SKIP_GATE" ${sk.compare_mode === 'SKIP_GATE' ? 'selected' : ''}>空槽 / Skip 哨兵 (:CheckLimit %s)</option>
               </select>
             </label>
             <label style="font-size:0.8rem; font-weight:700;">離線預設 SKU：
@@ -534,10 +550,26 @@
       <!-- 區段 2：極簡 SKU 清單 -->
       <div class="tsw-card">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-          <span style="font-weight:900; color:#0F172A; font-size:0.95rem;">2. SKU 清單與各自規則</span>
-          ${sk.compare_mode !== 'DUT_COMPARE' ? `<button type="button" class="tsw-btn-soft" onclick="TSW_STATE.sku.sku_branches.push({code:'SKU_NEW',label:'新規格',iplas_model:'',expected_hw:'',dut_write_cmd:'',limit_var:'gCurr',limit_type:'%f',dl:'',ul:'',limit_cmd:''}); window.tswNotifySync(); window.tswRerender();">➕ 新增 SKU</button>` : ''}
+          <span style="font-weight:900; color:#0F172A; font-size:0.95rem;">2. ${sk.compare_mode === 'SKIP_GATE' ? '空槽 / Skip 哨兵設定 (CheckLimit %s)' : 'SKU 清單與各自規則'}</span>
+          ${(sk.compare_mode !== 'DUT_COMPARE' && sk.compare_mode !== 'SKIP_GATE') ? `<button type="button" class="tsw-btn-soft" onclick="TSW_STATE.sku.sku_branches.push({code:'SKU_NEW',label:'新規格',iplas_model:'',expected_hw:'',dut_write_cmd:'',limit_var:'gCurr',limit_type:'%f',dl:'',ul:'',limit_cmd:''}); window.tswNotifySync(); window.tswRerender();">➕ 新增 SKU</button>` : ''}
         </div>
-        ${sk.compare_mode === 'DUT_COMPARE' ? `
+        ${sk.compare_mode === 'SKIP_GATE' ? `
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+            <label style="font-size:0.82rem; font-weight:700;">來源變數：
+              <input type="text" value="${_esc(sk.result_var || 'FStatusreturn')}" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;" oninput="TSW_STATE.sku.result_var=this.value.trim(); window.tswNotifySync();">
+            </label>
+            <label style="font-size:0.82rem; font-weight:700;">判定 Skip 關鍵字：
+              <input type="text" value="${_esc(sk.skip_keyword || 'Skip')}" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;" oninput="TSW_STATE.sku.skip_keyword=this.value.trim(); window.tswNotifySync();">
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:800; padding-top:18px; cursor:pointer;">
+              <input type="checkbox" ${sk.robot_query_enabled !== false ? 'checked' : ''} onchange="TSW_STATE.sku.robot_query_enabled=this.checked; window.tswNotifySync();">
+              <span>前置查詢 :Robot.FStatusQuery</span>
+            </label>
+          </div>
+          <div style="margin-top:8px; font-size:0.84rem; color:#475569; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:7px 10px;">
+            生成 <code>:CheckLimit,"*(${_esc(sk.result_var || 'FStatusreturn')})","${_esc(sk.skip_keyword || 'Skip')}","${_esc(sk.skip_keyword || 'Skip')}","%s"</code>（符合時設定 <code>$gSlotSkip=1</code> 並乾淨匯流跳過，不誤判 FAIL）。
+          </div>
+        ` : sk.compare_mode === 'DUT_COMPARE' ? `
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
             <label style="font-size:0.82rem; font-weight:700;">DUT 讀取指令：
               <input type="text" value="${_esc(sk.dut_query_cmd)}" class="mono" style="width:100%; margin-top:3px; padding:5px 7px; border:1px solid #94A3B8; border-radius:5px; box-sizing:border-box;" oninput="TSW_STATE.sku.dut_query_cmd=this.value; window.tswNotifySync();">

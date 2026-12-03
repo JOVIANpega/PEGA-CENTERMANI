@@ -4705,6 +4705,65 @@ def run_all_verifications():
                           and "智慧左右靠邊 A3 2.5D 漫畫泡泡" in ag_135,
                           "v0.8.135 積木泡泡緊湊 fit-content、三大功能內頁提示完整化與雙規範歸檔檢查通過")
 
+                    # [v0.8.136] Peter SCRIPT 對齊全量升級 (P0: FC6000 Sub-G/RST MainDevice/PSS1503-PS2005 MSCurr,5; P1: MT7682+XelM8/SubG/AutLabs/Robot/CamPEGA/批次Rini/ImageWait/Hex補數/SkipGate)
+                    with open(os.path.join(STUDIO_DIR, "web", "js", "template_sku_wizard.js"), "r", encoding="utf-8") as f_tsw136:
+                        tsw_136 = f_tsw136.read()
+                    res_136_p01 = post_json("/api/generate_new_standalone", {
+                        "project_name": "PETER_136_MAIN",
+                        "station_name": "RF_ACOUSTIC",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "run_syntax_check": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": "", "isn_pattern": ""},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "PETER_136_MAIN", "station": "RF_ACOUSTIC", "dut_count": 1}},
+                            {"kind": "isn", "config": {"enable_scan": True, "barcode_name": "QRISN", "isn_len": "", "isn_pattern": "", "string_scan_enabled": True, "string_scan_fmt": "-%en-%en-%en", "string_scan_ref": "$gL1;$gL2;$gL3;"}},
+                            {"kind": "prompt_box", "config": {"prompt_mode": "image_wait", "title": "Show Loadimage", "img_file": "Loimage.gif", "pair_close": True, "delay_ms": "500"}},
+                            {"kind": "multi_sku", "config": {"sku_wizard": {"enabled": True, "source_mode": "ROBOT_SKIP", "compare_mode": "SKIP_GATE", "result_var": "FStatusreturn", "skip_keyword": "Skip", "robot_query_enabled": True, "offline_wrap": False}}},
+                            {"kind": "inst", "config": {"inst_mode": "catalog", "inst_name": "FC6000", "title_name": "Sub-G Freq Check", "fc_mode": "fcrg", "dl_val": "433.4200", "ul_val": "434.4200"}},
+                            {"kind": "inst", "config": {"inst_mode": "catalog", "inst_name": "RST", "rst_driver_mode": "main", "title_name": "Acoustic SPK SPL", "ts_phase": "SPK", "return_item": "Freqresp -SPK-in1,0", "ret_var": "TS_Result", "dl_val": "50.0", "ul_val": "105.0"}},
+                            {"kind": "inst", "config": {"inst_mode": "catalog", "inst_name": "PS2005-1", "title_name": "PS2005 Sample5", "pwr_action": "mcurr", "pwr_volt": "5", "pwr_curr": "4", "pwr_sample_cnt": "5", "dl_val": "0.15", "ul_val": "1.5"}},
+                            {"kind": "inst", "config": {"inst_mode": "rf", "rf_engine": "mt7682_xelm8", "inst_name": "XelM8-A", "title_name": "MT7682 RF Test", "include_tx_cal": True, "include_tx_pl": True, "use_slot_switch": True, "tx_tests": [{"channel": "7", "rate": "11ag_54", "tag": "Mid_OFDM-54", "target_pwr": "19", "pwr_min": "17", "pwr_max": "21", "evm_max": "-25"}], "rx_tests": [{"channel": "1", "rate": "11ag_54", "tag": "CH1_OFDM-54", "rx_level": "-75", "rx_min_ok": "900"}]}},
+                            {"kind": "ext_file", "config": {"file_mode": "rini", "title": "Read FConfig", "file_path": ".\\System\\FConfig.ini", "rini_batch": [{"section": "FIXTURE_IN", "key": "DUT", "var_name": "FIXTURE_IN"}, {"section": "FIXTURE_OUT", "key": "DUT", "var_name": "FIXTURE_OUT"}]}},
+                            {"kind": "math_opr", "config": {"opr_mode": "hex_signed_16", "title": "Air Pressure Signed", "var_name": "ch1_p_D", "src_expr": "*(ch1pek)", "sign_var": "ch1First", "dec_var": "ch1p", "scale_div": "1000", "neg_offset": "65.536"}},
+                            {"kind": "subdev_finalgo", "config": {"wrap_uart": True}},
+                            {"kind": "dll_call", "config": {"dll_mode": "autlabs", "al_action": "init", "title": "AL Init"}},
+                            {"kind": "dll_call", "config": {"dll_mode": "campega", "cam_action": "SFR", "title": "Optical SFR"}},
+                            {"kind": "dll_call", "config": {"dll_mode": "utility", "util_action": "chk_dt", "chk_proj": "Olympus", "chk_key": "M8_Path", "dl": "0", "ul": "2", "title": "Check Pathloss DT"}},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_98_99", "include_autlabs": True, "include_robot": True}},
+                        ],
+                    })
+                    v136_ws = _parse_v50(res_136_p01["excel_path"])
+                    v136_st = v136_ws.get("stations", {}).get("RF_ACOUSTIC") or []
+                    v136_sends = [str(r.get("Send") or "") for r in v136_st]
+                    v136_insts = {str(r.get("Name") or ""): r for r in (v136_ws.get("instruments") or [])}
+                    v136_ar = res_136_p01.get("audit_report") or {}
+                    check(res_136_p01.get("status") == "ok"
+                          and v136_ar.get("error_count") == 0
+                          and ":Dev.rFRPW" in v136_sends and not any(":Dev.ReadFlow" in s for s in v136_sends)
+                          and ":Dev.ReturnData,\"Freqresp -SPK-in1,0\"" in v136_sends
+                          and ':Func.ChkFileExit,"*$(exePath)\\ReturnData.txt","10000"' in v136_sends
+                          and str((v136_insts.get("RST") or {}).get("Sub") or "") == ""
+                          and ":Dev.MSCurr,5" in v136_sends
+                          and all(m in (v136_ws.get("marcos") or {}) for m in ("TX-Cal", "TX", "RX", "TX-PL"))
+                          and ':ShowImageMessage,"Loimage.gif","0"' in v136_sends and ":CloseMessage" in v136_sends
+                          and ':Utility.StringScan,"*(QRISN)","-%en-%en-%en"' in v136_sends
+                          and ':CheckLimit,"*(FStatusreturn)","Skip","Skip","%s"' in v136_sends
+                          and ':Utility.Rini,".\\System\\FConfig.ini","FIXTURE_IN","DUT"' in v136_sends
+                          and ':Utility.Rini,".\\System\\FConfig.ini","FIXTURE_OUT","DUT"' in v136_sends
+                          and ':SetOprVal,"ch1_p_D","*(ch1p) / 1000 - 65.536"' in v136_sends
+                          and ":sDev.OpenUart" in v136_sends and ":sDev.CloseUart" in v136_sends
+                          and any(":autLabs.Load" in s for s in v136_sends) and any(":autLabs.UnLoad" in s for s in v136_sends)
+                          and any(":CamPEGA.SFR" in s for s in v136_sends)
+                          and any(':Utility.ChkDT,"Olympus","M8_Path"' in s for s in v136_sends)
+                          and any(":Robot.TestPass" in s for s in v136_sends) and any(":Robot.TestFail" in s for s in v136_sends)
+                          and "mt7682_xelm8" in cb_107 and "hex_signed_16" in cb_107 and "bbApplyFConfigPreset" in cb_107
+                          and "SKIP_GATE" in tsw_136 and "robot_skip" in tsw_136,
+                          "v0.8.136 Peter SCRIPT 全量對齊 P0(FC6000 Sub-G/RST MainDevice/MSCurr,5)+P1(MT7682/SkipGate/批次Rini/Hex補數/AutLabs/Robot/CamPEGA) 0 Error 通過",
+                          f"errs={v136_ar.get('errors')}, marcos={list((v136_ws.get('marcos') or {}).keys())}, rst_sub={(v136_insts.get('RST') or {}).get('Sub')}")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

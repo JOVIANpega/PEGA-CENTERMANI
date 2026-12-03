@@ -1442,6 +1442,10 @@ def auto_fix_workspace(workspace, user_choices=None):
             iname_low = str(inst_row.get("Name", "")).strip().lower()
             inst_funcs = [f.strip().upper() for f in str(inst_row.get("Functions", "")).split(",") if f.strip()]
             matched_stations = set(explicit_inst_by_station.get(iname_low, set()))
+            for sh_key, sh_sts in explicit_inst_by_station.items():
+                sh_base = re.sub(r"-\{\d+\}$", "", sh_key)
+                if sh_base != sh_key and (iname_low == sh_base or iname_low.startswith(sh_base + "-")):
+                    matched_stations |= sh_sts
             for fn in inst_funcs:
                 if fn in unswitched_funcs_by_station and fn not in mounted_funcs:
                     matched_stations |= unswitched_funcs_by_station[fn]
@@ -2137,42 +2141,70 @@ def insert_instrument_title_block(workspace, sheet_name, inst_name, title_name, 
                 _row(send=":ReleaseSubDevice", exec_mode="3", desc=f"PC#-#Release SubDevice {inst_name}"),
             ]
     else:
-        block_rows = [
-            _row(phase=phase_row0, title=t_header, inst=inst_col, sw=target_sw_val, send=":ObtainDevice", exec_mode="0" if "LED_TEST" in funcs else "1", desc=f"PC#-#Obtain {inst_name}", tid="BRME027" if "LED_TEST" in funcs else "B7PL025")
-        ]
-        if "LED_TEST" in funcs:
-            w_min = str(dl_val).strip() or "515"
-            w_max = str(ul_val).strip() or "535"
-            block_rows.append(_row(
-                inst="",
-                send=':Dev.CaptureAndRead,"01"',
-                ref="$LED_Wave;\n$LED_Int",
-                val=f"(LED_Wave,%f,{w_min},{w_max});\n(LED_Int,%f,1000,99999)",
-                exec_mode="2:0",
-                desc=f"LED#-#{clean_title} ({w_min}~{w_max}nm)",
-                tid="IOLE015"
-            ))
-        elif "POWERSWITCH" in funcs:
-            block_rows.append(_row(inst="", send=':Dev.SwitchOFF,"1"', exec_mode="1", desc=f"PC#-#{inst_name} Power OFF"))
-            block_rows.append(_row(send=':Delay,"500"', exec_mode="0", desc="PC#-#Wait 500ms"))
-            block_rows.append(_row(inst="", send=':Dev.SwitchON,"1"', exec_mode="1", desc=f"PC#-#{inst_name} Power ON"))
-        elif "E-LOAD" in funcs or "DCLOAD" in funcs:
-            dl = str(dl_val).strip() or "0.0"
-            ul = str(ul_val).strip() or "2.5"
-            block_rows.append(_row(inst="", send=':Dev.E-Load,"1.0"', val=f"(ELOAD_CURR,%f,{dl},{ul})", exec_mode="2:0", desc=f"DUT#-#{clean_title} E-Load"))
-        elif any(k in funcs for k in ("VOLTAGE", "DC", "DMM", "DAQ", "PMETER")):
-            dl = str(dl_val).strip() or "0.0"
-            ul = str(ul_val).strip() or "5.0"
-            key_base = clean_title.replace(",", "_")
-            block_rows.append(_row(inst="", send=':Dev.Measure,"1"', val=f"({key_base}_CH1,%f,{dl},{ul})", exec_mode="2:0", desc=f"DUT#-#{clean_title} Ch1 ({dl}~{ul})"))
-            block_rows.append(_row(inst="", send=':Dev.Measure,"2"', val=f"({key_base}_CH2,%f,{dl},{ul})", exec_mode="2:0", desc=f"DUT#-#{clean_title} Ch2 ({dl}~{ul})"))
+        low_in = inst_name.lower()
+        if low_in == "rst":
+            workspace.setdefault("global_ini", {}).setdefault("Scripts", {}).setdefault("TS_Phase", "SPK")
+            workspace.setdefault("global_ini", {}).setdefault("Scripts", {}).setdefault("exePath", ".")
+            dl = str(dl_val).strip()
+            ul = str(ul_val).strip()
+            ret_val_expr = f"(TS_Result,%f,{dl},{ul});" if (dl or ul) else ""
+            block_rows = [
+                _row(phase=phase_row0, title=t_header, inst="RST", sw="RST", send=":ObtainDevice", exec_mode="0", desc=f"PC#-#Obtain {inst_name}", tid="B7PL025"),
+                {**_row(inst="", send=':Dev.SN_Number,"*(ISN)"', exec_mode="0", desc="PC#-#TrustSystem SN_Number", tid="ADOT009"), "Reply": "1"},
+                {**_row(inst="", send=':Dev.Goto,"*$(TS_Phase),2000"', exec_mode="0", desc=f"TS#-#TrustSystem Goto ({clean_title})", tid="ADOT009"), "Reply": "1"},
+                {**_row(inst="", send=':Dev.TSCommand,"Start,5000"', exec_mode="0", desc="TS#-#Start TrustSystem", tid="ADOT009"), "Reply": "1"},
+                {**_row(inst="", send=':Func.ChkFileExit,"*$(exePath)\\ReturnData.txt","10000"', exec_mode="1", desc="TS#-#Check ReturnData.txt", tid="B7PL025"), "Reply": "0"},
+                {**_row(inst="", send=':Dev.TSEnd,"10000"', exec_mode="0", desc="TS#-#Check TrustSystem Test End", tid="ADOT009"), "Reply": "1"},
+                {**_row(inst="", send=':Dev.ReturnData,"Freqresp -SPK-in1,0"', ref="$TS_Result", val=ret_val_expr, exec_mode="1", desc="TS#-#Read TrustSystem ReturnData", tid="IOSP126"), "Reply": "1"},
+                _row(inst="", send=":ReleaseDevice", exec_mode="3", desc=f"PC#-#Release {inst_name}", tid="B7PL025"),
+            ]
+        elif low_in.startswith("fc6000"):
+            dl = str(dl_val).strip() or "433.4200"
+            ul = str(ul_val).strip() or "434.4200"
+            block_rows = [
+                _row(phase=phase_row0, title=t_header, inst="FcRG", sw=target_sw_val, send=":ObtainDevice", exec_mode="1", desc=f"PC#-#Obtain {inst_name}", tid="B7PL025"),
+                _row(inst="", send=":Dev.GSN", ref="$fcSN", exec_mode="1", desc="RF#-#Get FC6000 SN", tid="B7PL025"),
+                _row(inst="", send=':Dev.CHECK,"FCPM-6000RC,1,500"', exec_mode="1", desc="RF#-#Check FC6000 Ready", tid="B7PL025"),
+                _row(inst="", send=":Dev.rFRPW", ref="$sg_Freq;\n$sg_PWR;", val=f"(sg_Freq,%f,{dl},{ul});\n(sg_PWR,%f,-20,20);", exec_mode="2:1", desc=f"RF#-#Sub-G Freq & Power ({dl}~{ul})", tid="WFOT036"),
+                _row(inst="", send=":ReleaseDevice", exec_mode="3", desc=f"PC#-#Release {inst_name}", tid="B7PL025"),
+            ]
         else:
-            val_str = f"({clean_title.replace(',', '_')},%f,{dl_val},{ul_val})" if (dl_val or ul_val) else ""
-            block_rows.append(_row(inst="", send=f':Dev.Run,""', val=val_str, exec_mode="2:0", desc=f"DUT#-#{clean_title}"))
+            block_rows = [
+                _row(phase=phase_row0, title=t_header, inst=inst_col, sw=target_sw_val, send=":ObtainDevice", exec_mode="0" if "LED_TEST" in funcs else "1", desc=f"PC#-#Obtain {inst_name}", tid="BRME027" if "LED_TEST" in funcs else "B7PL025")
+            ]
+            if "LED_TEST" in funcs:
+                w_min = str(dl_val).strip() or "515"
+                w_max = str(ul_val).strip() or "535"
+                block_rows.append(_row(
+                    inst="",
+                    send=':Dev.CaptureAndRead,"01"',
+                    ref="$LED_Wave;\n$LED_Int",
+                    val=f"(LED_Wave,%f,{w_min},{w_max});\n(LED_Int,%f,1000,99999)",
+                    exec_mode="2:0",
+                    desc=f"LED#-#{clean_title} ({w_min}~{w_max}nm)",
+                    tid="IOLE015"
+                ))
+            elif "POWERSWITCH" in funcs:
+                block_rows.append(_row(inst="", send=':Dev.SwitchOFF,"1"', exec_mode="1", desc=f"PC#-#{inst_name} Power OFF"))
+                block_rows.append(_row(send=':Delay,"500"', exec_mode="0", desc="PC#-#Wait 500ms"))
+                block_rows.append(_row(inst="", send=':Dev.SwitchON,"1"', exec_mode="1", desc=f"PC#-#{inst_name} Power ON"))
+            elif "E-LOAD" in funcs or "DCLOAD" in funcs:
+                dl = str(dl_val).strip() or "0.0"
+                ul = str(ul_val).strip() or "2.5"
+                block_rows.append(_row(inst="", send=':Dev.E-Load,"1.0"', val=f"(ELOAD_CURR,%f,{dl},{ul})", exec_mode="2:0", desc=f"DUT#-#{clean_title} E-Load"))
+            elif any(k in funcs for k in ("VOLTAGE", "DC", "DMM", "DAQ", "PMETER")):
+                dl = str(dl_val).strip() or "0.0"
+                ul = str(ul_val).strip() or "5.0"
+                key_base = clean_title.replace(",", "_")
+                block_rows.append(_row(inst="", send=':Dev.Measure,"1"', val=f"({key_base}_CH1,%f,{dl},{ul})", exec_mode="2:0", desc=f"DUT#-#{clean_title} Ch1 ({dl}~{ul})"))
+                block_rows.append(_row(inst="", send=':Dev.Measure,"2"', val=f"({key_base}_CH2,%f,{dl},{ul})", exec_mode="2:0", desc=f"DUT#-#{clean_title} Ch2 ({dl}~{ul})"))
+            else:
+                val_str = f"({clean_title.replace(',', '_')},%f,{dl_val},{ul_val})" if (dl_val or ul_val) else ""
+                block_rows.append(_row(inst="", send=f':Dev.Run,""', val=val_str, exec_mode="2:0", desc=f"DUT#-#{clean_title}"))
 
-        block_rows.append(
-            _row(inst="", send=":ReleaseDevice", exec_mode="3", desc=f"PC#-#Release {inst_name}", tid="BRME027" if "LED_TEST" in funcs else "B7PL025")
-        )
+            block_rows.append(
+                _row(inst="", send=":ReleaseDevice", exec_mode="3", desc=f"PC#-#Release {inst_name}", tid="BRME027" if "LED_TEST" in funcs else "B7PL025")
+            )
 
     # 5. Insert rows & highlight entire block in _modified_cells
     mods = workspace.setdefault("_modified_cells", [])
@@ -2319,6 +2351,283 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
     for idx, s in enumerate(steps):
         s["Index"] = f"{idx:03d}"
 
+    return len(block_rows)
+
+
+def insert_rf_mt7682_block(workspace, sheet_name, inst_name="XelM8-A", title_name="MT7682 WIFI RF Test", settings_str="", tx_tests=None, rx_tests=None, include_tx_cal=True, include_tx_pl=False, tx_index="21", xta_index="1E", of_data="D5", use_slot_switch=True, after_block_idx=-1):
+    """
+    依 Peter 02. RF (Olympus_TestFlow-RF-20260907.xlsx) 實戰規範，插入 MT7682 + XelM8-A/B 主站呼叫列，
+    並同步補齊 11 欄 Marco 子工作表 (TX-Cal / TX / RX / TX-PL)、DutMT7682.dll 連線與 Global.ini 參數。
+    """
+    from .golden_data import get_golden_mother
+
+    stations = workspace.get("stations", {})
+    if sheet_name not in stations:
+        return 0
+    tx_tests = tx_tests or []
+    rx_tests = rx_tests or []
+    if not tx_tests and not rx_tests and not include_tx_cal:
+        tx_tests = [{"channel": "7", "rate": "11ag_54", "tag": "Mid_OFDM-54", "target_pwr": "19", "pwr_min": "17", "pwr_max": "21", "evm_max": "-25"}]
+
+    steps = stations[sheet_name]
+    catalog = get_golden_mother().get("instruments", [])
+    inst_meta = next((i for i in catalog if i.get("Name") == inst_name), None) or {
+        "Mount": sheet_name, "Name": inst_name, "Sub": "", "ControlDLL": "InstIQApi_A.dll",
+        "Settings": "*$(IQ_IP),4,2,*$(IQapt),20000,XelM8_PathLoss.ini",
+        "Functions": "MeasWIFI,GenWIFI,MeasBT,GenBT,WIFI 5G,WIFI 2.4G,BT,11ah,CW",
+        "Version": "1.0.1.2", "Switch": "", "Desc": "LitePoint XelM8-A RF Tester"
+    }
+    ws_insts = workspace.setdefault("instruments", [])
+    existing = next((i for i in ws_insts if str(i.get("Name", "")).strip() == inst_name), None)
+    if existing:
+        m_list = [x.strip() for x in str(existing.get("Mount", "")).split(",") if x.strip()]
+        if sheet_name not in m_list:
+            m_list.append(sheet_name)
+            existing["Mount"] = ",".join(m_list)
+        if settings_str.strip():
+            existing["Settings"] = settings_str.strip()
+    else:
+        ni = dict(inst_meta)
+        ni["Mount"] = sheet_name
+        if settings_str.strip():
+            ni["Settings"] = settings_str.strip()
+        ws_insts.append(ni)
+
+    # Ensure Global.ini defaults & DUTs Parameter + DutMT7682.dll connection
+    g_set = workspace.setdefault("global_ini", {}).setdefault("Settings", {})
+    g_scr = workspace.setdefault("global_ini", {}).setdefault("Scripts", {})
+    g_set.setdefault("IQ_IP", "192.168.100.254")
+    g_set.setdefault("IQapt", "1")
+    dut_list = workspace.get("duts") or []
+    for slot_idx, dut in enumerate(dut_list, 1):
+        g_set.setdefault(f"PCIP_{slot_idx}", "192.168.1.12")
+        g_set.setdefault(f"IQPort{slot_idx}", "A")
+        g_set.setdefault(f"IQType{slot_idx}", "1")
+        g_set.setdefault(f"IQNum{slot_idx}", str(slot_idx))
+        g_set.setdefault(f"DUT_UR{slot_idx}", f"COM{slot_idx + 3}")
+        g_set.setdefault(f"DUT_MTKUR{slot_idx}", f"COM{slot_idx + 10}")
+        if not str(dut.get("Parameter") or "").strip():
+            dut["Parameter"] = f"*$(PCIP_{slot_idx}),{slot_idx},*$(IQPort{slot_idx}),*$(IQType{slot_idx}),*$(IQNum{slot_idx}),*$(DUT_UR{slot_idx})"
+        conns = [str(dut.get(f"Connection{ci}") or dut.get(f"Connection{ci} (Type,Name,ConnectString)") or dut.get(f"Connection{ci}(Type,Name,ConnectString)") or "") for ci in range(1, 11)]
+        if not any('"MT7682"' in c for c in conns):
+            conn_str = f'"DLL:DutMT7682.dll","MT7682",".\\HQA{slot_idx}\\HQADLL-{slot_idx}.dll,*$(DUT_MTKUR{slot_idx}),921600"'
+            for col_idx in range(1, 11):
+                for key_cand in (f"Connection{col_idx} (Type,Name,ConnectString)", f"Connection{col_idx}(Type,Name,ConnectString)", f"Connection{col_idx}"):
+                    if key_cand in dut and not str(dut.get(key_cand) or "").strip():
+                        dut[key_cand] = conn_str
+                        break
+                else:
+                    continue
+                break
+
+    def _mrow(send="", reply="0", endp="", ref="", val="", em="1", desc="", tid="B7PL025"):
+        return {
+            "Index": "", "Send": send, "Reply": reply, "EndPrompt": endp,
+            "Ref": ref, "Validation": val, "Prompt": "", "Waiting": "",
+            "ExecMode": em, "Description": desc, "TestID": tid,
+        }
+
+    ws_marcos = workspace.setdefault("marcos", {})
+    if include_tx_cal and not ws_marcos.get("TX-Cal"):
+        ws_marcos["TX-Cal"] = [
+            _mrow(':Utility.GenDT,"hh:mm:ss"', "0", ref="$calTime1", em="0", desc="Get Start Time"),
+            _mrow(':SetVal,"$calShift","1.2"', "0", em="0", desc="Set Calibration Shift"),
+            _mrow(':MT7682.StopTx', "0", em="3", desc="Stop Tx"),
+            _mrow(':MT7682.StartTx,"{1}","{2}","1","{3}","*(XtaIndex)","{10}"', "0", em="1", desc="{0}_Start Tx", tid="WFOT021"),
+            _mrow(':MT7682.WriteEpaElnaToFW,"1","1"', "0", em="1", desc="Set EpaElna"),
+            _mrow(':ObtainDevice', "0", em="0", desc="Obtain Device"),
+            _mrow(':Dev.MeasWIFI,"1","{1}","{2}","{4}","0",""', "0", ref="Power;\nFreqErrPPM;\nEVM;\nSpectrum;", em="2:2", desc="{0}_Measure Cal", tid="WFTX002"),
+            _mrow(':Delay,"500"', "0", em="0", desc="Stabilize"),
+            _mrow(':CheckLimit,"*(Power)","{8}","{9}","%f"', "0", em="4:13,9", desc="PC#-#Check {0}_CalPower", tid="WFOT029"),
+            _mrow(':MT7682.CalcOffsetPWR,"*(Power)","{4}","*(calShift)"', "0", ref="$ofPWR;\n$txIndex", val="(txIndex,%d,16,26);", em="1", desc="Calc Offset PWR", tid="WFOT029"),
+            _mrow(':MT7682.WritefuseKPWR,"*(ofPWR)","*(OfData)"', "0", em="1", desc="Write eFuse KPWR", tid="WFOT029"),
+            _mrow(':Dev.MeasWIFI,"1","{1}","{2}","{4}","0",""', "0", ref="Power;\nFreqErrPPM;\nEVM;\nSpectrum;", em="2:9", desc="{0}_Verify Cal", tid="WFTX002"),
+            _mrow(':SetVal,"CalVlaue","*(Power)"', "0", val="(CalVlaue,%f,{8},{9});", em="2:9", desc="Verify Target Narrow Limit", tid="WFTX067"),
+            _mrow(':ReleaseDevice', "0", em="3", desc="Release Device"),
+        ]
+    if not ws_marcos.get("TX"):
+        ws_marcos["TX"] = [
+            _mrow(':MT7682.StopTx', "0", em="3", desc="Stop Tx"),
+            _mrow(':MT7682.StartTx,"{1}","{2}","1","{3}","*(XtaIndex)","{9}"', "0", em="1", desc="{0}_Start Tx Packet", tid="WFOT021"),
+            _mrow(':MT7682.WriteEpaElnaToFW,"1","1"', "0", em="1", desc="Set EpaElna"),
+            _mrow(':ObtainDevice', "0", em="0", desc="Obtain Device"),
+            _mrow(':Delay,"200"', "0", em="0", desc="Delay"),
+            _mrow(':Dev.MeasWIFI,"1","{1}","{2}","{4}","0",""', "0", ref="Power;\nFreqErrPPM;\nEVM;\nSpectrum;", em="2:1", desc="{0}_GetValue", tid="WFTX002"),
+            _mrow(':SetVal,"{0}_Power","*(Power)"', "0", val="({0}_Power,%f,{5},{6});", em="0", desc="{0}_Power", tid="WFTX067"),
+            _mrow(':SetVal,"{0}_FreqErr","*(FreqErrPPM)"', "0", val="({0}_FreqErr,%f,-25,25);", em="0", desc="{0}_FreqErr", tid="WFTX067"),
+            _mrow(':SetVal,"{0}_EVM","*(EVM)"', "0", val="({0}_EVM,%f,-50,{7});", em="0", desc="{0}_EVM", tid="WFTX067"),
+            _mrow(':SetVal,"{0}_Spectrum","*(Spectrum)"', "0", val="({0}_Spectrum,%s,PASS,);", em="0", desc="{0}_Spectrum", tid="WFTX067"),
+            _mrow(':ReleaseDevice', "0", em="3", desc="Release Device"),
+        ]
+    if rx_tests and not ws_marcos.get("RX"):
+        ws_marcos["RX"] = [
+            _mrow(':MT7682.StartRx,"{1}","{2}"', "0", em="1", desc="{0}_Start Rx", tid="WFRX001"),
+            _mrow(':ObtainDevice', "0", em="0", desc="Obtain Device"),
+            _mrow(':Dev.GenWIFI,"1","{1}","{2}","{3}","{5}","0"', "0", em="1", desc="{0}_Gen Packet", tid="WFRX001"),
+            _mrow(':ReleaseDevice', "0", em="3", desc="Release Device"),
+            _mrow(':Delay,"500"', "0", em="0", desc="Delay"),
+            _mrow(':MT7682.GetRxOK,"{5}"', "0", ref="{0}_RX", val="({0}_RX,%d,{4},{5});", em="1", desc="{0}_Check Rx OK", tid="WFRX001"),
+            _mrow(':MT7682.StopRx', "0", em="3", desc="Stop Rx"),
+        ]
+    if include_tx_pl and not ws_marcos.get("TX-PL"):
+        ws_marcos["TX-PL"] = [
+            _mrow(':ObtainDevice', "0", em="0", desc="Obtain Device"),
+            _mrow(':MT7682.StopTx', "0", em="3", desc="Stop Tx"),
+            _mrow(':MT7682.StartTx,"{1}","{2}","1","{3}","*(XtaIndex)","{8}"', "0", em="1", desc="{0}_Start Tx", tid="WFOT021"),
+            _mrow(':Dev.MeasWIFI,"1","{1}","{2}","{4}","0",""', "0", ref="Power;\nFreqErrPPM;\nEVM;\nSpectrum;", em="2:1", desc="{0}_Measure", tid="WFTX002"),
+            _mrow(':ReleaseDevice', "0", em="3", desc="Release Device"),
+            _mrow(':Utility.Rini,".\\Device\\{10}","{11}","{9}"', "0", ref="pl-{9};", em="0", desc="Read {9} PathLoss", tid="IOCD041"),
+            _mrow(':SetOprVal,"pwrval","{4} - *(Power) + *(pl-{9})"', "0", em="0", desc="Compute {9} PathLoss", tid="IOCD041"),
+            _mrow(':Utility.Wini,".\\Device\\{10}","{11}","{9}","*(pwrval)"', "0", em="0", desc="Write {9} PathLoss", tid="IOCD041"),
+        ]
+    for m_rows in ws_marcos.values():
+        if isinstance(m_rows, list):
+            for mi, mr in enumerate(m_rows):
+                if isinstance(mr, dict):
+                    mr["Index"] = f"{mi:02d}"
+
+    used_p = {int(str(s.get("Phase", "")).strip()) for s in steps if str(s.get("Phase", "")).strip().isdigit() and 1 <= int(str(s.get("Phase", "")).strip()) <= 96}
+    next_p = 1
+    while next_p in used_p and next_p <= 96:
+        next_p += 1
+
+    blocks = _build_title_blocks(steps)
+    p97_idx = next((idx for idx, s in enumerate(steps) if str(s.get("Phase", "")).strip().split(":")[0].strip() in ("97", "98", "99")), len(steps))
+    insert_idx = min(blocks[after_block_idx]["steps"][-1]["global_idx"] + 1, p97_idx) if (0 <= after_block_idx < len(blocks)) else p97_idx
+
+    inst_base = re.sub(r"-(A|B|\d+)$", "", inst_name, flags=re.I) or "XelM8"
+    sw_expr = f'{inst_base}-{{2}},"1:{{3}}-{{4}}"' if use_slot_switch else inst_name
+
+    block_rows = [
+        {"Index": "", "Phase": str(next_p), "Title": "0,Set TX Index", "Marco": "", "Instrument": "WIFI 2.4G", "Switch": sw_expr, "Send": f':SetVal,"$txIndex","{tx_index}"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "PC#-#Set Power Index", "TestID": "B7PL025"},
+        {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": f':SetVal,"$XtaIndex","{xta_index}"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "PC#-#Set Xtal Index", "TestID": "B7PL025"},
+        {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": f':SetVal,"$OfData","{of_data}"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "PC#-#Set OffsetData", "TestID": "B7PL025"},
+    ]
+    if include_tx_cal:
+        c0 = tx_tests[0] if tx_tests else {}
+        ch = str(c0.get("channel") or "7").strip()
+        rt = str(c0.get("rate") or "11ag_54").strip()
+        tg = str(c0.get("tag") or "Mid_OFDM-54").strip()
+        tp = str(c0.get("target_pwr") or "19").strip()
+        pmin = str(c0.get("pwr_min") or "17").strip()
+        pmax = str(c0.get("pwr_max") or "21").strip()
+        emax = str(c0.get("evm_max") or "-25").strip()
+        block_rows.append({
+            "Index": "", "Phase": "", "Title": f"0,{tg} Tx Cal,3", "Marco": "TX-Cal",
+            "Instrument": "", "Switch": "",
+            "Send": f"{tg},{rt},{ch},*(txIndex),{tp},{pmin},{pmax},{emax},18,20,500",
+            "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "",
+            "ExecMode": "1", "Description": "WiFi TX Cal", "TestID": ""
+        })
+    for t in tx_tests:
+        ch = str(t.get("channel") or "1").strip()
+        rt = str(t.get("rate") or "11ag_54").strip()
+        tg = str(t.get("tag") or f"CH{ch}_{rt}").strip()
+        tp = str(t.get("target_pwr") or "19").strip()
+        pmin = str(t.get("pwr_min") or "17").strip()
+        pmax = str(t.get("pwr_max") or "21").strip()
+        emax = str(t.get("evm_max") or "-25").strip()
+        block_rows.append({
+            "Index": "", "Phase": "", "Title": f"0,{tg} Tx Test,3", "Marco": "TX",
+            "Instrument": "", "Switch": "",
+            "Send": f"{tg},{rt},{ch},*(txIndex),{tp},{pmin},{pmax},{emax},500",
+            "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "",
+            "ExecMode": "1", "Description": "WiFi TX", "TestID": ""
+        })
+    for r in rx_tests:
+        ch = str(r.get("channel") or "1").strip()
+        rt = str(r.get("rate") or "11ag_54").strip()
+        tg = str(r.get("tag") or f"CH{ch}_{rt}").strip()
+        rlvl = str(r.get("rx_level") or "-75").strip()
+        pk_dl = str(r.get("rx_min_ok") or "900").strip()
+        block_rows.append({
+            "Index": "", "Phase": "", "Title": f"0,{tg} Rx Test,3", "Marco": "RX",
+            "Instrument": "", "Switch": "",
+            "Send": f"{tg},{rt},{ch},{rlvl},{pk_dl},1000",
+            "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "",
+            "ExecMode": "1", "Description": "Start Rx", "TestID": ""
+        })
+    block_rows.append({
+        "Index": "", "Phase": "", "Title": "0,StopTx", "Marco": "",
+        "Instrument": "", "Switch": "", "Send": ":MT7682.StopTx",
+        "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "",
+        "ExecMode": "3", "Description": "Stop Tx", "TestID": "B7PL025"
+    })
+
+    mods = workspace.setdefault("_modified_cells", [])
+    note_txt = f"透過 {inst_name} (MT7682 + XelM8) RF 人機介面插入"
+    for off, r_dict in enumerate(block_rows):
+        pos = insert_idx + off
+        steps.insert(pos, r_dict)
+        r_num = pos + 2
+        for col_n in ("Phase", "Title", "Marco", "Instrument", "Switch", "Send", "ExecMode", "Description", "TestID"):
+            mods.append({"sheet": sheet_name, "row": r_num, "col_name": col_n, "old": "", "new": "INSERTED", "note": note_txt})
+    for idx, s in enumerate(steps):
+        s["Index"] = f"{idx:03d}"
+    return len(block_rows)
+
+
+def insert_rf_subg_block(workspace, sheet_name, inst_name="FC6000", title_name="Sub-G_Cal", freq_dl="433.4200", freq_ul="434.4200", pwr_dl="-20", pwr_ul="20", uart_alias="UART", use_slot_switch=False, after_block_idx=-1):
+    """
+    依 Peter 02. RF (SubG sheet) 實戰規範，插入 FC6000 433MHz Sub-G 頻偏校正 ＋ 功率驗測區塊。
+    """
+    from .golden_data import get_golden_mother
+
+    stations = workspace.get("stations", {})
+    if sheet_name not in stations:
+        return 0
+    steps = stations[sheet_name]
+    catalog = get_golden_mother().get("instruments", [])
+    inst_meta = next((i for i in catalog if i.get("Name") == inst_name), None) or {
+        "Mount": sheet_name, "Name": inst_name, "Sub": "", "ControlDLL": "FCPM6000.dll",
+        "Settings": "FCPM-6000RC,1,500", "Functions": "AirTest,PwrRG,FcRG,rFreq,rPwr,rVol,rFrPw,List,gIP,Rst,CHECK",
+        "Version": "1.0.1.10", "Switch": "", "Desc": "Sub-GHz RF Frequency & Power Meter FC6000 (FCPM6000.dll)"
+    }
+    ws_insts = workspace.setdefault("instruments", [])
+    existing = next((i for i in ws_insts if str(i.get("Name", "")).strip() == inst_name), None)
+    if existing:
+        m_list = [x.strip() for x in str(existing.get("Mount", "")).split(",") if x.strip()]
+        if sheet_name not in m_list:
+            m_list.append(sheet_name)
+            existing["Mount"] = ",".join(m_list)
+    else:
+        ni = dict(inst_meta)
+        ni["Mount"] = sheet_name
+        ws_insts.append(ni)
+
+    used_p = {int(str(s.get("Phase", "")).strip()) for s in steps if str(s.get("Phase", "")).strip().isdigit() and 1 <= int(str(s.get("Phase", "")).strip()) <= 96}
+    next_p = 1
+    while next_p in used_p and next_p <= 96:
+        next_p += 1
+
+    blocks = _build_title_blocks(steps)
+    p97_idx = next((idx for idx, s in enumerate(steps) if str(s.get("Phase", "")).strip().split(":")[0].strip() in ("97", "98", "99")), len(steps))
+    insert_idx = min(blocks[after_block_idx]["steps"][-1]["global_idx"] + 1, p97_idx) if (0 <= after_block_idx < len(blocks)) else p97_idx
+
+    sw_expr = "FC6000-{1}" if use_slot_switch else inst_name
+    block_rows = [
+        {"Index": "", "Phase": str(next_p), "Title": f"0,{title_name},5", "Marco": "", "Instrument": "FcRG", "Switch": sw_expr, "Send": ":ObtainDevice", "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_name}", "TestID": "B7PL025"},
+        {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ":Dev.GSN", "Reply": "0", "EndPrompt": "", "Ref": "$fcSN", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "1", "Description": "RF#-#Get FC6000 SN", "TestID": "B7PL025"},
+        {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": f"{uart_alias}@mfg radio set-offset 0\\n", "Reply": "@PASS", "EndPrompt": "#", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "3000", "ExecMode": "1", "Description": "DUT#-#Reset SubG Offset", "TestID": "WFOT036"},
+        {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ':Dev.CHECK,"FCPM-6000RC,1,500"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "1", "Description": "RF#-#Check FC6000 Before Cal", "TestID": "B7PL025"},
+        {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ":Dev.rFRPW", "Reply": "0", "EndPrompt": "", "Ref": "$sg_Freq1;\n$sg_PWR1;", "Validation": f"(sg_Freq1,%f,{freq_dl},{freq_ul});", "Prompt": "", "Waiting": "", "ExecMode": "2:1", "Description": "RF#-#Measure SubG Freq Before Cal", "TestID": "WFOT036"},
+        {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ':SetOprVal,"$sg_Freq","*(sg_Freq1) * 1000000"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "RF#-#Convert SubG Freq Hz", "TestID": "B7PL025"},
+        {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ':Dev.CHECK,"FCPM-6000RC,1,500"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "1", "Description": "RF#-#Check FC6000 After Cal", "TestID": "B7PL025"},
+        {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ":Dev.rFRPW", "Reply": "0", "EndPrompt": "", "Ref": "$sg_Freq2;\n$sg_PWR;", "Validation": f"(sg_PWR,%f,{pwr_dl},{pwr_ul});\n(sg_Freq2,%f,{freq_dl},{freq_ul});", "Prompt": "", "Waiting": "", "ExecMode": "2:1", "Description": "RF#-#Measure SubG After Cal", "TestID": "WFOT036"},
+        {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ':SetOprVal,"$sg_afFreq","*(sg_Freq2) * 1000000"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "RF#-#Convert SubG After Freq Hz", "TestID": "B7PL025"},
+        {"Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "", "Send": ":ReleaseDevice", "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "3", "Description": f"PC#-#Release {inst_name}", "TestID": "B7PL025"},
+    ]
+
+    mods = workspace.setdefault("_modified_cells", [])
+    note_txt = f"透過 {inst_name} Sub-G RF 人機介面插入"
+    for off, r_dict in enumerate(block_rows):
+        pos = insert_idx + off
+        steps.insert(pos, r_dict)
+        r_num = pos + 2
+        for col_n in ("Phase", "Title", "Instrument", "Switch", "Send", "Ref", "Validation", "ExecMode", "Description", "TestID"):
+            mods.append({"sheet": sheet_name, "row": r_num, "col_name": col_n, "old": "", "new": "INSERTED", "note": note_txt})
+    for idx, s in enumerate(steps):
+        s["Index"] = f"{idx:03d}"
     return len(block_rows)
 
 

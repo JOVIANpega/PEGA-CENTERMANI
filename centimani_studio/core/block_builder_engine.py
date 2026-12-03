@@ -10,6 +10,8 @@ from core.script_doctor import (
     insert_instrument_title_block,
     insert_ni6009_block,
     insert_rf_iqxel_block,
+    insert_rf_mt7682_block,
+    insert_rf_subg_block,
 )
 
 
@@ -355,11 +357,11 @@ def build_workspace_from_sequence(
 
         elif kind == "isn":
             # Applied on top-level ws metadata & DUTs; optionally customize or disable ScanBarcode
+            b_name = str(cfg.get("barcode_name") or "ISN").strip() or "ISN"
             if cfg.get("enable_scan") is False:
                 for dut in (ws.get("duts") or []):
                     dut["ScanBarcode( {Name,Lengh,Pattern} )"] = ""
             elif any(cfg.get(k) is not None for k in ("barcode_name", "barcode_len", "barcode_pattern", "isn_len", "isn_pattern")):
-                b_name = str(cfg.get("barcode_name") or "ISN").strip() or "ISN"
                 raw_len = cfg.get("barcode_len") if cfg.get("barcode_len") is not None else cfg.get("isn_len")
                 raw_pat = cfg.get("barcode_pattern") if cfg.get("barcode_pattern") is not None else cfg.get("isn_pattern")
                 b_len = "" if raw_len is None else str(raw_len).strip()
@@ -367,6 +369,20 @@ def build_workspace_from_sequence(
                 scan_expr = f"{{  {b_name},{b_len},{b_pat}  }}"
                 for dut in (ws.get("duts") or []):
                     dut["ScanBarcode( {Name,Lengh,Pattern} )"] = scan_expr
+            if cfg.get("string_scan_enabled"):
+                scan_fmt = str(cfg.get("string_scan_fmt") or "-%en-%en-%en").strip() or "-%en-%en"
+                scan_ref = str(cfg.get("string_scan_ref") or "$gL1;$gL2;$gL3;").strip() or "$gL1;"
+                steps.append(_step(
+                    phase="0" if not has_phase0 else "",
+                    title="0,GetQRLabel",
+                    send=f':Utility.StringScan,"*({b_name})","{scan_fmt}"',
+                    reply="0",
+                    ref=scan_ref,
+                    exec_mode="1",
+                    description="OP#-#Parse Formatted Barcode / QR Label",
+                    test_id="B7PL025",
+                ))
+                has_phase0 = True
             continue
 
         elif kind == "sfis_route":
@@ -850,6 +866,43 @@ def build_workspace_from_sequence(
                         description=f"OP#-#Confirm ({yes_lbl}/{no_lbl})",
                         test_id="OTFX054",
                     ))
+            elif p_mode == "image_wait":
+                img_f = str(cfg.get("img_file") or "Loimage.gif").strip() or "Loimage.gif"
+                steps.append(_step(
+                    phase=ph,
+                    title=f"0,{title_lbl}",
+                    send=f':ShowImageMessage,"{img_f}","0"',
+                    reply="0",
+                    exec_mode="1",
+                    description=f"PC#-#Show Image ({img_f})",
+                    test_id="B7PL025",
+                ))
+                if bool(cfg.get("pair_close", False)):
+                    wait_ms = str(cfg.get("delay_ms") or "1500").strip() or "1500"
+                    steps.append(_step(
+                        send=f':Delay,"{wait_ms}"',
+                        reply="0",
+                        exec_mode="0",
+                        description="PC#-#Wait Operator View",
+                        test_id="B7PL025",
+                    ))
+                    steps.append(_step(
+                        send=":CloseMessage",
+                        reply="0",
+                        exec_mode="3",
+                        description="PC#-#Close Prompt / Image Message",
+                        test_id="B7PL025",
+                    ))
+            elif p_mode == "close_msg":
+                steps.append(_step(
+                    phase=ph,
+                    title=f"0,{title_lbl}",
+                    send=":CloseMessage",
+                    reply="0",
+                    exec_mode="3",
+                    description="PC#-#Close Prompt / Image Message",
+                    test_id="B7PL025",
+                ))
             else:
                 btn_lbl = str(cfg.get("ok_label") or "好(OK)").strip() or "好(OK)"
                 steps.append(_step(
@@ -1150,6 +1203,21 @@ def build_workspace_from_sequence(
                     reply="0", ref=f"${var_nm};", validation=val_expr,
                     exec_mode="0", description=f"PC#-#MATH {v1} {op} {v2} -> {var_nm}", test_id="B7PL025",
                 ))
+            elif opr_mode == "hex_signed_16":
+                src_hex = str(cfg.get("src_expr") or "*(ch1pek)").strip() or "*(ch1pek)"
+                first_v = _safe_var(cfg.get("sign_var") or "ch1First", "ch1First")
+                dec_v = _safe_var(cfg.get("dec_var") or "ch1p", "ch1p")
+                scale_div = str(cfg.get("scale_div") or "1000").strip() or "1000"
+                sub_offset = str(cfg.get("neg_offset") or "65.536").strip() or "65.536"
+                var_target = f"${var_nm}" if cfg.get("prefix_dollar") else var_nm
+                steps.extend([
+                    _step(phase=ph, title=f"0,{title_lbl}", send=f':Utility.ConVersion,"H2D","{src_hex}"', reply="0", ref=dec_v, exec_mode="2:0", description="PC#-#Convert 16-bit Hex to Dec", test_id="B7PL025"),
+                    _step(send=f':GetVal,"*({first_v})"', reply="", validation=f"({first_v},%s,E,E);", exec_mode="4:3,2", description="PC#-#Check High Nibble E (Neg)", test_id="CACK182"),
+                    _step(send=f':GetVal,"*({first_v})"', reply="", validation=f"({first_v},%s,F,F);", exec_mode="4:3,4", description="PC#-#Check High Nibble F (Neg)", test_id="CACK182"),
+                    _step(send=f':SetOprVal,"{var_target}","*({dec_v}) / {scale_div} - {sub_offset}"', reply="0", exec_mode="4:5,5", description=f"PC#-#Signed Neg Value -> {var_target}", test_id="B7PL025"),
+                    _step(send=f':SetOprVal,"{var_target}","*({dec_v}) / {scale_div}"', reply="0", exec_mode="0", description=f"PC#-#Signed Pos Value -> {var_target}", test_id="B7PL025"),
+                    _step(send=':Delay,"0"', reply="0", validation=val_expr, exec_mode="0", description="PC#-#Signed 16-bit Hex Converge", test_id="B7PL025"),
+                ])
             else:
                 expr = str(cfg.get("expr") or "*(A)-*(B)").strip() or "0"
                 _register_ini_tokens(expr, g_scr, "0")
@@ -1347,18 +1415,36 @@ def build_workspace_from_sequence(
                     test_id="IPPR005",
                 ))
             else:
-                sec_nm = str(cfg.get("section") or "Scripts").strip() or "Scripts"
-                key_nm = str(cfg.get("key") or "TargetKey").strip() or "TargetKey"
-                steps.append(_step(
-                    phase=ph,
-                    title=f"0,Read INI ({key_nm})",
-                    send=f':Utility.Rini,"{fpath}","{sec_nm}","{key_nm}"',
-                    reply="0",
-                    ref=f"${out_v}",
-                    exec_mode="1",
-                    description=f"PC#-#Read INI [{sec_nm}] {key_nm}",
-                    test_id="IPPR005",
-                ))
+                batch_rows = [b for b in (cfg.get("rini_batch") or []) if isinstance(b, dict) and str(b.get("key") or "").strip()]
+                if batch_rows:
+                    b_title = str(cfg.get("title") or "Read INI Batch").strip() or "Read INI Batch"
+                    for bi, br in enumerate(batch_rows):
+                        b_sec = str(br.get("section") or cfg.get("section") or "Scripts").strip() or "Scripts"
+                        b_key = str(br.get("key") or "").strip()
+                        b_var = _safe_var(br.get("var_name") or b_key, "gExtVal")
+                        steps.append(_step(
+                            phase=ph if bi == 0 else "",
+                            title=f"0,{b_title}" if bi == 0 else "",
+                            send=f':Utility.Rini,"{fpath}","{b_sec}","{b_key}"',
+                            reply="0",
+                            ref=f"${b_var}",
+                            exec_mode="1",
+                            description=f"PC#-#Read INI [{b_sec}] {b_key}",
+                            test_id="IPPR005",
+                        ))
+                else:
+                    sec_nm = str(cfg.get("section") or "Scripts").strip() or "Scripts"
+                    key_nm = str(cfg.get("key") or "TargetKey").strip() or "TargetKey"
+                    steps.append(_step(
+                        phase=ph,
+                        title=f"0,Read INI ({key_nm})",
+                        send=f':Utility.Rini,"{fpath}","{sec_nm}","{key_nm}"',
+                        reply="0",
+                        ref=f"${out_v}",
+                        exec_mode="1",
+                        description=f"PC#-#Read INI [{sec_nm}] {key_nm}",
+                        test_id="IPPR005",
+                    ))
 
         elif kind == "set_val":
             vname = _safe_var(cfg.get("var_name") or "gTag", "gTag")
@@ -1400,7 +1486,19 @@ def build_workspace_from_sequence(
                 _ensure_dut_connection(
                     ws, "UART", lambda sl: f'"Uart","UART","*$(DUT_UR{sl}),115200,8,One,None,None,10000,5000"'
                 )
-            _append_standard_block_steps(bid_map[kind], blk_map, wizard_config, ws, steps, next_phase)
+            if kind == "subdev_finalgo" and bool(cfg.get("wrap_uart", False)):
+                pre_len = len(steps)
+                _append_standard_block_steps(bid_map[kind], blk_map, wizard_config, ws, steps, next_phase)
+                sub_slice = steps[pre_len:]
+                send_idx = next((si for si, sr in enumerate(sub_slice) if ":sdev.send" in str(sr.get("Send") or "").lower()), -1)
+                if send_idx >= 0:
+                    sub_slice.insert(send_idx + 1, _step(send=":sDev.CloseUart", reply="0", exec_mode="1", description="PC#-#Close Fixture SubUart", test_id="OTFX082"))
+                    char_m = str(cfg.get("char_mode") or "Hex").strip() or "Hex"
+                    sub_slice.insert(send_idx, _step(send=f':sDev.AddAttribute,"CharMode,{char_m}"', reply="0", exec_mode="1", description=f"PC#-#Set SubUart {char_m}", test_id="OTFX082"))
+                    sub_slice.insert(send_idx, _step(send=":sDev.OpenUart", reply="0", exec_mode="1", description="PC#-#Open Fixture SubUart", test_id="OTFX082"))
+                    steps[pre_len:] = sub_slice
+            else:
+                _append_standard_block_steps(bid_map[kind], blk_map, wizard_config, ws, steps, next_phase)
 
         elif kind == "dll_call":
             dmode = str(cfg.get("dll_mode") or "custom_dll").strip().lower()
@@ -1605,6 +1703,24 @@ def build_workspace_from_sequence(
                         reply="0", ref=f"${out_v}", exec_mode="0",
                         description=f"PC#-#Get Device ID ({kw_c})", test_id="B7PL025",
                     ))
+                elif uact == "chk_dt":
+                    proj_c = str(cfg.get("chk_proj") or "Olympus").strip() or "Olympus"
+                    key_c = str(cfg.get("chk_key") or "M8_Path").strip() or "M8_Path"
+                    dl_d = str(cfg.get("dl") if cfg.get("dl") is not None else "0").strip() or "0"
+                    ul_d = str(cfg.get("ul") if cfg.get("ul") is not None else "2").strip() or "2"
+                    steps.append(_step(
+                        phase=ph, title=f"0,{title_lbl}", send=f':Utility.ChkDT,"{proj_c}","{key_c}"',
+                        reply="0", ref="DiffDay;\nDate;", validation=f"(DiffDay,%f,{dl_d},{ul_d});", exec_mode="1",
+                        description=f"PC#-#Check PathLoss Date ({key_c})", test_id="B7PL025",
+                    ))
+                elif uact == "ex_file":
+                    f_p = str(cfg.get("src_path") or ".\\System\\fw.hex").strip() or ".\\System\\fw.hex"
+                    out_v = _safe_var(cfg.get("var_name") or "rMSG", "rMSG")
+                    steps.append(_step(
+                        phase=ph, title=f"0,{title_lbl}", send=f':Utility.ExFile,"{f_p}"',
+                        reply="0", ref=out_v, exec_mode="1",
+                        description=f"PC#-#Verify File Exists ({f_p})", test_id="IPPR005",
+                    ))
                 else:
                     # gen_dt default
                     dt_fmt = str(cfg.get("dt_fmt") or "yyyyMMddhhmmss").strip() or "yyyyMMddhhmmss"
@@ -1613,6 +1729,68 @@ def build_workspace_from_sequence(
                         phase=ph, title=f"0,{title_lbl}", send=f':Utility.GenDT,"{dt_fmt}"',
                         reply="0", ref=f"${out_v}", exec_mode="0", description="PC#-#Get Current DTS", test_id="NBOT001",
                     ))
+            elif dmode == "autlabs":
+                al_act = str(cfg.get("al_action") or "active").strip().lower()
+                g_scr.setdefault("AULAB", "1")
+                g_set.setdefault("AL_Alias", "Tester1")
+                g_scr.setdefault("PCT", "60000")
+                _ensure_dut_connection(ws, "autLabs", lambda _sl: '"DLL:AutLabs.dll","autLabs","*$(AL_Alias),ON,ON"')
+                if al_act == "init":
+                    steps.extend([
+                        _step(phase=ph, title=f"0,{title_lbl}", send=":SfEnabled", reply="@", ref="gSFIS", exec_mode="0", description="PC#-#Check SFIS status", test_id="B7PL025"),
+                        _step(send=":GetYR", reply="@", ref="currYR", exec_mode="0", description="PC#-#GetYR", test_id="B7PL025"),
+                        _step(send=':autLabs.Load,"*(gSFIS)","*(currYR)","0.9"', reply="0", ref="sRet", exec_mode="*$(AULAB)", description="PC#-#AutLabs Load", test_id="B7PL025"),
+                        _step(send=':autLabs.UnitIn,"*(ISN)","1","*$(PCT)"', reply="0", exec_mode="*$(AULAB)", description="PC#-#AutLabs UnitIn", test_id="B7PL025"),
+                    ])
+                elif al_act == "upload":
+                    up_tag = str(cfg.get("upload_tag") or "Station Image").strip() or "Station Image"
+                    up_path = str(cfg.get("src_path") or ".\\Record\\*(ISN).bmp").strip() or ".\\Record\\*(ISN).bmp"
+                    steps.append(_step(phase=ph, title=f"0,{title_lbl}", send=f':autLabs.Upload,"*(ISN)","1","{up_tag}","{up_path}"', reply="0", exec_mode="*$(AULAB)", description=f"PC#-#AutLabs Upload {up_tag}", test_id="B7PL025"))
+                elif al_act == "teardown":
+                    steps.extend([
+                        _step(phase=ph, title=f"0,{title_lbl}", send=':autLabs.Metric2,"*(ISN)","1","*(#cfName#)","*$(stringUpload)"', reply="0", waiting="20000", exec_mode="*$(AULAB)", description="PC#-#Update Metric Result", test_id="B7PL025"),
+                        _step(send=":autLabs.Idle", reply="0", exec_mode="*$(AULAB)", description="PC#-#AutLabs Idle", test_id="B7PL025"),
+                        _step(send=':autLabs.Log,"*(ISN)","1","","info","PASS"', reply="0", exec_mode="*$(AULAB)", description="PC#-#AutLabs Log", test_id="B7PL025"),
+                        _step(send=':autLabs.UnitOut,"*(ISN)","1","PASS"', reply="0", exec_mode="*$(AULAB)", description="PC#-#AutLabs UnitOut", test_id="B7PL025"),
+                        _step(send=':autLabs.UnLoad,"*(#sfResult#)"', reply="0", exec_mode="*$(AULAB)", description="PC#-#AutLabs Unload", test_id="B7PL025"),
+                    ])
+                else:
+                    al_lbl = str(cfg.get("al_label") or title_lbl or "Step").strip()
+                    steps.append(_step(phase=ph, title=f"0,{title_lbl}", send=f':autLabs.Active,"*(ISN)","1","{al_lbl}"', reply="0", exec_mode="*$(AULAB)", description=f"PC#-#AL {al_lbl}", test_id="B7PL025"))
+            elif dmode == "robot":
+                rb_act = str(cfg.get("rb_action") or "init_query").strip().lower()
+                g_scr.setdefault("FStatusTimeOut", "60000")
+                _ensure_dut_connection(ws, "Robot", lambda sl: f'"DLL:RobotClient.dll","Robot","*$(RobotIP_1),192.168.127.100,20000,*$(SLOTNO_{sl}),10000,0,0"')
+                g_set.setdefault("RobotIP_1", "192.168.127.106")
+                for sl_n in range(1, max(1, len(ws.get("duts") or [])) + 1):
+                    g_set.setdefault(f"SLOTNO_{sl_n}", f"{sl_n:02d}")
+                if rb_act in ("unload_pass", "unload_fail"):
+                    is_p = (rb_act == "unload_pass")
+                    steps.extend([
+                        _step(phase=ph, title=f"1,{title_lbl}", send=":Robot.TestPass" if is_p else ":Robot.TestFail", reply="0", exec_mode="3", description=f"Send {'Pass' if is_p else 'Fail'} to Robot Station", test_id="B7PL025"),
+                        _step(send=':Robot.FOpenQuery,"*$(FStatusTimeOut)"', reply="0", ref="return", exec_mode="3", description="Wait for open fixture from robot", test_id="B7PL025"),
+                        _step(send=':Robot.FOpenOK,"1"', reply="0", ref="return", exec_mode="0", description="Tell robot fixture open", test_id="B7PL025"),
+                        _step(send=':Robot.FStatusQuery,"*$(FStatusTimeOut)"', reply="0", ref="return", exec_mode="0", description="Wait robot query fixture status", test_id="B7PL025"),
+                        _step(send=':Robot.FStatus,"1"', reply="0", ref="return", exec_mode="0", description="Tell robot fixture open-dut in", test_id="B7PL025"),
+                        _step(send=':Robot.Disconnect,"10000"', reply="0", ref="return", exec_mode="3", description="Disconnect to Robot Station", test_id="B7PL025"),
+                    ])
+                else:
+                    steps.append(_step(phase=ph, title=f"0,{title_lbl}", send=':Robot.FStatusQuery,"*$(FStatusTimeOut)"', reply="0", ref="$FStatusreturn", exec_mode="0", description="Wait Robot Query Fixture Status", test_id="B7PL025"))
+            elif dmode == "campega":
+                cam_act = str(cfg.get("cam_action") or "SFR").strip()
+                if cam_act == "smcc_cap":
+                    _ensure_dut_connection(ws, "SMCC", lambda _sl: '"DLL:SMRCameraCapture.dll","SMCC","TEST"')
+                    cap_fmt = str(cfg.get("cam_fmt") or "h264").strip() or "h264"
+                    cap_name = str(cfg.get("src_path") or "*(ISN)_H264-*(sDATE1)").strip()
+                    steps.append(_step(phase=ph, title=f"0,{title_lbl}", send=f':SMCC.SMRCAMCAP,"iCatch V37","{cap_name}","{cap_fmt}"', reply="@", ref="$h264Result", exec_mode="1", description="PC#-#Capture Image (SMCC)", test_id="IPIO01C"))
+                else:
+                    _ensure_dut_connection(ws, "CamPEGA", lambda _sl: '"DLL:dllCam.dll","CamPEGA",".\\API\\sample.ini"')
+                    img_arg = str(cfg.get("src_path") or "*(ISN),1,1,.\\Record\\*(ISN).bmp").strip()
+                    if cam_act == "VERSION":
+                        g_scr.setdefault("DLLVersion", "1.0.0.0")
+                        steps.append(_step(phase=ph, title=f"0,{title_lbl}", send=':CamPEGA.VERSION,"","null"', reply="0", ref="DLLVersion1", validation="(DLLVersion1,%s,*$(DLLVersion),)", exec_mode="1", description="APP#-#Check dllCam Version", test_id="B7PL025"))
+                    else:
+                        steps.append(_step(phase=ph, title=f"0,{title_lbl}", send=f':CamPEGA.{cam_act},"{img_arg}"', reply="0", ref="items", validation="(items,%SELF,,)" if cam_act != "Detect" else "", exec_mode="1", description=f"APP#-#CamPEGA {cam_act} Analysis", test_id="IPIO01C"))
             else:
                 dll_file = str(cfg.get("dll_file") or "AutLabs.dll").strip() or "AutLabs.dll"
                 dll_alias = _safe_var(cfg.get("dll_alias") or "autLabs", "autLabs")
@@ -1787,6 +1965,14 @@ def build_workspace_from_sequence(
                 for offset, nr in enumerate(new_rows):
                     td97_steps.insert(ins_at + offset, nr)
 
+        if td_cfg.get("include_autlabs"):
+            g_scr.setdefault("AULAB", "1")
+            g_set.setdefault("AL_Alias", "Tester1")
+            _ensure_dut_connection(ws, "autLabs", lambda _sl: '"DLL:AutLabs.dll","autLabs","*$(AL_Alias),ON,ON"')
+            if td97_steps:
+                td97_steps.append(_step(send=':autLabs.Metric2,"*(ISN)","1","*(#cfName#)","*$(stringUpload)"', reply="0", waiting="20000", exec_mode="*$(AULAB)", description="PC#-#Update Metric Result", test_id="B7PL025"))
+                td97_steps.append(_step(send=":autLabs.Idle", reply="0", exec_mode="*$(AULAB)", description="PC#-#AutLabs Idle", test_id="B7PL025"))
+
         steps.extend(td97_steps)
 
         if "98" in td_by_role or "99" in td_by_role:
@@ -1795,8 +1981,39 @@ def build_workspace_from_sequence(
             if "99" in td_by_role:
                 steps.extend(td_by_role["99"])
         elif td_mode == "97_98_99":
-            for r in (blk_map.get("BLK_PHASE98_99_BRANCH_TEARDOWN", {}).get("steps") or []):
-                steps.append(dict(r))
+            branch_rows = [dict(r) for r in (blk_map.get("BLK_PHASE98_99_BRANCH_TEARDOWN", {}).get("steps") or [])]
+            if td_cfg.get("include_autlabs") or td_cfg.get("include_robot"):
+                p98_idx = next((i for i, r in enumerate(branch_rows) if str(r.get("Phase") or "").strip() == "98"), -1)
+                p99_idx = next((i for i, r in enumerate(branch_rows) if str(r.get("Phase") or "").strip() == "99"), -1)
+                p98_base = branch_rows[p98_idx:p99_idx] if (p98_idx >= 0 and p99_idx > p98_idx) else [_step(phase="98", title="1,PASS", send=':Delay,"50"', reply="0", exec_mode="0", description="PC#-#WaitBoot", test_id="B7PL025")]
+                p99_base = branch_rows[p99_idx:] if p99_idx >= 0 else [_step(phase="99", title="1,FAIL", send=':Delay,"50"', reply="0", exec_mode="0", description="PC#-#WaitBoot", test_id="B7PL025")]
+                p98_base[0]["Title"] = "1,Test Pass"
+                p99_base[0]["Title"] = "1,Test Fail"
+                if td_cfg.get("include_autlabs"):
+                    p98_base.extend([
+                        _step(send=':autLabs.Log,"*(ISN)","1","","info","PASS"', reply="0", exec_mode="*$(AULAB)", description="PC#-#AutLabs Log PASS", test_id="B7PL025"),
+                        _step(send=':autLabs.UnitOut,"*(ISN)","1","PASS"', reply="0", exec_mode="*$(AULAB)", description="PC#-#AutLabs UnitOut PASS", test_id="B7PL025"),
+                        _step(send=':autLabs.UnLoad,"*(#sfResult#)"', reply="0", exec_mode="*$(AULAB)", description="PC#-#AutLabs Unload", test_id="B7PL025"),
+                    ])
+                    p99_base.extend([
+                        _step(send=':autLabs.Log,"*(ISN)","1","*(#ErrItem#)","error","FAIL"', reply="0", exec_mode="*$(AULAB)", description="PC#-#AutLabs Log FAIL", test_id="B7PL025"),
+                        _step(send=':autLabs.UnitOut,"*(ISN)","1","FAIL"', reply="0", exec_mode="*$(AULAB)", description="PC#-#AutLabs UnitOut FAIL", test_id="B7PL025"),
+                        _step(send=':autLabs.UnLoad,"*(#sfResult#)","*$(skipErrName)"', reply="0", exec_mode="*$(AULAB)", description="PC#-#AutLabs Unload", test_id="B7PL025"),
+                    ])
+                if td_cfg.get("include_robot"):
+                    g_scr.setdefault("FStatusTimeOut", "60000")
+                    g_set.setdefault("RobotIP_1", "192.168.127.106")
+                    _ensure_dut_connection(ws, "Robot", lambda sl: f'"DLL:RobotClient.dll","Robot","*$(RobotIP_1),192.168.127.100,20000,*$(SLOTNO_{sl}),10000,0,0"')
+                    for b_arr, cmd_rb in ((p98_base, ":Robot.TestPass"), (p99_base, ":Robot.TestFail")):
+                        b_arr.extend([
+                            _step(send=cmd_rb, reply="0", exec_mode="3", description=f"Robot#-#{cmd_rb}", test_id="B7PL025"),
+                            _step(send=':Robot.FOpenQuery,"*$(FStatusTimeOut)"', reply="0", ref="return", exec_mode="3", description="Robot#-#FOpenQuery", test_id="B7PL025"),
+                            _step(send=':Robot.FStatusQuery,"*$(FStatusTimeOut)"', reply="0", ref="return", exec_mode="0", description="Robot#-#FStatusQuery", test_id="B7PL025"),
+                            _step(send=':Robot.FStatus,"1"', reply="0", ref="return", exec_mode="0", description="Robot#-#FStatus Unload", test_id="B7PL025"),
+                            _step(send=':Robot.Disconnect,"10000"', reply="0", ref="return", exec_mode="3", description="Robot#-#Disconnect", test_id="B7PL025"),
+                        ])
+                branch_rows = p98_base + p99_base
+            steps.extend(branch_rows)
 
     ws["stations"] = {station_name: steps}
 
@@ -1871,15 +2088,45 @@ def build_workspace_from_sequence(
                 after_block_idx=after_blk,
             )
         elif inst_type == "rf":
-            insert_rf_iqxel_block(
-                ws, station_name,
-                inst_name=str(icfg.get("inst_name") or "InstIQApiA"),
-                title_name=str(icfg.get("title_name") or "WIFI RF Test"),
-                settings_str=str(icfg.get("settings_str") or ""),
-                tx_tests=icfg.get("tx_tests") or [],
-                rx_tests=icfg.get("rx_tests") or [],
-                after_block_idx=after_blk,
-            )
+            rf_eng = str(icfg.get("rf_engine") or "iqxel").strip().lower()
+            if rf_eng == "mt7682_xelm8":
+                insert_rf_mt7682_block(
+                    ws, station_name,
+                    inst_name=str(icfg.get("inst_name") or "XelM8-A"),
+                    title_name=str(icfg.get("title_name") or "MT7682 WIFI RF Test"),
+                    settings_str=str(icfg.get("settings_str") or ""),
+                    tx_tests=icfg.get("tx_tests") or [],
+                    rx_tests=icfg.get("rx_tests") or [],
+                    include_tx_cal=bool(icfg.get("include_tx_cal", True)),
+                    include_tx_pl=bool(icfg.get("include_tx_pl", False)),
+                    tx_index=str(icfg.get("tx_index") or "21"),
+                    xta_index=str(icfg.get("xta_index") or "1E"),
+                    of_data=str(icfg.get("of_data") or "D5"),
+                    use_slot_switch=bool(icfg.get("use_slot_switch", True)),
+                    after_block_idx=after_blk,
+                )
+            elif rf_eng == "subg_fc6000":
+                insert_rf_subg_block(
+                    ws, station_name,
+                    inst_name=str(icfg.get("inst_name") or "FC6000"),
+                    title_name=str(icfg.get("title_name") or "Sub-G_Cal"),
+                    freq_dl=str(icfg.get("freq_dl") or icfg.get("dl_val") or "433.4200"),
+                    freq_ul=str(icfg.get("freq_ul") or icfg.get("ul_val") or "434.4200"),
+                    pwr_dl=str(icfg.get("pwr_dl") or "-20"),
+                    pwr_ul=str(icfg.get("pwr_ul") or "20"),
+                    use_slot_switch=bool(icfg.get("use_slot_switch", False)),
+                    after_block_idx=after_blk,
+                )
+            else:
+                insert_rf_iqxel_block(
+                    ws, station_name,
+                    inst_name=str(icfg.get("inst_name") or "InstIQApiA"),
+                    title_name=str(icfg.get("title_name") or "WIFI RF Test"),
+                    settings_str=str(icfg.get("settings_str") or ""),
+                    tx_tests=icfg.get("tx_tests") or [],
+                    rx_tests=icfg.get("rx_tests") or [],
+                    after_block_idx=after_blk,
+                )
         else:
             inst_nm = str(icfg.get("inst_name") or "PPH1503").strip() or "PPH1503"
             c_steps = icfg.get("custom_steps")
@@ -1922,27 +2169,32 @@ def build_workspace_from_sequence(
                     p_ch = str(icfg.get("pwr_ch") or "1").strip() or "1"
                     p_volt = str(icfg.get("pwr_volt") or "12").strip() or "12"
                     p_wait = str(icfg.get("pwr_wait_ms") or "500").strip() or "500"
-                    is_pph = "pph1503" in low_nm or "pss1503" in low_nm
+                    sample_cnt = str(icfg.get("pwr_sample_cnt") or "").strip()
+                    is_pph = "pph1503" in low_nm
+                    is_pss = "pss1503" in low_nm
                     is_ps2005 = "ps2005" in low_nm
                     p_curr = str(icfg.get("pwr_curr") or ("4" if is_ps2005 else "2")).strip() or ("4" if is_ps2005 else "2")
-                    c_steps = [{"Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"}]
+                    psu_sw = f"{inst_nm.split('-')[0]}-{{1}}" if bool(icfg.get("use_slot_switch", False)) and (is_pss or is_ps2005) else inst_nm
+                    psu_inst_on = "SON" if (is_pss or is_ps2005) else "SetON"
+                    psu_inst_off = "OnOff" if is_pss else ("OUTONOFF" if is_pph else "OnOff")
+                    off_cmd = ':Dev.OUTONOFF,"OFF"' if is_pph else (':Dev.OutOnOff,"OFF"' if (is_pss or is_ps2005) else f':Dev.SwitchOFF,"{p_ch}"')
+                    on_cmd_tog = ':Dev.OUTONOFF,"ON"' if is_pph else (':Dev.OutOnOff,"ON"' if (is_pss or is_ps2005) else f':Dev.SwitchON,"{p_ch}"')
+                    c_steps = [{"Instrument": psu_inst_off if p_act == "off" else psu_inst_on, "Switch": psu_sw, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"}]
                     if p_act == "cycle":
-                        off_cmd = ':Dev.OUTONOFF,"OFF"' if is_pph else (':Dev.OutOnOff,"OFF"' if is_ps2005 else f':Dev.SwitchOFF,"{p_ch}"')
-                        on_cmd = ':Dev.OUTONOFF,"ON"' if is_pph else (':Dev.OutOnOff,"ON"' if is_ps2005 else f':Dev.SwitchON,"{p_ch}"')
                         c_steps.extend([
                             {"Send": off_cmd, "ExecMode": "1", "Description": f"Power#-#{inst_nm} OFF"},
                             {"Send": f':Delay,"{p_wait}"', "ExecMode": "0", "Description": "PC#-#Wait Power Discharge"},
-                            {"Send": on_cmd, "ExecMode": "1", "Description": f"Power#-#{inst_nm} ON"},
+                            {"Send": on_cmd_tog, "ExecMode": "1", "Description": f"Power#-#{inst_nm} ON"},
                         ])
                     elif p_act == "off":
-                        off_cmd = ':Dev.OUTONOFF,"OFF"' if is_pph else (':Dev.OutOnOff,"OFF"' if is_ps2005 else f':Dev.SwitchOFF,"{p_ch}"')
                         c_steps.append({"Send": off_cmd, "ExecMode": "1", "Description": f"Power#-#{inst_nm} Power OFF"})
                     elif p_act in ("mcurr", "mscurr"):
                         m_dl = dl_s or "50"
                         m_ul = ul_s or "800"
                         _register_ini_tokens(p_volt, g_set, "12")
-                        meas_cmd = ':Dev.MSCurr' if (p_act == "mscurr" or is_ps2005) else (':Dev.MCurr' if is_pph else f':Dev.Measure,"{p_ch}"')
-                        set_on = f':Dev.SetON,"{p_volt}","{p_curr}"' if (is_pph or is_ps2005) else f':Dev.SwitchON,"{p_ch}"'
+                        meas_base = ':Dev.MSCurr' if (p_act == "mscurr" or is_ps2005 or is_pss) else (':Dev.MCurr' if is_pph else f':Dev.Measure,"{p_ch}"')
+                        meas_cmd = f"{meas_base},{sample_cnt}" if (sample_cnt and meas_base == ':Dev.MSCurr') else meas_base
+                        set_on = f':Dev.SetON,"{p_volt}","{p_curr}"' if (is_pph or is_pss or is_ps2005) else f':Dev.SwitchON,"{p_ch}"'
                         c_steps.extend([
                             {"Send": set_on, "ExecMode": "1", "Description": f"Power#-#Set {p_volt}V ON"},
                             {"Send": f':Delay,"{p_wait}"', "ExecMode": "0", "Description": "PC#-#Stabilize Current"},
@@ -1950,7 +2202,7 @@ def build_workspace_from_sequence(
                         ])
                     else:
                         _register_ini_tokens(p_volt, g_set, "12")
-                        on_cmd = f':Dev.SetON,"{p_volt}","{p_curr}"' if (is_pph or is_ps2005) else f':Dev.SwitchON,"{p_ch}"'
+                        on_cmd = f':Dev.SetON,"{p_volt}","{p_curr}"' if (is_pph or is_pss or is_ps2005) else f':Dev.SwitchON,"{p_ch}"'
                         c_steps.append({"Send": on_cmd, "ExecMode": "1", "Description": f"Power#-#{inst_nm} Power ON"})
                     c_steps.append({"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"})
                 elif any(k in low_nm for k in ("agilent34401", "keithley2700", "mda2700", "daq970a", "gdm", "u2004a")):
@@ -1995,31 +2247,73 @@ def build_workspace_from_sequence(
                         {"Send": ":ReleaseSubDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"},
                     ]
                 elif "fc6000" in low_nm:
-                    f_dl = dl_s or "10"
-                    f_ul = ul_s or "100"
-                    c_steps = [
-                        {"Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"},
-                        {"Send": ':Dev.ReadFlow', "Ref": "$gFlow", "Validation": f"(gFlow,%f,{f_dl},{f_ul})", "ExecMode": "2:0", "Description": f"Flow#-#Check Flow ({f_dl}~{f_ul})"},
-                        {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"},
-                    ]
+                    fc_mode = str(icfg.get("fc_mode") or "fcrg").strip().lower()
+                    fc_sw = "FC6000-{1}" if bool(icfg.get("use_slot_switch", False)) else inst_nm
+                    if fc_mode == "rst":
+                        c_steps = [
+                            {"Instrument": "Rst", "Switch": fc_sw, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                            {"Send": ":Dev.Rst", "ExecMode": "1", "Description": f"FIX#-#Reset_{inst_nm}", "TestID": "B7PL025"},
+                            {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                        ]
+                    else:
+                        f_dl = str(dl_s or "433.4200").strip()
+                        f_ul = str(ul_s or "434.4200").strip()
+                        p_dl = str(icfg.get("pwr_dl") or "-20").strip()
+                        p_ul = str(icfg.get("pwr_ul") or "20").strip()
+                        c_steps = [
+                            {"Instrument": "FcRG", "Switch": fc_sw, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                            {"Send": ":Dev.GSN", "Ref": "$fcSN", "ExecMode": "1", "Description": f"RF#-#Get {inst_nm} SN", "TestID": "B7PL025"},
+                            {"Send": ':Dev.CHECK,"FCPM-6000RC,1,500"', "ExecMode": "1", "Description": f"RF#-#Check {inst_nm} Ready", "TestID": "B7PL025"},
+                            {"Send": ":Dev.rFRPW", "Ref": "$sg_Freq;\n$sg_PWR;", "Validation": f"(sg_Freq,%f,{f_dl},{f_ul});\n(sg_PWR,%f,{p_dl},{p_ul});", "ExecMode": "2:1", "Description": f"RF#-#Sub-G Freq ({f_dl}~{f_ul}) & Power", "TestID": "WFOT036"},
+                            {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                        ]
                 elif low_nm == "rst" or low_nm.startswith("rst"):
-                    ts_phase = str(icfg.get("ts_phase") or "RECMIC").strip() or "RECMIC"
-                    parse_tool = str(icfg.get("parse_tool") or "TrustSystem_Return_Tool.exe").strip() or "TrustSystem_Return_Tool.exe"
+                    rst_drv = str(icfg.get("rst_driver_mode") or "subdev").strip().lower()
+                    ts_phase = str(icfg.get("ts_phase") or ("SPK" if rst_drv == "main" else "RECMIC")).strip() or "RECMIC"
                     ret_var = _safe_var(icfg.get("ret_var") or "TS_SPL", "TS_SPL")
-                    r_dl = str(icfg.get("dl_val") or icfg.get("dl") or "50.0").strip() or "50.0"
-                    r_ul = str(icfg.get("ul_val") or icfg.get("ul") or "105.0").strip() or "105.0"
+                    r_dl = str(icfg.get("dl_val") or icfg.get("dl") or ("50.0" if rst_drv == "subdev" else "")).strip()
+                    r_ul = str(icfg.get("ul_val") or icfg.get("ul") or ("105.0" if rst_drv == "subdev" else "")).strip()
                     g_scr["TS_Phase"] = ts_phase
                     g_patch = dict(g_patch or {})
                     g_patch.setdefault("Scripts", {})["TS_Phase"] = ts_phase
-                    c_steps = [
-                        {"Send": ':ObtainSubDevice,"RST"', "ExecMode": "1", "Description": "PC#-#Obtain TrustSystem SubDevice RST", "TestID": "B7PL025"},
-                        {"Send": ':Utility.DFile,"ReturnData.txt"', "ExecMode": "1", "Description": "PC#-#Clear ReturnData.txt", "TestID": "B7PL025"},
-                        {"Send": ':sDev.Goto,"*$(TS_Phase),2000"', "ExecMode": "1", "Description": f"Audio#-#Switch TrustSystem Phase ({ts_phase})", "TestID": "ADOT009"},
-                        {"Send": ':sDev.TSCommand,"Start,5000"', "ExecMode": "2:0", "Description": f"Audio#-#Start TrustSystem Analysis ({ts_phase})", "TestID": "ADOT009"},
-                        {"Send": ':sDev.TSEnd,"10000"', "ExecMode": "2:0", "Description": "Audio#-#Wait TrustSystem Complete", "TestID": "ADOT009"},
-                        {"Send": f':Utility.CMD,"{parse_tool}","ReturnData.txt","on"', "Ref": f"${ret_var}", "Validation": f"({ret_var},%f,{r_dl},{r_ul})", "Waiting": "5000", "ExecMode": "2:0", "Description": f"Audio#-#Parse {ret_var} ({r_dl}~{r_ul})", "TestID": "IOSP126"},
-                        {"Send": ":ReleaseSubDevice", "ExecMode": "3", "Description": "PC#-#Release TrustSystem SubDevice RST", "TestID": "B7PL025"},
-                    ]
+                    if rst_drv == "main":
+                        g_scr.setdefault("exePath", ".")
+                        g_patch.setdefault("Scripts", {}).setdefault("exePath", ".")
+                        _ensure_dut_connection(ws, "Func", lambda _sl: '"DLL:Function0712.dll","Func","function"')
+                        for ir in ws.get("instruments", []):
+                            if str(ir.get("Name") or "").strip().upper() == inst_nm.upper():
+                                ir["Sub"] = ""
+                        if not any(str(ir.get("Name") or "").strip().upper() == inst_nm.upper() for ir in ws.get("instruments", [])):
+                            ws.setdefault("instruments", []).append({
+                                "Mount": station_name, "Name": inst_nm, "Sub": "", "ControlDLL": "RST.dll",
+                                "Settings": "C:\\TrustSystem13.0\\TrustSystem13.0.exe,TS 144011,Engineer,Engineer",
+                                "Functions": "RST", "Version": "1.0.0.2", "Switch": "", "Desc": "Acoustic TrustSystem RST"
+                            })
+                        ret_item = str(icfg.get("return_item") or "Freqresp -SPK-in1,0").strip() or "Freqresp -SPK-in1,0"
+                        ret_val_s = f"({ret_var},%f,{r_dl},{r_ul});" if (r_dl or r_ul) else ""
+                        c_steps = [
+                            {"Instrument": "RST", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "0", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                            {"Send": ':Dev.SN_Number,"*(ISN)"', "ExecMode": "0", "Description": "PC#-#TrustSystem SN_Number", "TestID": "ADOT009"},
+                            {"Send": ':Dev.Goto,"*$(TS_Phase),2000"', "ExecMode": "0", "Description": f"TS#-#TrustSystem Goto ({ts_phase})", "TestID": "ADOT009"},
+                            {"Send": ':Dev.TSCommand,"Start,5000"', "ExecMode": "0", "Description": f"TS#-#Start TrustSystem ({ts_phase})", "TestID": "ADOT009"},
+                            {"Send": ':Func.ChkFileExit,"*$(exePath)\\ReturnData.txt","10000"', "ExecMode": "1", "Description": "TS#-#Check ReturnData.txt", "TestID": "B7PL025"},
+                            {"Send": ':Dev.TSEnd,"10000"', "ExecMode": "0", "Description": "TS#-#Wait TrustSystem Test End", "TestID": "ADOT009"},
+                            {"Send": f':Dev.ReturnData,"{ret_item}"', "Ref": f"${ret_var}" if ret_var else "", "Validation": ret_val_s, "ExecMode": "1", "Description": f"TS#-#ReturnData {ret_item}", "TestID": "IOSP126"},
+                            {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                        ]
+                    else:
+                        parse_tool = str(icfg.get("parse_tool") or "TrustSystem_Return_Tool.exe").strip() or "TrustSystem_Return_Tool.exe"
+                        r_dl = r_dl or "50.0"
+                        r_ul = r_ul or "105.0"
+                        c_steps = [
+                            {"Send": ':ObtainSubDevice,"RST"', "ExecMode": "1", "Description": "PC#-#Obtain TrustSystem SubDevice RST", "TestID": "B7PL025"},
+                            {"Send": ':Utility.DFile,"ReturnData.txt"', "ExecMode": "1", "Description": "PC#-#Clear ReturnData.txt", "TestID": "B7PL025"},
+                            {"Send": ':sDev.Goto,"*$(TS_Phase),2000"', "ExecMode": "1", "Description": f"Audio#-#Switch TrustSystem Phase ({ts_phase})", "TestID": "ADOT009"},
+                            {"Send": ':sDev.TSCommand,"Start,5000"', "ExecMode": "2:0", "Description": f"Audio#-#Start TrustSystem Analysis ({ts_phase})", "TestID": "ADOT009"},
+                            {"Send": ':sDev.TSEnd,"10000"', "ExecMode": "2:0", "Description": "Audio#-#Wait TrustSystem Complete", "TestID": "ADOT009"},
+                            {"Send": f':Utility.CMD,"{parse_tool}","ReturnData.txt","on"', "Ref": f"${ret_var}", "Validation": f"({ret_var},%f,{r_dl},{r_ul})", "Waiting": "5000", "ExecMode": "2:0", "Description": f"Audio#-#Parse {ret_var} ({r_dl}~{r_ul})", "TestID": "IOSP126"},
+                            {"Send": ":ReleaseSubDevice", "ExecMode": "3", "Description": "PC#-#Release TrustSystem SubDevice RST", "TestID": "B7PL025"},
+                        ]
             insert_instrument_title_block(
                 ws, station_name, inst_nm,
                 str(icfg.get("title_name") or f"{inst_nm} Test").strip(),

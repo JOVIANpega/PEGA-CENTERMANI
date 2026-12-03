@@ -482,7 +482,7 @@
         return Object.assign({}, base, { phase_role: '-1', title: 'TBD - 待補測項', note: '待補測項佔位（尚未填入實機步驟）' });
 
       case 'prompt_box':
-        return Object.assign({}, base, { prompt_mode: 'yes_no', title: 'Operator Confirm', message: '請確認待測物藍燈是否正常亮起？', ok_label: '好(OK)', yes_label: 'Yes', no_label: 'No', no_policy: 'fail', var_name: 'ScanSub', min_len: '1', max_len: '32' });
+        return Object.assign({}, base, { prompt_mode: 'yes_no', title: 'Operator Confirm', message: '請確認待測物藍燈是否正常亮起？', ok_label: '好(OK)', yes_label: 'Yes', no_label: 'No', no_policy: 'fail', var_name: 'ScanSub', min_len: '1', max_len: '32', img_file: 'Loimage.gif', pair_close: false, delay_ms: '1500' });
       case 'var_check':
         return Object.assign({}, base, { title: 'Check Limit', check_preset: 'num_limit', var_name: 'VCC_3V3', check_mode: 'limit', val_type: '%f', dl: '3.15', ul: '3.45', expect_str: 'PASS', exact_match: false, use_ini_var: false });
       case 'inst':
@@ -490,6 +490,7 @@
           inst_mode: 'ni6009', inst_name: 'NI6008', title_name: 'Measure Voltage Test', dl_val: '3.15', ul_val: '3.45',
           mode: 'RSE', sample_ms: '1000', dev_id: 'Dev1',
           channels: [{ ch: 0, name: 'VCC_5V', dl: '4.75', ul: '5.25' }, { ch: 1, name: 'VCC_3V3', dl: '3.15', ul: '3.45' }],
+          rf_engine: 'iqxel', include_tx_cal: true, include_tx_pl: false, tx_index: '21', xta_index: '1E', of_data: 'D5', use_slot_switch: true,
           settings_str: '192.168.100.254,1,2,1,60000,PathLoss.ini',
           tx_tests: [{ channel: '6', bw: '20', mcs: '7', antenna: '1', target_pwr: '15', pwr_min: '13', pwr_max: '17', evm_min: '-50', evm_max: '-28' }],
           rx_tests: [{ channel: '6', bw: '20', mcs: '7', antenna: '1', rx_level: '-59' }]
@@ -585,6 +586,8 @@
         return Object.assign({}, base, {
           dll_mode: 'utility', title: 'Utility Step', util_action: 'gen_dt', dt_fmt: 'yyyyMMddhhmmss', var_name: 'sDATE1',
           dll_file: 'AutLabs.dll', dll_alias: 'autLabs', init_arg: '*$(AL_Alias),ON,ON', send_cmd: ':autLabs.Active,"*(ISN)","1","Step"',
+          al_action: 'init', al_label: 'Step', upload_tag: 'Station Image', rb_action: 'init_query', cam_action: 'SFR', cam_fmt: 'h264',
+          chk_proj: 'Olympus', chk_key: 'M8_Path', dl: '0', ul: '2',
           reply: '0', ref: '', validation: '', port_id: '*$(PortID)', com_idx: '1', target_alias: 'LinuxUART',
           src_path: '.\\capture\\shot.bmp', dst_path: '.\\Record\\shot.bmp', file_dir: '.\\API', file_name: 'sample.ini', expect_md5: '*$(sampleMD5)', img_file: 'Loimage.gif'
         });
@@ -593,7 +596,7 @@
       case 'ping':
         return Object.assign({}, base, { dut_ip: '192.168.11.143', pc_ip: '192.168.11.3', timeout_ms: '5000' });
       case 'ext_file':
-        return Object.assign({}, base, { file_mode: 'rini', file_path: '.\\System\\config.ini', section: 'Scripts', key: 'TargetKey', var_name: 'gExtVal' });
+        return Object.assign({}, base, { file_mode: 'rini', title: 'Read INI Config', file_path: '.\\System\\config.ini', section: 'Scripts', key: 'TargetKey', var_name: 'gExtVal', rini_batch: [] });
       case 'math_opr':
         return Object.assign({}, base, {
           opr_mode: 'set_opr_val', title: 'Calculate Variable', var_name: 'DUT_DIFF',
@@ -615,7 +618,7 @@
           ]
         };
       case 'teardown':
-        return { teardown_mode: '97_only' };
+        return { teardown_mode: '97_only', include_autlabs: false, include_robot: false };
       case 'end':
         return { confirmed: true };
       default:
@@ -1861,6 +1864,49 @@
     bbRender();
   };
 
+  window.bbAddRiniBatchRow = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.rini_batch = Array.isArray(it.config.rini_batch) ? it.config.rini_batch : [];
+    it.config.rini_batch.push({ section: it.config.section || 'Scripts', key: 'NewKey', var_name: 'gNewVal' });
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRemoveRiniBatchRow = function (idx, rIdx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch)) return;
+    it.config.rini_batch.splice(rIdx, 1);
+    bbRender();
+  };
+
+  window.bbUpdateRiniBatchRow = function (idx, rIdx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch) || !it.config.rini_batch[rIdx]) return;
+    it.config.rini_batch[rIdx][field] = val;
+    it.configured = true;
+  };
+
+  window.bbApplyFConfigPreset = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.file_mode = 'rini';
+    it.config.title = 'Read FConfig Fixture Commands';
+    it.config.file_path = '.\\System\\FConfig.ini';
+    it.config.rini_batch = [
+      { section: 'FIXTURE_IN', key: 'DUT', var_name: 'FIXTURE_IN' },
+      { section: 'FIXTURE_OUT', key: 'DUT', var_name: 'FIXTURE_OUT' },
+      { section: 'FIXTURE_UP', key: 'DUT', var_name: 'FIXTURE_UP' },
+      { section: 'FIXTURE_DOWN', key: 'DUT', var_name: 'FIXTURE_DOWN' },
+      { section: 'DUT_POWER_ON', key: 'DUT{1}', var_name: 'DUT_POWER_ON' },
+      { section: 'DUT_POWER_OFF', key: 'DUT{1}', var_name: 'DUT_POWER_OFF' },
+    ];
+    it.configured = true;
+    bbRender();
+  };
+
   window.bbRefreshExtractPreview = function (idx) {
     const it = window.bbGetBlockByNavIdx(idx);
     if (!it) return;
@@ -1911,7 +1957,20 @@
       }
     } else if (/iqapi|iqflex|xelm8|mt8870/i.test(base)) {
       it.config.inst_mode = 'rf';
-      it.config.title_name = 'WIFI RF Test';
+      if (/xelm8/i.test(base)) {
+        it.config.rf_engine = 'mt7682_xelm8';
+        it.config.title_name = 'MT7682 WIFI RF Test';
+        it.config.settings_str = '*$(IQ_IP),4,2,*$(IQapt),20000,XelM8_PathLoss.ini';
+        it.config.include_tx_cal = true;
+        it.config.tx_index = it.config.tx_index || '21';
+        it.config.xta_index = it.config.xta_index || '1E';
+        it.config.of_data = it.config.of_data || 'D5';
+        it.config.use_slot_switch = (it.config.use_slot_switch !== false);
+        it.config.tx_tests = [{ channel: '7', rate: '11ag_54', tag: 'Mid_OFDM-54', target_pwr: '19', pwr_min: '17', pwr_max: '21', evm_max: '-25' }];
+      } else {
+        it.config.rf_engine = it.config.rf_engine || 'iqxel';
+        it.config.title_name = 'WIFI RF Test';
+      }
     } else {
       it.config.inst_mode = 'catalog';
       it.config.title_name = `${nm} Test`;
@@ -1925,11 +1984,20 @@
         it.config.led_int_max = it.config.led_int_max || '99999';
       } else if (/^rst$/i.test(base)) {
         it.config.title_name = 'Acoustic SPL Test';
-        it.config.ts_phase = it.config.ts_phase || 'RECMIC';
+        it.config.rst_driver_mode = it.config.rst_driver_mode || 'main';
+        it.config.ts_phase = it.config.ts_phase || (it.config.rst_driver_mode === 'main' ? 'SPK' : 'RECMIC');
+        it.config.return_item = it.config.return_item || 'Freqresp -SPK-in1,0';
         it.config.parse_tool = it.config.parse_tool || 'TrustSystem_Return_Tool.exe';
         it.config.ret_var = it.config.ret_var || 'TS_SPL';
         it.config.dl_val = '50.0';
         it.config.ul_val = '105.0';
+      } else if (/fc6000/i.test(base)) {
+        it.config.title_name = 'Sub-G_Cal';
+        it.config.fc_mode = it.config.fc_mode || 'fcrg';
+        it.config.dl_val = '433.4200';
+        it.config.ul_val = '434.4200';
+        it.config.pwr_dl = it.config.pwr_dl || '-20';
+        it.config.pwr_ul = it.config.pwr_ul || '20';
       } else if (/dio6509/i.test(base)) {
         it.config.title_name = 'DIO6509 Pin Control';
         it.config.dio_pin = it.config.dio_pin || 'P0.0';
@@ -1962,6 +2030,64 @@
     bbRender();
   };
 
+  window.bbSetQrIsnPreset = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.enable_scan = true;
+    it.config.barcode_name = 'QRISN';
+    it.config.isn_len = '';
+    it.config.isn_pattern = '';
+    it.config.string_scan_enabled = true;
+    it.config.string_scan_fmt = '-%en-%en-%en-%en-%en-%en';
+    it.config.string_scan_ref = '$gL1;$gL2;$gL3;$gL4;$gL5;$gL6;';
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbAddRiniBatchRow = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.rini_batch = Array.isArray(it.config.rini_batch) ? it.config.rini_batch : [];
+    it.config.rini_batch.push({ section: it.config.section || 'Scripts', key: 'NewKey', var_name: 'gNewVal' });
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRemoveRiniBatchRow = function (idx, rIdx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch)) return;
+    it.config.rini_batch.splice(rIdx, 1);
+    bbRender();
+  };
+
+  window.bbUpdateRiniBatchRow = function (idx, rIdx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch) || !it.config.rini_batch[rIdx]) return;
+    it.config.rini_batch[rIdx][field] = val;
+    it.configured = true;
+  };
+
+  window.bbApplyFConfigPreset = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.file_mode = 'rini';
+    it.config.title = 'Read FConfig Fixture Commands';
+    it.config.file_path = '.\\System\\FConfig.ini';
+    it.config.rini_batch = [
+      { section: 'FIXTURE_IN', key: 'DUT', var_name: 'FIXTURE_IN' },
+      { section: 'FIXTURE_OUT', key: 'DUT', var_name: 'FIXTURE_OUT' },
+      { section: 'FIXTURE_UP', key: 'DUT', var_name: 'FIXTURE_UP' },
+      { section: 'FIXTURE_DOWN', key: 'DUT', var_name: 'FIXTURE_DOWN' },
+      { section: 'DUT_POWER_ON', key: 'DUT{1}', var_name: 'DUT_POWER_ON' },
+      { section: 'DUT_POWER_OFF', key: 'DUT{1}', var_name: 'DUT_POWER_OFF' },
+    ];
+    it.configured = true;
+    bbRender();
+  };
+
   window.bbSetLedPreset = function (idx, preset) {
     const it = window.bbGetBlockByNavIdx(idx);
     if (!it) return;
@@ -1976,6 +2102,49 @@
     it.config.dl_val = p.dl;
     it.config.ul_val = p.ul;
     it.config.title_name = p.title;
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbAddRiniBatchRow = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.rini_batch = Array.isArray(it.config.rini_batch) ? it.config.rini_batch : [];
+    it.config.rini_batch.push({ section: it.config.section || 'Scripts', key: 'NewKey', var_name: 'gNewVal' });
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRemoveRiniBatchRow = function (idx, rIdx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch)) return;
+    it.config.rini_batch.splice(rIdx, 1);
+    bbRender();
+  };
+
+  window.bbUpdateRiniBatchRow = function (idx, rIdx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch) || !it.config.rini_batch[rIdx]) return;
+    it.config.rini_batch[rIdx][field] = val;
+    it.configured = true;
+  };
+
+  window.bbApplyFConfigPreset = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.file_mode = 'rini';
+    it.config.title = 'Read FConfig Fixture Commands';
+    it.config.file_path = '.\\System\\FConfig.ini';
+    it.config.rini_batch = [
+      { section: 'FIXTURE_IN', key: 'DUT', var_name: 'FIXTURE_IN' },
+      { section: 'FIXTURE_OUT', key: 'DUT', var_name: 'FIXTURE_OUT' },
+      { section: 'FIXTURE_UP', key: 'DUT', var_name: 'FIXTURE_UP' },
+      { section: 'FIXTURE_DOWN', key: 'DUT', var_name: 'FIXTURE_DOWN' },
+      { section: 'DUT_POWER_ON', key: 'DUT{1}', var_name: 'DUT_POWER_ON' },
+      { section: 'DUT_POWER_OFF', key: 'DUT{1}', var_name: 'DUT_POWER_OFF' },
+    ];
     it.configured = true;
     bbRender();
   };
@@ -2519,6 +2688,49 @@
     bbRender();
   };
 
+  window.bbAddRiniBatchRow = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.rini_batch = Array.isArray(it.config.rini_batch) ? it.config.rini_batch : [];
+    it.config.rini_batch.push({ section: it.config.section || 'Scripts', key: 'NewKey', var_name: 'gNewVal' });
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRemoveRiniBatchRow = function (idx, rIdx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch)) return;
+    it.config.rini_batch.splice(rIdx, 1);
+    bbRender();
+  };
+
+  window.bbUpdateRiniBatchRow = function (idx, rIdx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch) || !it.config.rini_batch[rIdx]) return;
+    it.config.rini_batch[rIdx][field] = val;
+    it.configured = true;
+  };
+
+  window.bbApplyFConfigPreset = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.file_mode = 'rini';
+    it.config.title = 'Read FConfig Fixture Commands';
+    it.config.file_path = '.\\System\\FConfig.ini';
+    it.config.rini_batch = [
+      { section: 'FIXTURE_IN', key: 'DUT', var_name: 'FIXTURE_IN' },
+      { section: 'FIXTURE_OUT', key: 'DUT', var_name: 'FIXTURE_OUT' },
+      { section: 'FIXTURE_UP', key: 'DUT', var_name: 'FIXTURE_UP' },
+      { section: 'FIXTURE_DOWN', key: 'DUT', var_name: 'FIXTURE_DOWN' },
+      { section: 'DUT_POWER_ON', key: 'DUT{1}', var_name: 'DUT_POWER_ON' },
+      { section: 'DUT_POWER_OFF', key: 'DUT{1}', var_name: 'DUT_POWER_OFF' },
+    ];
+    it.configured = true;
+    bbRender();
+  };
+
   window.bbSelectFixturePreset = function (idx, pid) {
     const it = window.bbGetBlockByNavIdx(idx);
     if (!it) return;
@@ -2569,6 +2781,49 @@
     bbRender();
   };
 
+  window.bbAddRiniBatchRow = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.rini_batch = Array.isArray(it.config.rini_batch) ? it.config.rini_batch : [];
+    it.config.rini_batch.push({ section: it.config.section || 'Scripts', key: 'NewKey', var_name: 'gNewVal' });
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRemoveRiniBatchRow = function (idx, rIdx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch)) return;
+    it.config.rini_batch.splice(rIdx, 1);
+    bbRender();
+  };
+
+  window.bbUpdateRiniBatchRow = function (idx, rIdx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch) || !it.config.rini_batch[rIdx]) return;
+    it.config.rini_batch[rIdx][field] = val;
+    it.configured = true;
+  };
+
+  window.bbApplyFConfigPreset = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.file_mode = 'rini';
+    it.config.title = 'Read FConfig Fixture Commands';
+    it.config.file_path = '.\\System\\FConfig.ini';
+    it.config.rini_batch = [
+      { section: 'FIXTURE_IN', key: 'DUT', var_name: 'FIXTURE_IN' },
+      { section: 'FIXTURE_OUT', key: 'DUT', var_name: 'FIXTURE_OUT' },
+      { section: 'FIXTURE_UP', key: 'DUT', var_name: 'FIXTURE_UP' },
+      { section: 'FIXTURE_DOWN', key: 'DUT', var_name: 'FIXTURE_DOWN' },
+      { section: 'DUT_POWER_ON', key: 'DUT{1}', var_name: 'DUT_POWER_ON' },
+      { section: 'DUT_POWER_OFF', key: 'DUT{1}', var_name: 'DUT_POWER_OFF' },
+    ];
+    it.configured = true;
+    bbRender();
+  };
+
   window.bbFxAddCmd = function (idx) {
     const it = window.bbGetBlockByNavIdx(idx);
     if (!it) return;
@@ -2577,6 +2832,49 @@
     const defFmt = String(it.config.char_mode || 'ascii').toLowerCase() === 'hex' ? 'Hex' : 'ASCII';
     cmds.push({ cmd: '', reply: '', fmt: defFmt, delay_ms: '500' });
     it.config.fx_preset = 'custom';
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbAddRiniBatchRow = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.rini_batch = Array.isArray(it.config.rini_batch) ? it.config.rini_batch : [];
+    it.config.rini_batch.push({ section: it.config.section || 'Scripts', key: 'NewKey', var_name: 'gNewVal' });
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRemoveRiniBatchRow = function (idx, rIdx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch)) return;
+    it.config.rini_batch.splice(rIdx, 1);
+    bbRender();
+  };
+
+  window.bbUpdateRiniBatchRow = function (idx, rIdx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch) || !it.config.rini_batch[rIdx]) return;
+    it.config.rini_batch[rIdx][field] = val;
+    it.configured = true;
+  };
+
+  window.bbApplyFConfigPreset = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.file_mode = 'rini';
+    it.config.title = 'Read FConfig Fixture Commands';
+    it.config.file_path = '.\\System\\FConfig.ini';
+    it.config.rini_batch = [
+      { section: 'FIXTURE_IN', key: 'DUT', var_name: 'FIXTURE_IN' },
+      { section: 'FIXTURE_OUT', key: 'DUT', var_name: 'FIXTURE_OUT' },
+      { section: 'FIXTURE_UP', key: 'DUT', var_name: 'FIXTURE_UP' },
+      { section: 'FIXTURE_DOWN', key: 'DUT', var_name: 'FIXTURE_DOWN' },
+      { section: 'DUT_POWER_ON', key: 'DUT{1}', var_name: 'DUT_POWER_ON' },
+      { section: 'DUT_POWER_OFF', key: 'DUT{1}', var_name: 'DUT_POWER_OFF' },
+    ];
     it.configured = true;
     bbRender();
   };
@@ -2772,6 +3070,49 @@
     bbRender();
   };
 
+  window.bbAddRiniBatchRow = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.rini_batch = Array.isArray(it.config.rini_batch) ? it.config.rini_batch : [];
+    it.config.rini_batch.push({ section: it.config.section || 'Scripts', key: 'NewKey', var_name: 'gNewVal' });
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRemoveRiniBatchRow = function (idx, rIdx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch)) return;
+    it.config.rini_batch.splice(rIdx, 1);
+    bbRender();
+  };
+
+  window.bbUpdateRiniBatchRow = function (idx, rIdx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch) || !it.config.rini_batch[rIdx]) return;
+    it.config.rini_batch[rIdx][field] = val;
+    it.configured = true;
+  };
+
+  window.bbApplyFConfigPreset = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.file_mode = 'rini';
+    it.config.title = 'Read FConfig Fixture Commands';
+    it.config.file_path = '.\\System\\FConfig.ini';
+    it.config.rini_batch = [
+      { section: 'FIXTURE_IN', key: 'DUT', var_name: 'FIXTURE_IN' },
+      { section: 'FIXTURE_OUT', key: 'DUT', var_name: 'FIXTURE_OUT' },
+      { section: 'FIXTURE_UP', key: 'DUT', var_name: 'FIXTURE_UP' },
+      { section: 'FIXTURE_DOWN', key: 'DUT', var_name: 'FIXTURE_DOWN' },
+      { section: 'DUT_POWER_ON', key: 'DUT{1}', var_name: 'DUT_POWER_ON' },
+      { section: 'DUT_POWER_OFF', key: 'DUT{1}', var_name: 'DUT_POWER_OFF' },
+    ];
+    it.configured = true;
+    bbRender();
+  };
+
   window.bbUploadAddRow = function (idx) {
     const it = window.bbGetBlockByNavIdx(idx);
     if (!it) return;
@@ -2781,6 +3122,49 @@
     const used = new Set(it.config.items.map(r => r.var_name));
     const nextVar = (avail.find(v => !used.has(v.name)) || avail[0] || { name: 'gCmdOut' }).name;
     it.config.items.push({ field: `SN${it.config.items.length + 1}`, var_name: nextVar });
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbAddRiniBatchRow = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.rini_batch = Array.isArray(it.config.rini_batch) ? it.config.rini_batch : [];
+    it.config.rini_batch.push({ section: it.config.section || 'Scripts', key: 'NewKey', var_name: 'gNewVal' });
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRemoveRiniBatchRow = function (idx, rIdx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch)) return;
+    it.config.rini_batch.splice(rIdx, 1);
+    bbRender();
+  };
+
+  window.bbUpdateRiniBatchRow = function (idx, rIdx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch) || !it.config.rini_batch[rIdx]) return;
+    it.config.rini_batch[rIdx][field] = val;
+    it.configured = true;
+  };
+
+  window.bbApplyFConfigPreset = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.file_mode = 'rini';
+    it.config.title = 'Read FConfig Fixture Commands';
+    it.config.file_path = '.\\System\\FConfig.ini';
+    it.config.rini_batch = [
+      { section: 'FIXTURE_IN', key: 'DUT', var_name: 'FIXTURE_IN' },
+      { section: 'FIXTURE_OUT', key: 'DUT', var_name: 'FIXTURE_OUT' },
+      { section: 'FIXTURE_UP', key: 'DUT', var_name: 'FIXTURE_UP' },
+      { section: 'FIXTURE_DOWN', key: 'DUT', var_name: 'FIXTURE_DOWN' },
+      { section: 'DUT_POWER_ON', key: 'DUT{1}', var_name: 'DUT_POWER_ON' },
+      { section: 'DUT_POWER_OFF', key: 'DUT{1}', var_name: 'DUT_POWER_OFF' },
+    ];
     it.configured = true;
     bbRender();
   };
@@ -2840,6 +3224,49 @@
     it.config.weblink = effUrl;
     it.config.tsp = found.defaultTsp || 'ATLAS,2';
     it.config.sfis_mode = 'online';
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbAddRiniBatchRow = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.rini_batch = Array.isArray(it.config.rini_batch) ? it.config.rini_batch : [];
+    it.config.rini_batch.push({ section: it.config.section || 'Scripts', key: 'NewKey', var_name: 'gNewVal' });
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRemoveRiniBatchRow = function (idx, rIdx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch)) return;
+    it.config.rini_batch.splice(rIdx, 1);
+    bbRender();
+  };
+
+  window.bbUpdateRiniBatchRow = function (idx, rIdx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch) || !it.config.rini_batch[rIdx]) return;
+    it.config.rini_batch[rIdx][field] = val;
+    it.configured = true;
+  };
+
+  window.bbApplyFConfigPreset = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.file_mode = 'rini';
+    it.config.title = 'Read FConfig Fixture Commands';
+    it.config.file_path = '.\\System\\FConfig.ini';
+    it.config.rini_batch = [
+      { section: 'FIXTURE_IN', key: 'DUT', var_name: 'FIXTURE_IN' },
+      { section: 'FIXTURE_OUT', key: 'DUT', var_name: 'FIXTURE_OUT' },
+      { section: 'FIXTURE_UP', key: 'DUT', var_name: 'FIXTURE_UP' },
+      { section: 'FIXTURE_DOWN', key: 'DUT', var_name: 'FIXTURE_DOWN' },
+      { section: 'DUT_POWER_ON', key: 'DUT{1}', var_name: 'DUT_POWER_ON' },
+      { section: 'DUT_POWER_OFF', key: 'DUT{1}', var_name: 'DUT_POWER_OFF' },
+    ];
     it.configured = true;
     bbRender();
   };
@@ -2954,6 +3381,49 @@
     const n = Math.max(1, Math.min(8, Number(count) || 1));
     it.config.channels = JSON.parse(JSON.stringify(presets.slice(0, n)));
     it.config.mode = (n > 4) ? 'RSE' : (it.config.mode || 'RSE');
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbAddRiniBatchRow = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.rini_batch = Array.isArray(it.config.rini_batch) ? it.config.rini_batch : [];
+    it.config.rini_batch.push({ section: it.config.section || 'Scripts', key: 'NewKey', var_name: 'gNewVal' });
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRemoveRiniBatchRow = function (idx, rIdx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch)) return;
+    it.config.rini_batch.splice(rIdx, 1);
+    bbRender();
+  };
+
+  window.bbUpdateRiniBatchRow = function (idx, rIdx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch) || !it.config.rini_batch[rIdx]) return;
+    it.config.rini_batch[rIdx][field] = val;
+    it.configured = true;
+  };
+
+  window.bbApplyFConfigPreset = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.file_mode = 'rini';
+    it.config.title = 'Read FConfig Fixture Commands';
+    it.config.file_path = '.\\System\\FConfig.ini';
+    it.config.rini_batch = [
+      { section: 'FIXTURE_IN', key: 'DUT', var_name: 'FIXTURE_IN' },
+      { section: 'FIXTURE_OUT', key: 'DUT', var_name: 'FIXTURE_OUT' },
+      { section: 'FIXTURE_UP', key: 'DUT', var_name: 'FIXTURE_UP' },
+      { section: 'FIXTURE_DOWN', key: 'DUT', var_name: 'FIXTURE_DOWN' },
+      { section: 'DUT_POWER_ON', key: 'DUT{1}', var_name: 'DUT_POWER_ON' },
+      { section: 'DUT_POWER_OFF', key: 'DUT{1}', var_name: 'DUT_POWER_OFF' },
+    ];
     it.configured = true;
     bbRender();
   };
@@ -3163,6 +3633,49 @@
     it.config = it.config || {};
     it.config.multi_refs = Array.isArray(it.config.multi_refs) ? it.config.multi_refs : [];
     it.config.multi_refs.push({ var_name: 'gVar' + (it.config.multi_refs.length + 1), extract_mode: 'within', left_delim: 'Key:', right_delim: '\\n', trim: true, rm_mac: false, up_string: false, rp_space: false });
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbAddRiniBatchRow = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.rini_batch = Array.isArray(it.config.rini_batch) ? it.config.rini_batch : [];
+    it.config.rini_batch.push({ section: it.config.section || 'Scripts', key: 'NewKey', var_name: 'gNewVal' });
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRemoveRiniBatchRow = function (idx, rIdx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch)) return;
+    it.config.rini_batch.splice(rIdx, 1);
+    bbRender();
+  };
+
+  window.bbUpdateRiniBatchRow = function (idx, rIdx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config.rini_batch) || !it.config.rini_batch[rIdx]) return;
+    it.config.rini_batch[rIdx][field] = val;
+    it.configured = true;
+  };
+
+  window.bbApplyFConfigPreset = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.file_mode = 'rini';
+    it.config.title = 'Read FConfig Fixture Commands';
+    it.config.file_path = '.\\System\\FConfig.ini';
+    it.config.rini_batch = [
+      { section: 'FIXTURE_IN', key: 'DUT', var_name: 'FIXTURE_IN' },
+      { section: 'FIXTURE_OUT', key: 'DUT', var_name: 'FIXTURE_OUT' },
+      { section: 'FIXTURE_UP', key: 'DUT', var_name: 'FIXTURE_UP' },
+      { section: 'FIXTURE_DOWN', key: 'DUT', var_name: 'FIXTURE_DOWN' },
+      { section: 'DUT_POWER_ON', key: 'DUT{1}', var_name: 'DUT_POWER_ON' },
+      { section: 'DUT_POWER_OFF', key: 'DUT{1}', var_name: 'DUT_POWER_OFF' },
+    ];
     it.configured = true;
     bbRender();
   };
@@ -3764,6 +4277,10 @@
               </label>
             `, { subtitle: '控制 DUTs 工作表 ScanBarcode 規則' })}
             ${c.enable_scan !== false ? _bbStepBox('STEP 2', '條碼格式規則與即時預覽', `
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                <button type="button" class="bb-hmi-btn" onclick="bbUpdateField(${idx},'barcode_name','ISN');bbUpdateField(${idx},'isn_len','17');bbUpdateField(${idx},'isn_pattern','[0-9A-F]',true)">📋 17 碼 Hex ISN</button>
+                <button type="button" class="bb-hmi-btn" onclick="bbSetQrIsnPreset(${idx})">📷 {QRISN,,} QR 掃碼 ＋ StringScan 拆解 (11. LOCK)</button>
+              </div>
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px;">
                 <label style="font-weight:800; font-size:0.93rem;">條碼欄位名稱 (Name)
                   <input value="${_esc(c.barcode_name || 'ISN')}" oninput="bbUpdateField(${idx},'barcode_name',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
@@ -3784,6 +4301,22 @@
                   <div style="font-weight:800; font-size:0.93rem; margin-bottom:4px;">ScanBarcode 預覽</div>
                   <div class="mono" style="background:#EFF6FF; border:1.5px solid #2563EB; color:#1E3A8A; font-weight:800; padding:7px 10px; border-radius:6px;">{${_esc(c.barcode_name || 'ISN')},${_esc(c.isn_len ?? '')},${_esc(c.isn_pattern ?? '')}}</div>
                 </div>
+              </div>
+              <div style="margin-top:10px; padding-top:8px; border-top:1px dashed #CBD5E1;">
+                <label style="display:inline-flex; align-items:center; gap:7px; font-weight:800; font-size:0.9rem; cursor:pointer;">
+                  <input type="checkbox" ${c.string_scan_enabled ? 'checked' : ''} onchange="bbUpdateField(${idx},'string_scan_enabled',this.checked,true)">
+                  <span>附加 :Utility.StringScan 拆解複合條碼欄位（如 QR Code 含多段資訊）</span>
+                </label>
+                ${c.string_scan_enabled ? `
+                  <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
+                    <label style="font-size:0.86rem; font-weight:700;">格式字串 (Format)
+                      <input value="${_esc(c.string_scan_fmt || '-%en-%en-%en')}" oninput="bbUpdateField(${idx},'string_scan_fmt',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    </label>
+                    <label style="font-size:0.86rem; font-weight:700;">Ref 接收變數清單
+                      <input value="${_esc(c.string_scan_ref || '$gL1;$gL2;$gL3;')}" oninput="bbUpdateField(${idx},'string_scan_ref',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    </label>
+                  </div>
+                ` : ''}
               </div>
             `, { tinted: true }) : _bbStepBox('STEP 2', '免掃條碼說明', `
               <div style="font-size:0.93rem; color:#475569; font-weight:700;">
@@ -4432,7 +4965,9 @@
                 ${[
                   ['yes_no', '✅❌ YES / NO 雙按鈕判斷（點 No 判 Fail 或分支）'],
                   ['ok_only', '👍 單顆「好(OK)」提示確認'],
-                  ['input', '⌨️ 彈出輸入框讓作業員刷子條碼']
+                  ['input', '⌨️ 彈出輸入框讓作業員刷子條碼'],
+                  ['image_wait', '🖼️ 顯示等待／導引圖片 (:ShowImageMessage)'],
+                  ['close_msg', '✖️ 關閉先前訊息／圖片窗 (:CloseMessage)']
                 ].map(([m, lbl]) => `
                   <label class="bb-opt-pill ${c.prompt_mode === m ? 'active' : ''}">
                     <input type="radio" name="bbPromptM_${idx}" ${c.prompt_mode === m ? 'checked' : ''} onchange="bbUpdateField(${idx},'prompt_mode','${m}',true)"> ${lbl}
@@ -4445,11 +4980,32 @@
                 <label style="font-weight:800; font-size:0.93rem;">測項名稱 (Title)
                   <input value="${_esc(c.title || 'Operator Check')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <label style="font-weight:800; font-size:0.93rem;">視窗上要顯示給作業員看的提示文字
-                  <input value="${_esc(c.message || '')}" oninput="bbUpdateField(${idx},'message',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
+                ${(c.prompt_mode !== 'image_wait' && c.prompt_mode !== 'close_msg') ? `
+                  <label style="font-weight:800; font-size:0.93rem;">視窗上要顯示給作業員看的提示文字
+                    <input value="${_esc(c.message || '')}" oninput="bbUpdateField(${idx},'message',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                ` : ''}
               </div>
-              ${c.prompt_mode === 'yes_no' ? `
+              ${c.prompt_mode === 'image_wait' ? `
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px; align-items:end; padding-top:4px;">
+                  <label style="font-size:0.93rem; font-weight:800;">顯示圖片／GIF 檔名
+                    <input value="${_esc(c.img_file || 'Loimage.gif')}" oninput="bbUpdateField(${idx},'img_file',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.9rem; font-weight:800; cursor:pointer; padding-bottom:6px;">
+                    <input type="checkbox" ${c.pair_close ? 'checked' : ''} onchange="bbUpdateField(${idx},'pair_close',this.checked,true)">
+                    <span>待機後自動接續 :CloseMessage</span>
+                  </label>
+                  ${c.pair_close ? `
+                    <label style="font-size:0.93rem; font-weight:800;">顯示持續時間 (ms)
+                      <input type="number" value="${_esc(c.delay_ms || '1500')}" oninput="bbUpdateField(${idx},'delay_ms',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    </label>
+                  ` : ''}
+                </div>
+              ` : c.prompt_mode === 'close_msg' ? `
+                <div style="font-size:0.92rem; color:#475569; background:#FFFFFF; border:1px solid #CBD5E1; border-radius:6px; padding:8px 10px; margin-top:6px;">
+                  執行 <code>:CloseMessage</code>（<code>ExecMode=3</code>），安全關閉先前透過 <code>ShowImageMessage</code> 開啟的提示畫面。
+                </div>
+              ` : c.prompt_mode === 'yes_no' ? `
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; align-items:end; padding-top:4px;">
                   <label style="font-size:0.93rem; font-weight:800;">過關按鈕文字
                     <input value="${_esc(c.yes_label || 'Yes')}" oninput="bbUpdateField(${idx},'yes_label',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
@@ -4575,7 +5131,7 @@
           if (cat === 'POWER') return /IPOWER|IPRO|PPH|PSS1503|PS2005|Chroma|KEITHLEY23|Keithley2380/i.test(nm);
           if (cat === 'AUDIO') return /^RST$|NI4461|HXTaudio|SAu3751/i.test(nm);
           if (cat === 'LED') return /Feasa|LED/i.test(nm);
-          if (cat === 'RF') return /IQ|XelM8|MT8870|RFSW|OSP|SAn|SFE/i.test(nm);
+          if (cat === 'RF') return /IQ|XelM8|MT8870|RFSW|OSP|SAn|SFE|FC6000/i.test(nm);
           return true;
         };
         let filtered = insts;
@@ -4593,7 +5149,7 @@
         const catBadge = (nm) => {
           if (/NI6008|DAQ970A|DIO6509/i.test(nm)) return '⚡ DAQ';
           if (/^RST$|NI4461|HXTaudio|SAu3751/i.test(nm)) return '🔊 聲學';
-          if (/IQ|XelM8|MT8870|U2004|RFSW|OSP|SAn|SFE/i.test(nm)) return '📶 RF';
+          if (/IQ|XelM8|MT8870|U2004|RFSW|OSP|SAn|SFE|FC6000/i.test(nm)) return '📶 RF';
           if (/Feasa|LED/i.test(nm)) return '💡 色光';
           if (/PPH|PSS1503|PS2005|IPOWER|IPRO|Chroma|2302|2380/i.test(nm)) return '🔋 電源';
           if (/Agilent|34401|GDM|Keithley27|MDA/i.test(nm)) return '📏 電錶';
@@ -4604,6 +5160,7 @@
         const hmiKind = (() => {
           if (c.inst_mode === 'ni6009' || /ni6008/i.test(selectedName)) return 'ni6009';
           if (c.inst_mode === 'rf' || /iqapi|iqflex|xelm8|mt8870/i.test(selectedName)) return 'rf';
+          if (/fc6000/i.test(selectedName)) return 'fc6000';
           if (/feasa/i.test(selectedName)) return 'feasa';
           if (/^rst$/i.test(selectedName)) return 'rst';
           if (/ipower|ipro/i.test(selectedName)) return 'ipower';
@@ -4742,12 +5299,52 @@
                 </label>
               </div>
             `;
-          } else if (hmiKind === 'rst') {
-            const tsp = c.ts_phase || 'RECMIC';
+          } else if (hmiKind === 'fc6000') {
+            const fcMode = c.fc_mode || 'fcrg';
             hmiHtml = `
-              <div style="font-weight:900; color:#0F766E; font-size:1.05rem;">🔊 TrustSystem 13.0 聲學人機介面 (Sub=1 RST.dll)</div>
+              <div style="font-weight:900; color:#6D28D9; font-size:1.05rem;">📶 ${_esc(selectedName)} Sub-GHz 頻率／功率計人機 (FCPM6000.dll)</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="bb-hmi-btn ${fcMode !== 'rst' ? 'active' : ''}" onclick="bbUpdateField(${idx},'fc_mode','fcrg',true)">📡 頻偏與功率量測 (FcRG · :Dev.rFRPW)</button>
+                <button type="button" class="bb-hmi-btn ${fcMode === 'rst' ? 'active' : ''}" onclick="bbUpdateField(${idx},'fc_mode','rst',true)">🔄 裝置復位 Reset (Rst · :Dev.Rst)</button>
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                <label style="font-weight:700;">測項標題 (Title)
+                  <input value="${_esc(c.title_name || 'Sub-G_Cal')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                ${fcMode !== 'rst' ? `
+                  <label style="font-weight:700;">頻率下限 DL (MHz)
+                    <input value="${_esc(c.dl_val || '433.4200')}" oninput="bbUpdateField(${idx},'dl_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:700;">頻率上限 UL (MHz)
+                    <input value="${_esc(c.ul_val || '434.4200')}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:700;">功率下限 (dBm)
+                    <input value="${_esc(c.pwr_dl || '-20')}" oninput="bbUpdateField(${idx},'pwr_dl',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:700;">功率上限 (dBm)
+                    <input value="${_esc(c.pwr_ul || '20')}" oninput="bbUpdateField(${idx},'pwr_ul',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                ` : ''}
+                <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; padding-top:20px; cursor:pointer;">
+                  <input type="checkbox" ${c.use_slot_switch ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_slot_switch',this.checked,true)">
+                  <span>Switch 多槽參數 (FC6000-{1})</span>
+                </label>
+              </div>
+              <div style="background:#F5F3FF; color:#5B21B6; border:1px solid #DDD6FE; border-radius:7px; padding:8px 10px; font-size:0.9rem;">
+                依 Peter 02. RF SubG 實戰規範：<code>:ObtainDevice</code> ➔ <code>:Dev.GSN</code> ➔ <code>:Dev.CHECK</code> ➔ <code>:Dev.rFRPW</code> ($sg_Freq / $sg_PWR) ➔ <code>:ReleaseDevice</code>
+              </div>
+            `;
+          } else if (hmiKind === 'rst') {
+            const rstDrv = c.rst_driver_mode || 'main';
+            const tsp = c.ts_phase || (rstDrv === 'main' ? 'SPK' : 'RECMIC');
+            hmiHtml = `
+              <div style="font-weight:900; color:#0F766E; font-size:1.05rem;">🔊 TrustSystem 13.0 聲學人機介面 (RST.dll)</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                <button type="button" class="bb-hmi-btn ${rstDrv === 'main' ? 'active' : ''}" onclick="bbUpdateField(${idx},'rst_driver_mode','main',true)">🎯 標準主裝置模式 (Peter 09. ACOUSTIC · :ObtainDevice)</button>
+                <button type="button" class="bb-hmi-btn ${rstDrv === 'subdev' ? 'active' : ''}" onclick="bbUpdateField(${idx},'rst_driver_mode','subdev',true)">🧩 舊版 Sub=1 模式 (:ObtainSubDevice,"RST")</button>
+              </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                ${[['RECMIC','🎤 麥克風錄音 (RECMIC)'],['SPKFR','🔊 喇叭頻響 (SPKFR)'],['SPKTHD','🎵 諧波失真 (SPKTHD)'],['MICFR','📡 MIC 頻響 (MICFR)']].map(([p, lbl]) => `
+                ${[['SPK','🔊 喇叭 SPK'],['MIC1','🎤 麥克風 MIC1'],['RECMIC','🎤 錄音 RECMIC'],['SPKFR','📊 喇叭頻響 SPKFR']].map(([p, lbl]) => `
                   <button type="button" class="bb-hmi-btn ${tsp === p ? 'active' : ''}" onclick="bbUpdateField(${idx},'ts_phase','${p}',true)">${lbl}</button>
                 `).join('')}
               </div>
@@ -4758,9 +5355,15 @@
                 <label style="font-weight:700;">TS_Phase 名稱
                   <input value="${_esc(tsp)}" oninput="bbUpdateField(${idx},'ts_phase',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <label style="font-weight:700;">ReturnData 解析工具
-                  <input value="${_esc(c.parse_tool || 'TrustSystem_Return_Tool.exe')}" oninput="bbUpdateField(${idx},'parse_tool',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
+                ${rstDrv === 'main' ? `
+                  <label style="font-weight:700;">ReturnData 取值項
+                    <input value="${_esc(c.return_item || 'Freqresp -SPK-in1,0')}" oninput="bbUpdateField(${idx},'return_item',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                ` : `
+                  <label style="font-weight:700;">ReturnData 解析工具
+                    <input value="${_esc(c.parse_tool || 'TrustSystem_Return_Tool.exe')}" oninput="bbUpdateField(${idx},'parse_tool',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                `}
                 <label style="font-weight:700;">輸出變數 (免打 $)
                   <input value="${_esc(c.ret_var || 'TS_SPL')}" oninput="bbUpdateField(${idx},'ret_var',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
@@ -4772,7 +5375,9 @@
                 </label>
               </div>
               <div style="background:#CCFBF1; color:#115E59; border-radius:7px; padding:8px 10px; font-size:0.9rem;">
-                自動產生 7 列序列：<code>:ObtainSubDevice,"RST"</code> ➔ <code>:Utility.DFile,"ReturnData.txt"</code> ➔ <code>:sDev.Goto,"*$(TS_Phase),2000"</code> ➔ <code>TSCommand</code> ➔ <code>TSEnd</code> ➔ <code>CMD</code> ➔ <code>ReleaseSubDevice</code>
+                ${rstDrv === 'main'
+                  ? '主裝置序列 (Peter 09. ACOUSTIC)：<code>:ObtainDevice</code> ➔ <code>:Dev.SN_Number</code> ➔ <code>:Dev.Goto</code> ➔ <code>:Dev.TSCommand</code> ➔ <code>:Func.ChkFileExit</code> ➔ <code>:Dev.TSEnd</code> ➔ <code>:Dev.ReturnData</code>'
+                  : '相容子裝置序列：<code>:ObtainSubDevice,"RST"</code> ➔ <code>:Utility.DFile,"ReturnData.txt"</code> ➔ <code>:sDev.Goto</code> ➔ <code>TSCommand</code> ➔ <code>TSEnd</code> ➔ <code>CMD</code>'}
               </div>
             `;
           } else if (hmiKind === 'ipower') {
@@ -4847,6 +5452,15 @@
                   <label style="font-weight:700;">電流上限 UL
                     <input value="${_esc(c.ul_val || '800')}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
+                  <label style="font-weight:700;">採樣次數 (例 5 -> MSCurr,5)
+                    <input value="${_esc(c.pwr_sample_cnt || '')}" placeholder="空白單次" oninput="bbUpdateField(${idx},'pwr_sample_cnt',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                ` : ''}
+                ${/pss1503|ps2005/i.test(selectedName) ? `
+                  <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; padding-top:20px; cursor:pointer;">
+                    <input type="checkbox" ${c.use_slot_switch ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_slot_switch',this.checked,true)">
+                    <span>Switch 多槽參數 (例 PSS1503-{1})</span>
+                  </label>
                 ` : ''}
               </div>
             `;
@@ -4902,21 +5516,61 @@
               </label>
             `;
           } else if (hmiKind === 'rf') {
+            const rfEng = c.rf_engine || (/xelm8/i.test(selectedName) ? 'mt7682_xelm8' : 'iqxel');
             hmiHtml = `
               <div style="font-weight:900; color:#6D28D9; font-size:1.05rem;">📶 ${_esc(selectedName)} RF 無線綜合測試儀人機面板</div>
+              <div style="display:flex; gap:7px; flex-wrap:wrap;">
+                <button type="button" class="bb-hmi-btn ${rfEng === 'iqxel' ? 'active' : ''}" onclick="bbUpdateField(${idx},'rf_engine','iqxel',true)">📡 LitePoint IQxel (Broadcom wl CLI)</button>
+                <button type="button" class="bb-hmi-btn ${rfEng === 'mt7682_xelm8' ? 'active' : ''}" onclick="bbUpdateField(${idx},'rf_engine','mt7682_xelm8',true)">🔥 MT7682 + XelM8-A/B (Peter 02. RF 實戰)</button>
+                <button type="button" class="bb-hmi-btn ${rfEng === 'subg_fc6000' ? 'active' : ''}" onclick="bbUpdateField(${idx},'rf_engine','subg_fc6000',true)">📻 Sub-G 433MHz 校正 (FC6000)</button>
+              </div>
               <div class="bb-hmi-lcd" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <span>TARGET: <b style="color:#FDE047;">${_esc(selectedName)}</b></span>
-                <span style="color:#4ADE80;">CH6 MCS7 · TX (13~17dBm) &amp; EVM + RX Verify</span>
+                <span>ENGINE: <b style="color:#FDE047;">${_esc(rfEng.toUpperCase())}</b> (${_esc(selectedName)})</span>
+                <span style="color:#4ADE80;">${rfEng === 'mt7682_xelm8' ? 'Marco TX-Cal / TX / RX / TX-PL · DutMT7682.dll' : (rfEng === 'subg_fc6000' ? 'FC6000 Dev.rFRPW + SetOprVal 頻偏計算' : 'CH6 MCS7 · TX & EVM + RX Verify')}</span>
               </div>
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-                <label style="font-weight:700;">儀器連線字串 / IP &amp; PathLoss
-                  <input value="${_esc(c.settings_str || '192.168.100.254,1,2,1,60000,PathLoss.ini')}" oninput="bbUpdateField(${idx},'settings_str',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">測項標題
-                  <input value="${_esc(c.title_name || 'WIFI RF Test')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-              </div>
-              <div style="font-size:0.9rem; color:#4C1D95; background:#F5F3FF; border:1px solid #DDD6FE; border-radius:7px; padding:8px 10px;">預設附帶標準 CH6 MCS7 Tx Power (13~17dBm) &amp; EVM + Rx 驗測與 Marco 子工作表。</div>
+              ${rfEng === 'mt7682_xelm8' ? `
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                  <label style="font-weight:700;">測項標題
+                    <input value="${_esc(c.title_name || 'MT7682 WIFI RF Test')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:700;">$txIndex 預設
+                    <input value="${_esc(c.tx_index || '21')}" oninput="bbUpdateField(${idx},'tx_index',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:700;">$XtaIndex 預設
+                    <input value="${_esc(c.xta_index || '1E')}" oninput="bbUpdateField(${idx},'xta_index',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:700;">$OfData 預設
+                    <input value="${_esc(c.of_data || 'D5')}" oninput="bbUpdateField(${idx},'of_data',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                </div>
+                <div style="display:flex; gap:14px; flex-wrap:wrap; font-weight:800; font-size:0.9rem;">
+                  <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" ${c.include_tx_cal !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_tx_cal',this.checked,true)"> 含 TX-Cal (校正回寫 eFuse)</label>
+                  <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" ${c.include_tx_pl ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_tx_pl',this.checked,true)"> 含 TX-PL (PathLoss 計算寫 INI)</label>
+                  <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" ${c.use_slot_switch !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_slot_switch',this.checked,true)"> 參數化 Switch (XelM8-{2},"1:{3}-{4}")</label>
+                </div>
+              ` : rfEng === 'subg_fc6000' ? `
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                  <label style="font-weight:700;">測項標題
+                    <input value="${_esc(c.title_name || 'Sub-G_Cal')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:700;">頻率下限 (MHz)
+                    <input value="${_esc(c.freq_dl || '433.4200')}" oninput="bbUpdateField(${idx},'freq_dl',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:700;">頻率上限 (MHz)
+                    <input value="${_esc(c.freq_ul || '434.4200')}" oninput="bbUpdateField(${idx},'freq_ul',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                </div>
+              ` : `
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                  <label style="font-weight:700;">儀器連線字串 / IP &amp; PathLoss
+                    <input value="${_esc(c.settings_str || '192.168.100.254,1,2,1,60000,PathLoss.ini')}" oninput="bbUpdateField(${idx},'settings_str',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:700;">測項標題
+                    <input value="${_esc(c.title_name || 'WIFI RF Test')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                </div>
+                <div style="font-size:0.9rem; color:#4C1D95; background:#F5F3FF; border:1px solid #DDD6FE; border-radius:7px; padding:8px 10px;">預設附帶標準 CH6 MCS7 Tx Power (13~17dBm) &amp; EVM + Rx 驗測與 Marco 子工作表。</div>
+              `}
             `;
           }
         }
@@ -5475,10 +6129,16 @@
           </div>
         `;
 
-      case 'ext_file':
+      case 'ext_file': {
+        const batchList = Array.isArray(c.rini_batch) ? c.rini_batch : [];
+        const isBatch = (c.file_mode !== 'rtxt' && batchList.length > 0);
         return `
           <div class="bb-step-stack">
             ${_bbStepBox('STEP 1', '📄 讀取外部設定檔 (.ini / .txt) 並寫入變數', `
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                <button type="button" class="bb-hmi-btn" onclick="bbApplyFConfigPreset(${idx})">🤖 一鍵套用 FConfig.ini 治具命令批次表 (6 項)</button>
+                ${c.file_mode !== 'rtxt' ? `<button type="button" class="bb-hmi-btn" onclick="bbAddRiniBatchRow(${idx})">➕ 新增多筆 INI 鍵值列 (${batchList.length})</button>` : ''}
+              </div>
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
                 <label style="font-weight:800; font-size:0.93rem;">檔案類型
                   <select onchange="bbUpdateField(${idx},'file_mode',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
@@ -5486,10 +6146,15 @@
                     <option value="rtxt" ${c.file_mode === 'rtxt' ? 'selected' : ''}>讀取 .txt 文字 (:Utility.Rtxt)</option>
                   </select>
                 </label>
+                ${isBatch ? `
+                  <label style="font-weight:800; font-size:0.93rem;">階段標題 (Title)
+                    <input value="${_esc(c.title || 'Read INI Batch')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                ` : ''}
                 <label style="font-weight:800; font-size:0.93rem;">檔案路徑
                   <input value="${_esc(c.file_path || '.\\\\System\\\\config.ini')}" oninput="bbUpdateField(${idx},'file_path',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                ${c.file_mode !== 'rtxt' ? `
+                ${c.file_mode !== 'rtxt' && !isBatch ? `
                   <label style="font-weight:800; font-size:0.93rem;">INI Section / Key
                     <div style="display:flex; gap:4px; margin-top:4px;">
                       <input value="${_esc(c.section || 'Scripts')}" oninput="bbUpdateField(${idx},'section',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
@@ -5497,13 +6162,30 @@
                     </div>
                   </label>
                 ` : ''}
-                <label style="font-weight:800; font-size:0.93rem;">存進變數 ($)
-                  <input value="${_esc(c.var_name || 'gExtVal')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
+                ${!isBatch ? `
+                  <label style="font-weight:800; font-size:0.93rem;">存進變數 ($)
+                    <input value="${_esc(c.var_name || 'gExtVal')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                ` : ''}
               </div>
+              ${isBatch ? `
+                <div style="margin-top:10px; display:flex; flex-direction:column; gap:6px;">
+                  <div style="font-weight:800; font-size:0.88rem; color:#334155;">批次 INI 鍵值清單（同一 Title 連續產生 :Utility.Rini）：</div>
+                  ${batchList.map((br, bi) => `
+                    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:#F8FAFC; padding:5px 8px; border-radius:6px; border:1px solid #CBD5E1;">
+                      <input value="${_esc(br.section || '')}" placeholder="Section" oninput="bbUpdateRiniBatchRow(${idx},${bi},'section',this.value)" class="mono" style="flex:1; min-width:110px; padding:4px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                      <input value="${_esc(br.key || '')}" placeholder="Key" oninput="bbUpdateRiniBatchRow(${idx},${bi},'key',this.value)" class="mono" style="width:110px; padding:4px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                      <span style="font-weight:800;">➔ $</span>
+                      <input value="${_esc(br.var_name || '')}" placeholder="變數名" oninput="bbUpdateRiniBatchRow(${idx},${bi},'var_name',this.value)" class="mono" style="flex:1; min-width:110px; padding:4px 7px; border:1px solid #94A3B8; border-radius:5px;">
+                      <button type="button" class="bb-hmi-btn" style="padding:3px 8px; color:#DC2626;" onclick="bbRemoveRiniBatchRow(${idx},${bi})">✕</button>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
             `)}
           </div>
         `;
+      }
 
       case 'set_val':
         return `
@@ -5592,6 +6274,7 @@
                   ['conversion', '🔄 進制轉換 (:Utility.ConVersion H2D/D2H)'],
                   ['set_cdti_val', '🔀 條件賦值 (:SetCdtiVal)'],
                   ['math', '➕ 四則運算 (:Utility.MATH)'],
+                  ['hex_signed_16', '➖ 16-bit Hex 補數換算 (-65.536)'],
                 ].map(([mk, ml]) => `
                   <button type="button" class="bb-opt-pill ${om === mk ? 'active' : ''}" onclick="bbUpdateField(${idx},'opr_mode','${mk}',true)">${ml}</button>
                 `).join('')}
@@ -5603,7 +6286,20 @@
                 <label style="font-weight:800; font-size:0.93rem;">輸出變數名稱 (免打 $)
                   <input value="${_esc(c.var_name || 'DUT_DIFF')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                ${om === 'conversion' ? `
+                ${om === 'hex_signed_16' ? `
+                  <label style="font-weight:800; font-size:0.93rem;">來源 Hex 變數
+                    <input value="${_esc(c.src_expr || '*(ch1pek)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:800; font-size:0.93rem;">首位判斷字元變數
+                    <input value="${_esc(c.sign_var || 'ch1First')}" oninput="bbUpdateField(${idx},'sign_var',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-weight:800; font-size:0.93rem;">縮放除數 / 負數扣除值
+                    <div style="display:flex; gap:5px; margin-top:4px;">
+                      <input value="${_esc(c.scale_div || '1000')}" oninput="bbUpdateField(${idx},'scale_div',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                      <input value="${_esc(c.neg_offset || '65.536')}" oninput="bbUpdateField(${idx},'neg_offset',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    </div>
+                  </label>
+                ` : om === 'conversion' ? `
                   <label style="font-weight:800; font-size:0.93rem;">轉換模式 (H2D / D2H / Asc2Hex)
                     <input value="${_esc(c.conv_mode || 'H2D')}" oninput="bbUpdateField(${idx},'conv_mode',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
@@ -5656,23 +6352,37 @@
       case 'dll_call': {
         const dmode = c.dll_mode || 'utility';
         const uact = c.util_action || 'gen_dt';
+        const alAct = c.al_action || 'init';
+        const rbAct = c.rb_action || 'init_query';
+        const camAct = c.cam_action || 'SFR';
         return `
           <div class="bb-step-stack">
-            ${_bbStepBox('STEP 1', '選擇呼叫模式（內建 Utility 或外部客製 DLL）', `
+            ${_bbStepBox('STEP 1', '選擇呼叫模式（Utility 工具 / 產線預設 DLL 套件 / 自訂 DLL）', `
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <label class="bb-opt-pill ${dmode === 'utility' ? 'active' : ''}">
-                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'utility' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','utility',true)"> 🧰 內建 Utility 工具指令（時間戳 / GetCOM / CFile / MD5 / ChkLEN / CloseMsg）
+                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'utility' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','utility',true)"> 🧰 內建 Utility 工具
+                </label>
+                <label class="bb-opt-pill ${dmode === 'autlabs' ? 'active' : ''}">
+                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'autlabs' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','autlabs',true)"> 🏭 AutLabs 產線整合 (AutLabs.dll)
+                </label>
+                <label class="bb-opt-pill ${dmode === 'robot' ? 'active' : ''}">
+                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'robot' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','robot',true)"> 🦾 Robot 機械手臂 (RobotClient.dll)
+                </label>
+                <label class="bb-opt-pill ${dmode === 'campega' ? 'active' : ''}">
+                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'campega' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','campega',true)"> 📷 光學影像 (CamPEGA / SMCC)
                 </label>
                 <label class="bb-opt-pill ${dmode === 'custom_dll' ? 'active' : ''}">
-                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'custom_dll' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','custom_dll',true)"> 🔌 掛載並呼叫外部客製 DLL（自動寫入 DUTs Connection）
+                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'custom_dll' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','custom_dll',true)"> 🔌 手動掛載外部 DLL
                 </label>
               </div>
             `)}
-            ${_bbStepBox('STEP 2', dmode === 'utility' ? '挑選 Utility 指令動作與參數' : '設定外部 DLL 檔名與呼叫參數', dmode === 'utility' ? `
+            ${_bbStepBox('STEP 2', dmode === 'utility' ? '挑選 Utility 指令動作與參數' : (dmode === 'autlabs' ? 'AutLabs 生命週期動作 (*$(AULAB))' : (dmode === 'robot' ? 'RobotClient 握手流程動作' : (dmode === 'campega' ? 'CamPEGA / SMCC 光學視覺與擷取' : '設定外部 DLL 檔名與呼叫參數'))), dmode === 'utility' ? `
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
                 ${[
                   ['gen_dt', '🕒 GenDT 時間戳', '產生日期時間字串（:Utility.GenDT）存入變數供寫入裝置或 Log'],
                   ['cmd', '⚡ Utility.CMD 執行檔', '以 Centimani 內建 :Utility.CMD 直接執行 .exe/.bat 工具，免建 DUTs 連線'],
+                  ['chk_dt', '📅 ChkDT 校驗天數', '檢查 PathLoss 或校正板上次校驗距今天數 (:Utility.ChkDT)'],
+                  ['ex_file', '📂 ExFile 查檔案存在', '確認目標韌體/設定檔是否存在 (:Utility.ExFile)'],
                   ['get_com', '🔌 GetCOM+AddAttr 抓埠', '自動依 USB PortID/VID/PID 搜尋 COM Port 並綁定到指定 UART 別名'],
                   ['cfile', '📁 CFile 複製檔案', '複製測試紀錄或韌體檔案到指定資料夾（:Utility.CFile）'],
                   ['fchksum', '🔐 fChkSum MD5檢查', '驗證本機檔案 MD5 雜湊值是否符合預期（:Utility.fChkSum）'],
@@ -5692,7 +6402,14 @@
                 <label style="font-size:0.93rem; font-weight:800;">階段標題 (Title)
                   <input value="${_esc(c.title || 'Utility Step')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                ${uact === 'get_com' ? `
+                ${uact === 'chk_dt' ? `
+                  <label style="font-size:0.93rem; font-weight:800;">專案名稱 <input value="${_esc(c.chk_proj || 'Olympus')}" oninput="bbUpdateField(${idx},'chk_proj',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">PathLoss Key <input value="${_esc(c.chk_key || 'M8_Path')}" oninput="bbUpdateField(${idx},'chk_key',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">容許天數 (DL / UL) <div style="display:flex; gap:5px; margin-top:3px;"><input value="${_esc(c.dl ?? '0')}" oninput="bbUpdateField(${idx},'dl',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;"><input value="${_esc(c.ul ?? '2')}" oninput="bbUpdateField(${idx},'ul',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;"></div></label>
+                ` : uact === 'ex_file' ? `
+                  <label style="font-size:0.93rem; font-weight:800;">檢查檔案路徑 <input value="${_esc(c.src_path || '.\\\\System\\\\fw.hex')}" oninput="bbUpdateField(${idx},'src_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">結果變數 <input value="${_esc(c.var_name || 'rMSG')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                ` : uact === 'get_com' ? `
                   <label style="font-size:0.93rem; font-weight:800;">PortID / Token <input value="${_esc(c.port_id || '*$(PortID)')}" oninput="bbUpdateField(${idx},'port_id',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                   <label style="font-size:0.93rem; font-weight:800;">目標 UART 別名 <input value="${_esc(c.target_alias || 'LinuxUART')}" oninput="bbUpdateField(${idx},'target_alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'cfile' ? `
@@ -5733,6 +6450,73 @@
                   <label style="font-size:0.93rem; font-weight:800;">存進變數 ($) <input value="${_esc(c.var_name || 'sDATE1')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 `}
               </div>
+            ` : dmode === 'autlabs' ? `
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                ${[
+                  ['init', '🚀 開局 Load ＋ UnitIn'],
+                  ['active', '🔵 回報階段狀態 Active'],
+                  ['upload', '📤 上傳圖檔 Upload'],
+                  ['teardown', '🏁 收尾 Metric2 / UnLoad']
+                ].map(([ak, al]) => `
+                  <button type="button" class="bb-opt-pill ${alAct === ak ? 'active' : ''}" style="padding:5px 11px;" onclick="bbUpdateField(${idx},'al_action','${ak}',true)">${al}</button>
+                `).join('')}
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:9px;">
+                <label style="font-size:0.93rem; font-weight:800;">階段標題 (Title)
+                  <input value="${_esc(c.title || 'AutLabs Step')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                ${alAct === 'active' ? `
+                  <label style="font-size:0.93rem; font-weight:800;">狀態顯示文字 (Step Label)
+                    <input value="${_esc(c.al_label || 'Check Station Status')}" oninput="bbUpdateField(${idx},'al_label',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                ` : alAct === 'upload' ? `
+                  <label style="font-size:0.93rem; font-weight:800;">Upload 標籤名
+                    <input value="${_esc(c.upload_tag || 'Station Image')}" oninput="bbUpdateField(${idx},'upload_tag',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="font-size:0.93rem; font-weight:800;">圖檔路徑
+                    <input value="${_esc(c.src_path || '.\\\\Record\\\\*(ISN).bmp')}" oninput="bbUpdateField(${idx},'src_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                ` : `<div style="font-size:0.9rem; color:#475569; align-self:center;">自動掛載 <code>AutLabs.dll</code> 與全域開關 <code>*$(AULAB)</code>。</div>`}
+              </div>
+            ` : dmode === 'robot' ? `
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                ${[
+                  ['init_query', '🤖 開局詢問手臂狀態 (FStatusQuery)'],
+                  ['unload_pass', '🟢 PASS 通知退料握手'],
+                  ['unload_fail', '🔴 FAIL 通知退料握手']
+                ].map(([rk, rl]) => `
+                  <button type="button" class="bb-opt-pill ${rbAct === rk ? 'active' : ''}" style="padding:5px 11px;" onclick="bbUpdateField(${idx},'rb_action','${rk}',true)">${rl}</button>
+                `).join('')}
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:9px;">
+                <label style="font-size:0.93rem; font-weight:800;">階段標題 (Title)
+                  <input value="${_esc(c.title || 'Robot Handshake')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <div style="font-size:0.9rem; color:#475569; align-self:center;">自動掛載 <code>DLL:RobotClient.dll</code> 與 <code>RobotIP_1</code> / <code>FStatusTimeOut</code>。</div>
+              </div>
+            ` : dmode === 'campega' ? `
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                ${[
+                  ['SFR', '🔍 CamPEGA.SFR (%SELF)'],
+                  ['SHADING2', '🌤️ CamPEGA.SHADING2 (%SELF)'],
+                  ['BLEMISH3', '✨ CamPEGA.BLEMISH3 (%SELF)'],
+                  ['Detect', '📏 CamPEGA.Detect 暗線'],
+                  ['VERSION', '📋 CamPEGA.VERSION'],
+                  ['smcc_cap', '📸 SMCC.SMRCAMCAP 擷取']
+                ].map(([ck, cl]) => `
+                  <button type="button" class="bb-opt-pill ${camAct === ck ? 'active' : ''}" style="padding:5px 11px;" onclick="bbUpdateField(${idx},'cam_action','${ck}',true)">${cl}</button>
+                `).join('')}
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:9px;">
+                <label style="font-size:0.93rem; font-weight:800;">階段標題 (Title)
+                  <input value="${_esc(c.title || `Optical ${camAct}`)}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                ${camAct !== 'VERSION' ? `
+                  <label style="font-size:0.93rem; font-weight:800;">${camAct === 'smcc_cap' ? '輸出影像名' : '影像與參數 (ImgPath / Args)'}
+                    <input value="${_esc(c.src_path || (camAct === 'smcc_cap' ? '*(ISN)_H264-*(sDATE1)' : '*(ISN),1,1,.\\\\Record\\\\*(ISN).bmp'))}" oninput="bbUpdateField(${idx},'src_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                ` : ''}
+              </div>
             ` : `
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:9px;">
                 <label style="font-size:0.93rem; font-weight:800;">DLL 檔名 (例 dllCam.dll) <input value="${_esc(c.dll_file || 'AutLabs.dll')}" oninput="bbUpdateField(${idx},'dll_file',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
@@ -5762,6 +6546,20 @@
                 </label>
               </div>
             `)}
+            ${_bbStepBox('STEP 2', '產線系統整合收尾包（AutLabs 與機械手臂退料握手）', `
+              <div style="display:flex; gap:16px; flex-wrap:wrap;">
+                <label style="display:inline-flex; align-items:center; gap:7px; font-weight:800; font-size:0.93rem; cursor:pointer;">
+                  <input type="checkbox" ${c.include_autlabs ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_autlabs',this.checked,true)">
+                  <span>🏭 附加 AutLabs 收尾（Phase 97 Metric2/Idle ＋ 98/99 Log/UnitOut/UnLoad）</span>
+                </label>
+                ${c.teardown_mode === '97_98_99' ? `
+                  <label style="display:inline-flex; align-items:center; gap:7px; font-weight:800; font-size:0.93rem; cursor:pointer;">
+                    <input type="checkbox" ${c.include_robot ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_robot',this.checked,true)">
+                    <span>🦾 附加 Robot 機械手臂 PASS/FAIL 退料握手</span>
+                  </label>
+                ` : ''}
+              </div>
+            `, { tinted: true })}
           </div>
         `;
 
@@ -5796,6 +6594,18 @@
       }
 
       default:
+        if (item.kind === 'subdev_finalgo') {
+          return `
+            <div class="bb-step-stack">
+              ${_bbStepBox('STEP 1', '🔗 多槽共用治具 FinalGo 同步選項', `
+                <label style="display:inline-flex; align-items:center; gap:8px; font-weight:800; font-size:0.93rem; cursor:pointer;">
+                  <input type="checkbox" ${c.wrap_uart ? 'checked' : ''} onchange="bbUpdateField(${idx},'wrap_uart',this.checked,true)">
+                  <span>完整包覆 :sDev.OpenUart ＋ :sDev.AddAttribute,"CharMode,Hex" ＋ :sDev.CloseUart（Peter 01. FWDL 實戰規範）</span>
+                </label>
+              `)}
+            </div>
+          `;
+        }
         return `
           <div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; padding:12px; font-size:0.86rem; color:#334155;">
             <b>${_esc(META_BY_KIND[item.kind]?.popTitle || item.kind)}</b>：此積木將套用官方實戰標準模板生成，無需額外填寫。

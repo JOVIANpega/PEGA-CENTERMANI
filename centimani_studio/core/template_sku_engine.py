@@ -536,10 +536,14 @@ def build_sku_wizard_steps(sku_spec, start_phase=1):
         "ITEM_CUSTINFO_N": "sfCustData",
         "ISN_BASEINFO": "sfCC",
         "MANUAL_ONLY": "sfSKUCode",
+        "ROBOT_SKIP": "FStatusreturn",
     }
     res_var = _sanitize_var_name(cfg.get("result_var") or default_var_map.get(source_mode, "sfSKUCode"))
     compare_mode = str(cfg.get("compare_mode") or "BRANCH_RULES").strip().upper()
-    offline_wrap = bool(cfg.get("offline_wrap", True)) and source_mode != "MANUAL_ONLY"
+    if compare_mode == "SKIP_GATE" and source_mode == "CUSTITEM":
+        source_mode = "ROBOT_SKIP"
+        res_var = _sanitize_var_name(cfg.get("result_var") or "FStatusreturn")
+    offline_wrap = bool(cfg.get("offline_wrap", True)) and source_mode not in ("MANUAL_ONLY", "ROBOT_SKIP")
     offline_default = str(cfg.get("offline_default_sku") or "FULL").strip() or "FULL"
     no_match_policy = str(cfg.get("no_match_policy") or "FAIL").strip().upper()
     toggle_var = re.sub(r"[^A-Za-z0-9_]", "", str(cfg.get("toggle_var") or "").strip())
@@ -594,7 +598,19 @@ def build_sku_wizard_steps(sku_spec, start_phase=1):
     #   [s2] :Delay,"0" (Reply=0, EM=4:s4,s4)     <-- jumps OVER offline fallback so script_doctor sees 0 fall-through warnings
     #   [s3] :SetVal,"$res_var","*$(SFIS_SKU_DEFAULT)" (Reply=0, EM=0)
     #   [s4] ... downstream compare / branches start here!
-    if source_mode == "MANUAL_ONLY":
+    if source_mode == "ROBOT_SKIP":
+        global_scripts.setdefault("FStatusTimeOut", "60000")
+        if bool(cfg.get("robot_query_enabled", True)):
+            steps.append(_make_step(
+                send=':Robot.FStatusQuery,"*$(FStatusTimeOut)"',
+                reply="0",
+                ref=f"${res_var}",
+                exec_mode="0",
+                description="PC#-#Wait Robot Query Fixture Status",
+                test_id="B7PL025",
+            ))
+        summary.append(f"查詢手臂槽位狀態至 `${res_var}`")
+    elif source_mode == "MANUAL_ONLY":
         steps.append(_make_step(
             send=f':SetVal,"${res_var}","*$({default_ini_key})"',
             reply="0",
@@ -648,7 +664,43 @@ def build_sku_wizard_steps(sku_spec, start_phase=1):
         summary.append(f"SFIS 查詢 `{source_mode}` → `${res_var}`")
 
     # Downstream comparison modes:
-    if compare_mode == "DUT_COMPARE":
+    if compare_mode == "SKIP_GATE":
+        skip_kw = str(cfg.get("skip_keyword") or "Skip").strip() or "Skip"
+        chk_idx = len(steps)
+        run_idx = chk_idx + 1
+        skip_idx = chk_idx + 2
+        done_idx = chk_idx + 3
+        steps.append(_make_step(
+            send=f':CheckLimit,"*({res_var})","{skip_kw}","{skip_kw}","%s"',
+            reply="0",
+            exec_mode=f"4:{skip_idx},{run_idx}",
+            description=f"PC#-#Check {res_var} == {skip_kw} (Empty Slot Gate)",
+            test_id="CACK182",
+        ))
+        steps.append(_make_step(
+            send=':SetVal,"$gSlotSkip","0"',
+            reply="0",
+            exec_mode=f"4:{done_idx},{done_idx}",
+            description="PC#-#Slot Active (Run Normal Flow)",
+            test_id="B7PL025",
+        ))
+        steps.append(_make_step(
+            send=':SetVal,"$gSlotSkip","1"',
+            reply="0",
+            exec_mode="0",
+            description=f"PC#-#Slot {skip_kw} (Skip Station Steps)",
+            test_id="B7PL025",
+        ))
+        steps.append(_make_step(
+            send=':Delay,"50"',
+            reply="0",
+            exec_mode="0",
+            description="PC#-#Skip Gate Converge",
+            test_id="B7PL025",
+        ))
+        summary.append(f"空槽 / Skip 哨兵 `:CheckLimit` 比對 `{skip_kw}`（寫入 `$gSlotSkip` 並匯流退出）")
+
+    elif compare_mode == "DUT_COMPARE":
         dut_cmd = str(cfg.get("dut_query_cmd") or "mfg wifi get-country-code").strip()
         dut_prefix = str(cfg.get("dut_prefix_kw") or "countrycodeis").strip()
         ref_expr = _safe_within_string_ref("gDUT_SKU_Val", dut_prefix)
