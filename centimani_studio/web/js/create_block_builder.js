@@ -4501,6 +4501,107 @@
     `;
   }
 
+  function _buildRfWiringStageHtml(idx, c, selectedName, rfEng, rfPortText) {
+    const isMt8870 = /mt8870/i.test(selectedName);
+    const dir = (String(c.rf_wiring_dir || c.rf_quick_mode || 'tx').toLowerCase() === 'rx') ? 'rx' : 'tx';
+    const isZoom = !!c.rf_wiring_zoom;
+    const ctrlLineText = (rfEng === 'mt7682_xelm8') ? 'DutMT7682 COM 控板線' : 'LAN@wl / UART 控板線';
+
+    const instFrontHtml = isMt8870
+      ? `
+        <div style="position:relative; width:100%; max-width:${isZoom ? '380px' : '250px'}; margin:0 auto; background:#FFFFFF; border:1.5px solid #94A3B8; border-radius:7px; overflow:hidden;">
+          <img src="/images/MT8870A.png" alt="${_esc(selectedName)}" style="width:100%; display:block; object-fit:contain;">
+          <span title="① 左下角 Ethernet RJ45 孔：接藍色網路線回 PC" style="position:absolute; left:7.5%; top:68%; transform:translate(-50%,-50%); width:${isZoom ? '26px' : '20px'}; height:${isZoom ? '26px' : '20px'}; border-radius:999px; background:rgba(37,99,235,0.88); color:#FFFFFF; font-size:${isZoom ? '12px' : '10px'}; font-weight:900; display:flex; align-items:center; justify-content:center; border:2px solid #FFFFFF; box-shadow:0 0 0 2px #2563EB; cursor:help;">①</span>
+          <span title="② Box A TRX1 Port 1：接橘色 SMA 同軸線往待測板天線" style="position:absolute; left:18%; top:76%; transform:translate(-50%,-50%); width:${isZoom ? '26px' : '20px'}; height:${isZoom ? '26px' : '20px'}; border-radius:999px; background:rgba(217,119,6,0.92); color:#FFFFFF; font-size:${isZoom ? '12px' : '10px'}; font-weight:900; display:flex; align-items:center; justify-content:center; border:2px solid #FFFFFF; box-shadow:0 0 0 2px #D97706; cursor:help;">②</span>
+        </div>
+        <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:5px; font-size:0.78rem; font-weight:800;">
+          <span style="color:#1D4ED8;">① 左下 Ethernet 孔</span>
+          <span style="color:#B45309;">② ${_esc(rfPortText)}</span>
+        </div>
+      `
+      : `
+        <svg viewBox="0 0 240 105" style="width:100%; max-width:${isZoom ? '360px' : '250px'}; background:#0F172A; border-radius:7px; border:1.5px solid #334155; display:block; margin:0 auto;">
+          <rect x="6" y="6" width="228" height="93" rx="6" fill="#1E293B" stroke="#475569"/>
+          <text x="14" y="23" fill="#38BDF8" font-size="10.5" font-weight="bold">LitePoint ${_esc(selectedName)}</text>
+          <rect x="16" y="42" width="32" height="24" rx="3" fill="#1D4ED8" stroke="#93C5FD" stroke-width="1.5"/>
+          <text x="32" y="57" fill="#FFFFFF" font-size="8.5" text-anchor="middle" font-weight="bold">LAN</text>
+          <text x="32" y="80" fill="#93C5FD" font-size="7.5" text-anchor="middle" font-weight="bold">① 接 PC</text>
+          <circle cx="112" cy="54" r="12" fill="#0F172A" stroke="#FBBF24" stroke-width="2.2"/>
+          <circle cx="112" cy="54" r="4" fill="#FBBF24"/>
+          <text x="112" y="80" fill="#FDE68A" font-size="8" text-anchor="middle" font-weight="bold">② RF1A</text>
+          <circle cx="164" cy="54" r="12" fill="#0F172A" stroke="#94A3B8" stroke-width="1.8"/>
+          <circle cx="164" cy="54" r="4" fill="#94A3B8"/>
+          <text x="164" y="80" fill="#CBD5E1" font-size="8" text-anchor="middle">RF2A</text>
+          <text x="206" y="58" fill="#64748B" font-size="7.5" text-anchor="middle">雙埠 RF</text>
+        </svg>
+        <div style="font-size:0.78rem; color:#475569; font-weight:700; margin-top:4px; text-align:center;">① 左方 LAN 接 PC ｜ ② 正面 ${_esc(rfPortText)} 接 SMA 線</div>
+      `;
+
+    const explainText = dir === 'tx'
+      ? `<b>📤 TX 發射怎麼跑：</b>① PC 先走【綠線】叫 DUT 持續發射封包 ➔ ② 訊號透過【橘線 SMA】進入儀器 <b>${_esc(rfPortText)}</b> ➔ ③ 儀器量測 <code>Power (dBm)</code> 與 <code>EVM</code> 後走【藍線 LAN】回傳 PC 判 PASS/FAIL。`
+      : `<b>📥 RX 接收怎麼跑：</b>① PC 先走【綠線】讓 DUT 進入收包待機並歸零計數器 ➔ ② PC 命令儀器走【橘線 SMA】送出微弱測試包（如 <code>-59 dBm</code>）➔ ③ PC 再走【綠線】讀取 DUT 收到幾包 (<code>RxOK</code>)。`;
+
+    return `
+      <div style="background:#F8FAFC; border:1.5px solid #93C5FD; border-radius:9px; padding:10px 12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:9px;">
+          <span style="font-weight:900; color:#1E3A8A; font-size:0.95rem;">🔌 實機三線接線概念圖（照圖接好 ① ② ③ 即可開測）</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="bb-opt-pill ${dir === 'tx' ? 'active' : ''}" data-pop-tip="切換動畫箭頭顯示「TX 發射功率量測」的訊號流向（DUT ➔ 儀器 ➔ PC）" style="padding:3px 10px; font-size:0.84rem;" onclick="bbUpdateField(${idx},'rf_wiring_dir','tx',true)">📤 看 TX 訊號流向</button>
+            <button type="button" class="bb-opt-pill ${dir === 'rx' ? 'active' : ''}" data-pop-tip="切換動畫箭頭顯示「RX 接收靈敏度」的訊號流向（PC ➔ 儀器 VSG ➔ DUT）" style="padding:3px 10px; font-size:0.84rem;" onclick="bbUpdateField(${idx},'rf_wiring_dir','rx',true)">📥 看 RX 訊號流向</button>
+            <button type="button" class="bb-hmi-btn" data-pop-tip="放大實機接孔圖片，方便新手現場核對機台面板上的 Ethernet 與 RF Port 位置" style="padding:3px 10px; font-size:0.84rem;" onclick="bbUpdateField(${idx},'rf_wiring_zoom',${!isZoom},true)">${isZoom ? '🔽 收合接線圖' : '🔍 放大看實體接孔'}</button>
+          </div>
+        </div>
+
+        <!-- 三大設備水平連接舞台 -->
+        <div style="display:grid; grid-template-columns:minmax(105px, 130px) minmax(56px, 0.35fr) minmax(${isZoom ? '310px' : '225px'}, 1.25fr) minmax(56px, 0.35fr) minmax(125px, 155px); gap:6px; align-items:center;">
+          <!-- 左：PC -->
+          <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:8px 6px; text-align:center;">
+            <img src="/images/PC.png" alt="PC Centimani" style="width:${isZoom ? '58px' : '44px'}; height:${isZoom ? '58px' : '44px'}; object-fit:contain;">
+            <div style="font-weight:900; font-size:0.86rem; color:#0F172A; margin-top:3px;">PC 電腦</div>
+            <div style="font-size:0.76rem; color:#475569;">Centimani 主控</div>
+          </div>
+
+          <!-- 線 ① LAN -->
+          <div style="text-align:center;">
+            <div style="font-size:0.78rem; font-weight:900; color:#1D4ED8; margin-bottom:2px;">① LAN 線</div>
+            <div style="font-size:1.15rem; font-weight:900; color:#2563EB; line-height:1;">${dir === 'tx' ? '◀━━' : '━━▶'}</div>
+            <div style="font-size:0.72rem; color:#475569;">${dir === 'tx' ? '回傳測值' : '下令發包'}</div>
+          </div>
+
+          <!-- 中：實機儀器（含接孔紅/藍標註點） -->
+          <div style="background:#FFFFFF; border:1.5px solid #93C5FD; border-radius:8px; padding:7px; text-align:center;">
+            ${instFrontHtml}
+          </div>
+
+          <!-- 線 ② SMA -->
+          <div style="text-align:center;">
+            <div style="font-size:0.78rem; font-weight:900; color:#B45309; margin-bottom:2px;">② SMA 線</div>
+            <div style="font-size:1.15rem; font-weight:900; color:#D97706; line-height:1;">${dir === 'tx' ? '◀━━' : '━━▶'}</div>
+            <div style="font-size:0.72rem; color:#92400E;">${dir === 'tx' ? 'DUT 發射' : '送 -59dBm'}</div>
+          </div>
+
+          <!-- 右：屏蔽箱 + DUT -->
+          <div style="background:#ECFDF5; border:2px dashed #10B981; border-radius:8px; padding:8px 6px; text-align:center;">
+            <div style="font-size:${isZoom ? '1.8rem' : '1.45rem'}; line-height:1.1;">📦📡</div>
+            <div style="font-weight:900; font-size:0.86rem; color:#065F46; margin-top:2px;">RF 屏蔽箱</div>
+            <div style="font-size:0.76rem; color:#047857; font-weight:800;">內放 DUT 待測板</div>
+            <div style="font-size:0.72rem; color:#065F46; margin-top:2px;">天線頭務必轉緊</div>
+          </div>
+        </div>
+
+        <!-- 底部 線 ③ 控板線 -->
+        <div style="margin-top:6px; border:1.5px dashed #16A34A; background:#F0FDF4; border-radius:6px; padding:5px 10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.83rem; color:#166534;">
+          <span><b>③ 控板線 (${_esc(ctrlLineText)})</b>：PC ${dir === 'tx' ? '━━▶ 下指令叫 DUT 開始發射' : '◀━━▶ 設收包模式並問 DUT 收到幾包 (RxOK)'}</span>
+          <span style="background:#FEF3C7; color:#92400E; padding:1px 7px; border-radius:999px; font-weight:800; font-size:0.76rem;">💡 記得依線材衰減設好 PathLoss.ini</span>
+        </div>
+
+        <div style="margin-top:7px; padding:6px 10px; background:#FFFFFF; border-left:4px solid ${dir === 'tx' ? '#2563EB' : '#059669'}; border-radius:4px; font-size:0.86rem; color:#334155; line-height:1.5;">
+          ${explainText}
+        </div>
+      </div>
+    `;
+  }
+
   function _renderQaBody(item, idx) {
     const c = item.config || {};
     const _qaEnt = _resolveNavEntry(idx);
@@ -5812,34 +5913,7 @@
               return hasTx;
             };
 
-            const rfVisualCard = isMt8870
-              ? `<img src="/images/MT8870A.png" alt="${_esc(selectedName)}" style="width:100%; max-height:112px; object-fit:contain;">`
-              : `
-                <svg viewBox="0 0 260 112" style="width:100%; max-height:118px; background:#0F172A; border-radius:8px; border:1.5px solid #334155;">
-                  <rect x="6" y="6" width="248" height="100" rx="6" fill="#1E293B" stroke="#475569"/>
-                  <text x="14" y="21" fill="#38BDF8" font-size="9.5" font-weight="bold">三線接法圖解：${_esc(selectedName)}</text>
-                  <!-- 線1 LAN -->
-                  <rect x="12" y="30" width="44" height="24" rx="3" fill="#334155" stroke="#93C5FD"/>
-                  <text x="34" y="45" fill="#FFFFFF" font-size="8" text-anchor="middle" font-weight="bold">PC 電腦</text>
-                  <line x1="56" y1="42" x2="88" y2="42" stroke="#60A5FA" stroke-width="2.2"/>
-                  <text x="72" y="37" fill="#93C5FD" font-size="7" text-anchor="middle" font-weight="bold">① LAN</text>
-                  <!-- 儀器 -->
-                  <rect x="88" y="28" width="68" height="28" rx="4" fill="#0F172A" stroke="#38BDF8" stroke-width="1.4"/>
-                  <text x="122" y="40" fill="#FDE047" font-size="8" text-anchor="middle" font-weight="bold">${_esc(selectedName)}</text>
-                  <text x="122" y="51" fill="#CBD5E1" font-size="7" text-anchor="middle">${_esc(rfPortText)}</text>
-                  <!-- 線2 SMA -->
-                  <line x1="156" y1="42" x2="188" y2="42" stroke="#FBBF24" stroke-width="2.4"/>
-                  <text x="172" y="37" fill="#FDE68A" font-size="7" text-anchor="middle" font-weight="bold">② SMA</text>
-                  <!-- DUT 屏蔽箱 -->
-                  <rect x="188" y="26" width="58" height="32" rx="4" fill="#064E3B" stroke="#34D399" stroke-dasharray="3 2" stroke-width="1.3"/>
-                  <text x="217" y="39" fill="#6EE7B7" font-size="7.5" text-anchor="middle" font-weight="bold">屏蔽箱 DUT</text>
-                  <text x="217" y="51" fill="#A7F3D0" font-size="6.8" text-anchor="middle">天線座鎖緊</text>
-                  <!-- 線3 控板 -->
-                  <path d="M 34 54 L 34 80 L 217 80 L 217 58" fill="none" stroke="#4ADE80" stroke-width="1.8" stroke-dasharray="4 2"/>
-                  <text x="125" y="75" fill="#86EFAC" font-size="7.5" text-anchor="middle" font-weight="bold">③ 控板線 (${rfEng === 'mt7682_xelm8' ? 'DutMT7682 COM' : 'LAN@wl / UART'})：叫板子發包/數包</text>
-                  <text x="130" y="96" fill="#FDE68A" font-size="7.2" text-anchor="middle">★ 接線要領：高頻頭轉緊勿折彎 ＋ 進屏蔽箱隔離雜訊 ＋ 設定 PathLoss.ini</text>
-                </svg>
-              `;
+            const rfWiringStageHtml = _buildRfWiringStageHtml(idx, c, selectedName, rfEng, rfPortText);
 
             const mentorGuideBody = `
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px; font-size:0.88rem; color:#334155; line-height:1.55;">
@@ -5867,17 +5941,15 @@
 
             const step1Body = `
               <div style="display:flex; flex-direction:column; gap:11px;">
-                <div style="display:grid; grid-template-columns:minmax(220px, 270px) 1fr; gap:12px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; padding:10px; align-items:center;">
-                  <div>${rfVisualCard}</div>
-                  <div style="display:flex; flex-direction:column; gap:8px;">
-                    <div style="font-weight:900; color:#1E3A8A; font-size:0.95rem;">新手建議點法：先選「組合範本」，再微調單一頻率開關</div>
-                    <div style="display:flex; gap:7px; flex-wrap:wrap;">
-                      <button type="button" class="bb-hmi-btn" data-pop-tip="初次接機測試推薦：僅建立 1 筆中頻 CH6 (2437 MHz) TX，快速確認 PC 控板與儀器讀值是否通暢" style="padding:6px 11px; background:#FFFBEB; border-color:#F59E0B; color:#92400E;" onclick="bbRfApplyMentorCombo(${idx},'smoke_1ch')">🧪 最小試跑（只測 2437 MHz TX）</button>
-                      <button type="button" class="bb-hmi-btn" data-pop-tip="產線 2.4G 標準設定：自動排入低/中/高 3 頻 TX ＋ 中頻 RX，並自動去除重複頻率" style="padding:6px 11px; background:#ECFDF5; border-color:#10B981; color:#065F46;" onclick="bbRfApplyMentorCombo(${idx},'starter_24g')">🌿 新手推薦：標準 2.4G 入門（TX 3頻 + RX 1頻）</button>
-                      ${rfEng === 'iqxel' ? `<button type="button" class="bb-hmi-btn" data-pop-tip="同時測試 2.4G 與 5G 雙頻機器，一鍵配置 6 TX + 2 RX" style="padding:6px 11px; background:#EFF6FF; border-color:#60A5FA; color:#1E3A8A;" onclick="bbRfApplyMentorCombo(${idx},'dual_band')">🚀 雙頻全套（2.4G ＋ 5G）</button>` : ''}
-                    </div>
-                    <div style="font-size:0.84rem; color:#475569;">提示：上方組合鈕會<b>直接取代</b>為乾淨名單；若只要手動加減某幾個頻率，請使用下方開關。</div>
+                ${rfWiringStageHtml}
+                <div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:8px;">
+                  <div style="font-weight:900; color:#1E3A8A; font-size:0.95rem;">新手快速選法：先按「一鍵組合範本」，再微調單一頻率開關</div>
+                  <div style="display:flex; gap:7px; flex-wrap:wrap;">
+                    <button type="button" class="bb-hmi-btn" data-pop-tip="初次接機測試推薦：僅建立 1 筆中頻 CH6 (2437 MHz) TX，快速確認 PC 控板與儀器讀值是否通暢" style="padding:6px 11px; background:#FFFBEB; border-color:#F59E0B; color:#92400E;" onclick="bbRfApplyMentorCombo(${idx},'smoke_1ch')">🧪 最小試跑（只測 2437 MHz TX）</button>
+                    <button type="button" class="bb-hmi-btn" data-pop-tip="產線 2.4G 標準設定：自動排入低/中/高 3 頻 TX ＋ 中頻 RX，並自動去除重複頻率" style="padding:6px 11px; background:#ECFDF5; border-color:#10B981; color:#065F46;" onclick="bbRfApplyMentorCombo(${idx},'starter_24g')">🌿 新手推薦：標準 2.4G 入門（TX 3頻 + RX 1頻）</button>
+                    ${rfEng === 'iqxel' ? `<button type="button" class="bb-hmi-btn" data-pop-tip="同時測試 2.4G 與 5G 雙頻機器，一鍵配置 6 TX + 2 RX" style="padding:6px 11px; background:#EFF6FF; border-color:#60A5FA; color:#1E3A8A;" onclick="bbRfApplyMentorCombo(${idx},'dual_band')">🚀 雙頻全套（2.4G ＋ 5G）</button>` : ''}
                   </div>
+                  <div style="font-size:0.84rem; color:#475569;">提示：上方組合鈕會<b>直接取代</b>為乾淨名單；若只要手動加減某幾個頻率，請使用下方開關。</div>
                 </div>
 
                 ${_bbRenderStyleCAccordion(

@@ -4764,17 +4764,25 @@ def run_all_verifications():
                           "v0.8.136 Peter SCRIPT 全量對齊 P0(FC6000 Sub-G/RST MainDevice/MSCurr,5)+P1(MT7682/SkipGate/批次Rini/Hex補數/AutLabs/Robot/CamPEGA) 0 Error 通過",
                           f"errs={v136_ar.get('errors')}, marcos={list((v136_ws.get('marcos') or {}).keys())}, rst_sub={(v136_insts.get('RST') or {}).get('Sub')}")
 
-                    # [v0.8.139] RF 無線綜合測試儀新手導引優化：不重複頻率開關 + 精簡 4 欄檢視切換 + 現場接線/測試教室 + 引擎參數自動同步
-                    cb_139 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
-                    _rf_st = cb_139.find("} else if (hmiKind === 'rf') {")
-                    _rf_end = cb_139.find("\n          }\n        }\n", _rf_st)
-                    rf_hmi_slice = cb_139[_rf_st:_rf_end]
-                    check(cb_139.count("window.bbRfAddPreset = function") == 1
-                          and cb_139.count("window.bbRfQuickAddFreq = function") == 1
-                          and cb_139.count("window.bbRfToggleFreq = function") == 1
-                          and cb_139.count("window.bbRfApplyMentorCombo = function") == 1
-                          and cb_139.count("window.bbRfSwitchEngine = function") == 1
-                          and "/images/MT8870A.png" in rf_hmi_slice
+                    # [v0.8.141] RF 無線綜合測試儀實機大圖標註接線舞台 (_buildRfWiringStageHtml + MT8870A實機照 + TX/RX流向切換 + 放大) 與新手精簡導引
+                    cb_141 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
+                    _rf_st = cb_141.find("} else if (hmiKind === 'rf') {")
+                    _rf_end = cb_141.find("\n          }\n        }\n", _rf_st)
+                    rf_hmi_slice = cb_141[_rf_st:_rf_end]
+                    _rf_w_st = cb_141.find("function _buildRfWiringStageHtml(")
+                    rf_wiring_slice = cb_141[_rf_w_st:_rf_w_st + 7500]
+                    mt_png_size = os.path.getsize(os.path.join(PROJECT_ROOT, "IMAGES", "MT8870A.png"))
+                    check(cb_141.count("window.bbRfAddPreset = function") == 1
+                          and cb_141.count("window.bbRfQuickAddFreq = function") == 1
+                          and cb_141.count("window.bbRfToggleFreq = function") == 1
+                          and cb_141.count("window.bbRfApplyMentorCombo = function") == 1
+                          and cb_141.count("window.bbRfSwitchEngine = function") == 1
+                          and mt_png_size > 100000
+                          and "/images/MT8870A.png" in rf_wiring_slice
+                          and "/images/PC.png" in rf_wiring_slice
+                          and "rf_wiring_dir" in rf_wiring_slice
+                          and "rf_wiring_zoom" in rf_wiring_slice
+                          and "_buildRfWiringStageHtml(" in rf_hmi_slice
                           and "/images/InstIQApiA.png" not in rf_hmi_slice
                           and "_bbStepBox('STEP 1'" in rf_hmi_slice
                           and "_bbStepBox('STEP 2'" in rf_hmi_slice
@@ -4786,8 +4794,8 @@ def run_all_verifications():
                           and "新手 RF 實戰教室" in rf_hmi_slice
                           and "bbSelectBuilderInst(${idx},'FC6000')" in rf_hmi_slice
                           and "subg_fc6000" not in rf_hmi_slice,
-                          "v0.8.139 RF 新手實戰教室 + 不重複開關 + 精簡檢視漸進展開檢查通過",
-                          f"toggleCnt={cb_139.count('window.bbRfToggleFreq = function')}")
+                          "v0.8.141 RF 實機接線教學大圖(MT8870A實拍+孔位①②標註+TX/RX流向切換+放大鏡)與新手精簡檢視檢查通過",
+                          f"mtPng={mt_png_size}, toggleCnt={cb_141.count('window.bbRfToggleFreq = function')}")
 
                     res_137_iq = post_json("/api/generate_new_standalone", {
                         "project_name": "RF_137_IQXEL",
