@@ -6029,12 +6029,12 @@
                 <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:7px; padding:9px;">
                   <div style="font-weight:900; color:#1E3A8A; margin-bottom:4px;">📐 一、新手怎麼測（30 秒搞懂原理）</div>
                   <div>• <b>TX (測發射)</b>：電腦叫待測板一直發射訊號 ➔ 儀器接住並檢查「功率 dBm 夠不夠、訊號 EVM 乾不乾淨」。</div>
-                  <div>• <b>RX (測接收)</b>：儀器發送固定的微弱測試包（如 <code>-59 dBm</code>）➔ 最後問待測板「收到幾包 (`RxOK`)」。</div>
+                  <div>• <b>RX (測接收)</b>：儀器發送固定的微弱測試包（如 <code>-59 dBm</code>）➔ 最後問待測板「收到幾包 (<code>RxOK</code>)」。</div>
                   <div>• <b>試跑黃金順序</b>：第一次調機先按 <b>「🧪 最小試跑」</b> 只測 1 個頻率，通了再改標準 3 頻，能大幅省下除錯時間。</div>
                 </div>
                 <div style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:7px; padding:9px;">
                   <div style="font-weight:900; color:#92400E; margin-bottom:4px;">🔌 二、現場接線 4 大技巧（最常造成誤判）</div>
-                  <div>• <b>1. 線損補償 (`PathLoss.ini`)</b>：線材、轉接頭與箱體會吃掉 <b>1.5 ~ 4 dB</b>；沒設定補償時量到的功率會整組偏低。</div>
+                  <div>• <b>1. 線損補償 (<code>PathLoss.ini</code>)</b>：線材、轉接頭與箱體會吃掉 <b>1.5 ~ 4 dB</b>；沒設定補償時量到的功率會整組偏低。</div>
                   <div>• <b>2. SMA 接頭勿折直角、鎖緊但別鎖死</b>：接觸不良會造成每次重測跳動 <b>3 ~ 10 dB</b>。</div>
                   <div>• <b>3. 確認實接埠位</b>：線接在儀器 <code>RF1A</code> 還是 <code>RF2A</code>，要與下方的天線 <code>Chain / Port</code> 一致。</div>
                   <div>• <b>4. 關好屏蔽箱門</b>：測 RX 靈敏度若沒進屏蔽箱，外部 Wi-Fi 雜訊會讓封包數忽高忽低。</div>

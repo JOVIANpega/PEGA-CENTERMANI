@@ -361,8 +361,14 @@ def run_all_verifications():
         for fn_name in ("_renderIniStage1EditHtml", "_renderIniStage2ReviewHtml", "_explainChangeByAi", "saveAndOpenModifiedIni"):
             check(fn_name in audit_js, f"兩階段 INI 差異反白與 AI 報告核心函式存在: {fn_name}()")
 
-        # 6B: 若系統安裝有 Node.js，自動對所有前端 JS 與 index.html 內嵌腳本執行 `node --check` 語法編譯檢查
+        # 6B: 自動對所有前端 JS 與 index.html 內嵌腳本執行 `node --check` 語法編譯檢查（若 PATH 無 node 則自動搜尋本機安裝路徑）
+        import glob as _glob
         node_exe = shutil.which("node")
+        if not node_exe:
+            _node_cands = [r"C:\Program Files\nodejs\node.exe"] + _glob.glob(
+                os.path.join(os.environ.get("LOCALAPPDATA", ""), "**", "node.exe"), recursive=True
+            )
+            node_exe = next((p for p in _node_cands if p and os.path.exists(p)), None)
         if node_exe:
             js_files = [os.path.join(web_dir, "js", f) for f in os.listdir(os.path.join(web_dir, "js")) if f.endswith(".js")]
             for jf in js_files:
@@ -4911,6 +4917,31 @@ def run_all_verifications():
                           and "RF 射頻切換開關 (Switch)" in rf_4c_slice
                           and "MT8870A" in rf_4c_slice and "U2004A" in rf_4c_slice and "FC6000" in rf_4c_slice and "OSP120" in rf_4c_slice,
                           "v0.8.144 左欄 RF 改為 4 大功能分類視覺卡牌（含實拍縮圖、用途口訣與實機/缺DLL標籤）檢查通過")
+
+                    # [v0.8.145] 修復 Block Builder 模板字串未跳脫反引號語法錯誤 + 手風琴/腳本中心極簡虛線入口與 A3 漫畫提示泡泡
+                    v145_idx_txt = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "index.html"), "r", encoding="utf-8").read()
+                    v145_css_txt = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "css", "app.css"), "r", encoding="utf-8").read()
+                    v145_h_st = v145_idx_txt.find('id="homeScheme2"')
+                    v145_h_en = v145_idx_txt.find('id="homeStatusFooter"', v145_h_st)
+                    v145_h_sec = v145_idx_txt[v145_h_st:v145_h_en]
+                    v145_g_st = v145_idx_txt.find('id="genModeHub"')
+                    v145_g_en = v145_idx_txt.find('id="genBackToModeHubBar"', v145_g_st)
+                    v145_g_sec = v145_idx_txt[v145_g_st:v145_g_en]
+                    check("(`RxOK`)" not in cb_144 and "(`PathLoss.ini`)" not in cb_144
+                          and "<code>RxOK</code>" in cb_144 and "<code>PathLoss.ini</code>" in cb_144,
+                          "v0.8.145 create_block_builder.js 模板字串反引號已修正為 <code> 標籤（避免 JS SyntaxError 導致積木頁空白）")
+                    check(v145_h_sec.count('class="acc-card') == 5
+                          and v145_h_sec.count('data-pop-tip=') >= 5
+                          and "<ul" not in v145_h_sec
+                          and v145_g_sec.count('class="gen-big-card') == 3
+                          and v145_g_sec.count('data-pop-tip=') >= 3
+                          and "<ul" not in v145_g_sec,
+                          "v0.8.145 首頁 5 張手風琴卡片與腳本中心 3 張入口卡已簡化為極簡入口並將詳情移入 data-pop-tip 泡泡")
+                    check(".acc-card.active," in v145_css_txt
+                          and "border-style: dashed;" in v145_css_txt
+                          and ".gen-big-card:hover" in v145_css_txt
+                          and "target.classList.contains('acc-card') || target.classList.contains('gen-big-card')" in v145_idx_txt,
+                          "v0.8.145 手風琴入口卡 CSS 虛線框變色與 A3 漫畫提示泡泡下方定位檢查通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

@@ -1113,7 +1113,9 @@
 }
 .acc-card.active,
 .acc-card:hover {
-  flex: 2.15 1 0%;
+  flex: 1.45 1 0%;
+  border-style: dashed;
+  border-width: 2.5px;
   box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.14);
 }
 .acc-card.active .acc-icon,
@@ -1187,7 +1189,7 @@ button:not(:disabled):hover {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 240px;
+  min-height: 175px;
   overflow: hidden;
   transition: flex 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s ease, box-shadow 0.22s ease, border-color 0.22s ease, background 0.22s ease;
 }
@@ -1238,6 +1240,8 @@ button:not(:disabled):hover {
 }
 .gen-big-card:hover {
   flex: 1.55 1 0%;
+  border-style: dashed;
+  border-width: 2.5px;
   transform: translateY(-5px);
   box-shadow: 0 16px 32px -8px rgba(15, 23, 42, 0.18);
 }
