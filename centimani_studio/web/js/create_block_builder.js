@@ -5202,20 +5202,9 @@
     const visibleCards = familyCards.filter(fc => fc.intents.includes(intentKey));
 
     return `
-      <div style="display:flex; flex-direction:column; gap:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:8px; padding:10px 14px;">
-          <div>
-            <div style="font-size:0.98rem; font-weight:900; color:#1E3A8A;">📶 全系列 RF 射頻儀器大圖挑選牆（滑鼠移到卡片上看推薦說明，點型號立即設定）</div>
-            <div style="font-size:0.84rem; color:#475569; margin-top:2px;">💡 標示 <b style="color:#B45309;">可產檔(缺本機DLL)</b> <b>一樣能正常產生 Excel Script</b>，僅提示本機 <code>Device\</code> 尚未放入該機台驅動。</div>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#FFFFFF; border-color:#94A3B8; color:#334155;" onclick="bbOpenInstChooser('USABLE')">◀ 切回全部儀器清單（DAQ/電源/電錶）</button>
-            <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#FFFFFF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbToggleInstListCollapse()">🔼 只看目前設定（${_esc(selectedName)}）</button>
-          </div>
-        </div>
-
-        <!-- 方案 C：我想測什麼意圖篩選列 -->
-        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; background:#FFFFFF; border:1.5px solid #BFDBFE; border-radius:9px; padding:10px 13px;">
+      <div style="display:flex; flex-direction:column; gap:18px;">
+        <!-- 清爽版單列控制：左邊「我想測什麼」＋ 右邊「返回一般清單 / 目前設定」 -->
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; background:#FFFFFF; border:1.5px solid #BFDBFE; border-radius:10px; padding:10px 14px;">
           <span style="font-weight:900; font-size:1rem; color:#0F172A;">🔍 我想測什麼：</span>
           ${intentTabs.map(([ik, ilbl]) => `
             <button type="button" class="bb-opt-pill ${intentKey === ik ? 'active' : ''}"
@@ -5223,10 +5212,14 @@
               style="padding:6px 13px; font-size:0.95rem;"
               onclick="bbSetRfIntentFilter('${ik}')">${ilbl}</button>
           `).join('')}
-          ${intentKey !== 'all' ? `<button type="button" class="bb-hmi-btn" style="margin-left:auto; padding:5px 11px; font-size:0.9rem;" onclick="bbSetRfIntentFilter('all')">↺ 重置顯示全部 (6 類)</button>` : ''}
+          ${intentKey !== 'all' ? `<button type="button" class="bb-hmi-btn" style="padding:5px 11px; font-size:0.9rem;" onclick="bbSetRfIntentFilter('all')">↺ 全部</button>` : ''}
+          <div style="margin-left:auto; display:flex; gap:7px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="bb-hmi-btn" data-pop-tip="切換回 DAQ / 電源 / 電錶 / 聲學 / 色光儀器左右清單" style="padding:5px 11px; font-size:0.88rem; background:#F8FAFC; border-color:#CBD5E1; color:#334155;" onclick="bbOpenInstChooser('USABLE')">◀ 一般儀器</button>
+            <button type="button" class="bb-hmi-btn" data-pop-tip="收合挑選牆，回到目前選用儀器（${_esc(selectedName)}）設定畫面" style="padding:5px 11px; font-size:0.88rem; background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbToggleInstListCollapse()">🔼 回目前設定（${_esc(selectedName)}）</button>
+          </div>
         </div>
 
-        <!-- 統一放大 3 欄動態大圖卡網格：每列固定 3 張大圖卡，上下 row-gap 36px 寬鬆呼吸，滑鼠移入顯示 A3 漫畫說明泡泡 -->
+        <!-- 統一放大 3 欄動態大圖卡網格：185px 特大實拍圖 + 標題徽章 + 型號按鈕（詳細介紹於懸停 A3 漫畫泡泡呈現） -->
         <div class="bb-rf-family-grid">
           ${visibleCards.map((fc, ci) => {
             const hasSel = fc.models.some(([nm]) => nm === selectedName);
@@ -5237,19 +5230,17 @@
                 style="background:${hasSel ? '#FFFDFD' : fc.cardBg}; border-color:${hasSel ? '#DC2626' : fc.border}; animation-delay:${ci * 55}ms;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                   <div style="min-width:0;">
-                    <div style="font-weight:900; color:#0F172A; font-size:1.05rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${fc.title}</div>
+                    <div style="font-weight:900; color:#0F172A; font-size:1.06rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${fc.title}</div>
                     <div style="font-size:0.86rem; color:#475569; font-weight:700; margin-top:2px;">${fc.catLabel}</div>
                   </div>
-                  <span style="font-size:0.84rem; font-weight:900; padding:2px 10px; border-radius:999px; background:${fc.badgeBg}; color:${fc.badgeColor}; white-space:nowrap; flex-shrink:0;">${fc.badge}</span>
+                  <span style="font-size:0.84rem; font-weight:900; padding:3px 10px; border-radius:999px; background:${fc.badgeBg}; color:${fc.badgeColor}; white-space:nowrap; flex-shrink:0;">${fc.badge}</span>
                 </div>
 
-                <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-radius:9px; padding:8px; overflow:hidden; display:grid; grid-template-columns:${isDualImg ? '1fr 1fr' : '1fr'}; gap:8px; align-items:center;">
-                  ${fc.imgs.map(im => `<img src="${im.src}" alt="${_esc(im.alt)}" style="width:100%; height:128px; object-fit:contain; display:block;">`).join('')}
+                <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-radius:10px; padding:4px; overflow:hidden; display:grid; grid-template-columns:${isDualImg ? '1fr 1fr' : '1fr'}; gap:6px; align-items:center;">
+                  ${fc.imgs.map(im => `<img src="${im.src}" alt="${_esc(im.alt)}" style="width:100%; height:185px; object-fit:contain; display:block;">`).join('')}
                 </div>
 
-                <div style="font-size:0.95rem; color:#334155; background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:7px; padding:5px 9px; font-weight:700;">${fc.hintShort}</div>
-
-                <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:2px;">
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding-top:2px;">
                   ${fc.models.map(([nm, roleHint, fbDesc]) => renderModelChip(nm, roleHint, fbDesc)).join('')}
                 </div>
               </div>
@@ -7126,42 +7117,39 @@
 
         return `
           <div style="background:#FEF2F2; border:1.5px solid #EF4444; border-radius:10px; padding:12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                ${isCollapsed ? `
-                  <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="bbOpenInstChooser('USABLE')">◀ 回到左右儀器清單（DAQ/電源/電錶）</button>
-                  <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbOpenInstChooser('RF')">📶 切換 RF 大圖挑選牆（6 大類）</button>
-                ` : `
-                  <button type="button" class="bb-hmi-btn" style="padding:5px 11px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="bbToggleInstListCollapse()">◀ 收合清單</button>
-                `}
-                <span style="font-weight:900; font-size:1rem; color:#991B1B;">🔴 儀器與人機設定（目前已選：<span class="mono">${_esc(selectedName)}</span>）</span>
+            ${!isRfGalleryOpen ? `
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  ${isCollapsed ? `
+                    <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="bbOpenInstChooser('USABLE')">◀ 回到左右儀器清單（DAQ/電源/電錶）</button>
+                    <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbOpenInstChooser('RF')">📶 切換 RF 大圖挑選牆（6 大類）</button>
+                  ` : `
+                    <span style="font-weight:900; font-size:0.96rem; color:#991B1B;">🔴 請由左側挑選儀器（目前已選：<span class="mono">${_esc(selectedName)}</span>）</span>
+                  `}
+                </div>
+                ${isCollapsed ? `<span class="mono" style="font-size:0.9rem; font-weight:900; color:#991B1B; background:#FFFFFF; border:1px solid #FCA5A5; padding:4px 10px; border-radius:999px;">目前已選：${_esc(selectedName)}</span>` : ''}
               </div>
-              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="btn" style="padding:5px 11px; font-size:0.9rem; font-weight:800; background:#FFFFFF; border:1px solid #FCA5A5; color:#7F1D1D;"
-                  onclick="if(typeof openInstIntroPage==='function') openInstIntroPage('gen','${_esc(selectedName)}',${idx});">📖 查看 ${_esc(selectedName)} 簡介</button>
-              </div>
-            </div>
+            ` : ''}
 
             <div class="bb-inst-split ${isRfGalleryOpen ? 'is-rf-gallery' : ''}">
               ${!isCollapsed ? `
-                <div class="bb-inst-list-col">
-                  <input type="text" value="${_esc(BB_STATE.instSearch || '')}" placeholder="🔍 搜尋型號如 NI6008 / RST..."
-                    oninput="BB_STATE.instSearch=this.value; bbRender();"
-                    style="width:100%; padding:6px 10px; border:1.5px solid #FCA5A5; border-radius:999px; background:#FFFFFF; box-sizing:border-box;">
-                  <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                    ${[
-                      ['USABLE', `✅ 實機 (${usableCount})`],
-                      ['DAQ', '⚡ DAQ'],
-                      ['POWER', '🔋 電源'],
-                      ['DMM', '📏 電錶'],
-                      ['AUDIO', '🔊 聲學'],
-                      ['LED', '💡 色光'],
-                      ['RF', '📶 RF'],
-                      ['ALL', `全部 (${insts.length})`]
-                    ].map(([fid, flbl]) => `
-                      <button type="button" class="bb-inst-pill ${activeFilter === fid && !q ? 'active' : ''}" onclick="BB_STATE.instSearch=''; bbSetInstFilter('${fid}')">${flbl}</button>
-                    `).join('')}
-                  </div>
+                <div class="bb-inst-list-col" style="${isRfGalleryOpen ? 'padding:0; border:none; background:transparent;' : ''}">
+                  ${!isRfGalleryOpen ? `
+                    <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                      ${[
+                        ['USABLE', `✅ 實機 (${usableCount})`],
+                        ['DAQ', '⚡ DAQ'],
+                        ['POWER', '🔋 電源'],
+                        ['DMM', '📏 電錶'],
+                        ['AUDIO', '🔊 聲學'],
+                        ['LED', '💡 色光'],
+                        ['RF', '📶 RF 大圖卡'],
+                        ['ALL', `全部 (${insts.length})`]
+                      ].map(([fid, flbl]) => `
+                        <button type="button" class="bb-inst-pill ${activeFilter === fid && !q ? 'active' : ''}" onclick="BB_STATE.instSearch=''; bbSetInstFilter('${fid}')">${flbl}</button>
+                      `).join('')}
+                    </div>
+                  ` : ''}
                   <div class="bb-inst-list-wrap">
                     ${(activeFilter === 'RF' && !q)
                       ? _buildRf4CategoryCardsHtml(idx, insts, selectedName)

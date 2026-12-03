@@ -5138,8 +5138,8 @@ def run_all_verifications():
                           and "/images/E4418B.png" in cb_151
                           and "/images/SAn9000.png" in cb_151
                           and "/images/OSP120_Module.png" in cb_151
-                          and "height:128px" in cb_151,
-                          "v0.8.152 方案 C「我想測什麼」意圖篩選與全系列 128px 均一放大雙圖卡檢查通過")
+                          and "height:185px" in cb_151,
+                          "v0.8.152 方案 C「我想測什麼」意圖篩選與全系列 185px 均一放大雙圖卡檢查通過")
 
                     # [v0.8.153] RF 大圖卡改為每列最多 3 張＋動態進場/懸停縮放動畫；有人機介面機台全面隱藏「切換傳統欄位」
                     check("grid-template-columns:repeat(3, minmax(0, 1fr))" in cb_151
@@ -5153,7 +5153,7 @@ def run_all_verifications():
                     check("💾 匯出 script files + INI + Checksum" in cb_151
                           and "匯出 16 欄測試包 + INI + Checksum" not in cb_151
                           and "#createBlockBuilderRoot .bb-rf-family-card" in cb_151
-                          and 'style="font-size:0.95rem; color:#334155;' in cb_151,
+                          and "font-size:0.95rem;" in cb_151,
                           "v0.8.154 匯出按鈕更名、RF 卡片字體放大連動 --app-font-size 與保護 config.json 檢查通過")
 
                     # [v0.8.155] 修復誤選儀器迷路 BUG + RF 6 張大圖卡間距 36px 與懸停 A3 漫畫提示窗 + IMAGE\instruments 歸檔與 R&S OSP120 實圖
@@ -5170,6 +5170,16 @@ def run_all_verifications():
                           and os.path.getsize(os.path.join(osp_dir, "OSP120_Module.png")) > 50000
                           and os.path.getsize(os.path.join(osp_dir, "OSP120_Back.png")) > 50000,
                           "v0.8.155 儀器不迷路導覽＋RF 36px 寬距動態提示卡＋IMAGE\\instruments 與 R&S OSP120 實機圖檢查通過")
+
+                    # [v0.8.156] 極簡清爽版頂部（移除多餘收合/搜尋/紅標簡介列）+ RF 大圖放大至 185px + 卡片內去冗長提示盒
+                    check("收合清單" not in cb_151
+                          and "🔍 搜尋型號如" not in cb_151
+                          and "🔴 儀器與人機設定" not in cb_151
+                          and "全系列 RF 射頻儀器大圖挑選牆（滑鼠移到卡片上看推薦說明" not in cb_151
+                          and "bb-rf-family-card" in cb_151
+                          and "height:185px;" in cb_151
+                          and "◀ 一般儀器" in cb_151,
+                          "v0.8.156 極簡清爽版頂部列與 185px 特大 RF 實拍卡片檢查通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
