@@ -2254,7 +2254,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
             self._send_json({
 
-                "server_build": "Build v0.8.145",
+                "server_build": "Build v0.8.146",
 
                 "blocks": STANDARD_BLOCKS,
 
@@ -3944,7 +3944,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 dll_chk = check_workspace_missing_dlls(ws_re)
 
-                guide_txt_path = generate_companion_logic_txt(ws_re, actual_xlsx_path, dll_chk=dll_chk, fixed_logs=fixed_logs, build_ver="Build v0.8.145")
+                guide_txt_path = generate_companion_logic_txt(ws_re, actual_xlsx_path, dll_chk=dll_chk, fixed_logs=fixed_logs, build_ver="Build v0.8.146")
 
 
 
@@ -4605,21 +4605,16 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 for rb in (payload.get("rf_blocks", []) or []):
 
                     insert_rf_iqxel_block(
-
                         ws, st,
-
                         inst_name=str(rb.get("inst_name", "InstIQApiA")),
-
                         title_name=str(rb.get("title_name", "WIFI RF Test")),
-
                         settings_str=str(rb.get("settings_str", "")),
-
                         tx_tests=rb.get("tx_tests", []),
-
                         rx_tests=rb.get("rx_tests", []),
-
+                        bt_tx_tests=rb.get("bt_tx_tests", []),
+                        bt_rx_tests=rb.get("bt_rx_tests", []),
+                        lte_tests=rb.get("lte_tests", []),
                         after_block_idx=-1
-
                     )
 
 
@@ -4842,7 +4837,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 dll_chk = check_workspace_missing_dlls(ws)
 
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, build_ver="Build v0.8.145")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, build_ver="Build v0.8.146")
 
 
 
@@ -5027,25 +5022,18 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                         rb = it["rf_block"]
 
                         insert_rf_iqxel_block(
-
                             ws, st_name,
-
                             inst_name=str(rb.get("inst_name", i_name)),
-
                             title_name=str(rb.get("title_name", t_name)),
-
                             settings_str=str(rb.get("settings_str", "")),
-
                             tx_tests=rb.get("tx_tests", []),
-
                             rx_tests=rb.get("rx_tests", []),
-
+                            bt_tx_tests=rb.get("bt_tx_tests", []),
+                            bt_rx_tests=rb.get("bt_rx_tests", []),
+                            lte_tests=rb.get("lte_tests", []),
                             after_block_idx=-1,
-
                             same_phase=item_same_phase,
-
                             use_ini_switch=item_use_sw
-
                         )
 
                     elif auto_sample_mode and m_ni:
@@ -5350,7 +5338,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 dll_chk = check_workspace_missing_dlls(ws)
 
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, fixed_logs=fix_logs, build_ver="Build v0.8.145")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, fixed_logs=fix_logs, build_ver="Build v0.8.146")
 
 
 
@@ -6214,7 +6202,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 sync_and_generate_inis(ws, actual_name, target_dir)
 
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, build_ver="Build v0.8.145")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, build_ver="Build v0.8.146")
 
                 open_folder_in_explorer(target_dir)
 
@@ -6556,7 +6544,7 @@ def run_server(port=8765):
 
         return
 
-    print(f"Centimani Studio V2.4 (Build v0.8.145) Server running at {url}")
+    print(f"Centimani Studio V2.4 (Build v0.8.146) Server running at {url}")
 
     launch_fullscreen_browser(url)
 

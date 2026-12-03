@@ -302,6 +302,16 @@ INST_INTRO_PROFILES['IPRO800'] = Object.assign({}, INST_INTRO_PROFILES['IPOWER24
 INST_INTRO_PROFILES['Agilent34401A'] = Object.assign({}, INST_INTRO_PROFILES['MDA2700'], { img: '/images/Agilent34401A.png' });
 INST_INTRO_PROFILES['GDM906x'] = Object.assign({}, INST_INTRO_PROFILES['MDA2700'], { img: '/images/GDM906x.png' });
 INST_INTRO_PROFILES['XelM8-B'] = Object.assign({}, INST_INTRO_PROFILES['InstIQApiA'], { img: '/images/XelM8-B.png' });
+INST_INTRO_PROFILES['IQFlex-A'] = Object.assign({}, INST_INTRO_PROFILES['InstIQApiA'], {
+  title: 'LitePoint IQflex 2.4GHz Wi-Fi / BT 射頻測試儀',
+  img: '/images/IQFlex-A.png',
+  category: 'Wi-Fi 2.4GHz / Bluetooth 射頻測試 (RF)',
+  highlights: [
+    { label: '主要用途', value: '2.4GHz Wi-Fi 與 BT / BLE Tx 功率及 Rx 靈敏度測試' },
+    { label: '前面板接孔', value: 'RF1 / RF2 同軸測試埠（WLAN 2.4GHz）' },
+    { label: '必備搭配', value: 'PathLoss.ini 線損補償' }
+  ]
+});
 INST_INTRO_PROFILES['MT8870A'] = Object.assign({}, INST_INTRO_PROFILES['InstIQApiA'], { img: '/images/MT8870A.png' });
 
 function setIntroFontSize(sz, persist = false) {

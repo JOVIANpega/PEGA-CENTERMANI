@@ -2059,6 +2059,9 @@ def build_workspace_from_sequence(
                         settings_str=str(rb.get("settings_str") or ""),
                         tx_tests=rb.get("tx_tests") or [],
                         rx_tests=rb.get("rx_tests") or [],
+                        bt_tx_tests=rb.get("bt_tx_tests") or [],
+                        bt_rx_tests=rb.get("bt_rx_tests") or [],
+                        lte_tests=rb.get("lte_tests") or [],
                         after_block_idx=cur_after,
                     )
                 else:
@@ -2105,6 +2108,17 @@ def build_workspace_from_sequence(
                     use_slot_switch=bool(icfg.get("use_slot_switch", True)),
                     after_block_idx=after_blk,
                 )
+                if icfg.get("bt_tx_tests") or icfg.get("bt_rx_tests"):
+                    insert_rf_iqxel_block(
+                        ws, station_name,
+                        inst_name=str(icfg.get("inst_name") or "XelM8-A"),
+                        title_name=str(icfg.get("title_name") or "BT RF Test"),
+                        settings_str=str(icfg.get("settings_str") or ""),
+                        tx_tests=[], rx_tests=[],
+                        bt_tx_tests=icfg.get("bt_tx_tests") or [],
+                        bt_rx_tests=icfg.get("bt_rx_tests") or [],
+                        after_block_idx=after_blk,
+                    )
             elif rf_eng == "subg_fc6000":
                 insert_rf_subg_block(
                     ws, station_name,
@@ -2125,6 +2139,9 @@ def build_workspace_from_sequence(
                     settings_str=str(icfg.get("settings_str") or ""),
                     tx_tests=icfg.get("tx_tests") or [],
                     rx_tests=icfg.get("rx_tests") or [],
+                    bt_tx_tests=icfg.get("bt_tx_tests") or [],
+                    bt_rx_tests=icfg.get("bt_rx_tests") or [],
+                    lte_tests=icfg.get("lte_tests") or [],
                     after_block_idx=after_blk,
                 )
         else:

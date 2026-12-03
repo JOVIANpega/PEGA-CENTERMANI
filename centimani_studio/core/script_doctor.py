@@ -2264,10 +2264,10 @@ def insert_instrument_title_block(workspace, sheet_name, inst_name, title_name, 
     return len(block_rows)
 
 
-def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_name="WIFI RF Test", settings_str="", tx_tests=None, rx_tests=None, after_block_idx=-1, same_phase=False, use_ini_switch=False):
+def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_name="WIFI RF Test", settings_str="", tx_tests=None, rx_tests=None, bt_tx_tests=None, bt_rx_tests=None, lte_tests=None, after_block_idx=-1, same_phase=False, use_ini_switch=False):
     """
-    依 IQxel / MT8870A RF 人機介面設定，插入標準 WIFI Tx MCS / WIFI Rx MCS 主站呼叫列，
-    並自動補齊 11 欄 Marco 子工作表 (WIFI Tx MCS 21 步 / WIFI Rx MCS 22 步) 與 Instrument 掛載。
+    依 IQxel / IQflex / MT8870A RF 人機介面設定，插入標準 WIFI Tx/Rx MCS、BT Tx/Rx LE、LTE 主站呼叫列，
+    並自動補齊對應 11 欄 Marco 子工作表與 Instrument 掛載。
     """
     from .golden_data import get_golden_mother, STANDARD_BLOCKS
 
@@ -2276,7 +2276,10 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
         return 0
     tx_tests = tx_tests or []
     rx_tests = rx_tests or []
-    if not tx_tests and not rx_tests:
+    bt_tx_tests = bt_tx_tests or []
+    bt_rx_tests = bt_rx_tests or []
+    lte_tests = lte_tests or []
+    if not tx_tests and not rx_tests and not bt_tx_tests and not bt_rx_tests and not lte_tests:
         return 0
 
     steps = stations[sheet_name]
@@ -2309,22 +2312,35 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
         ws_insts.append(new_inst)
     _ensure_inst_prereqs(workspace, eff_settings, register_lan=True)
 
-    # 2. Ensure WIFI Tx MCS / WIFI Rx MCS Marco sub-sheets exist
-    rf_blk = next((b for b in STANDARD_BLOCKS if b.get("block_id") == "BLK_WIFI_RF_IQXEL"), None)
-    if rf_blk and rf_blk.get("required_marcos"):
-        ws_marcos = workspace.setdefault("marcos", {})
-        for m_name, m_rows in rf_blk["required_marcos"].items():
-            if m_name not in ws_marcos or not ws_marcos[m_name]:
-                ws_marcos[m_name] = [dict(r) for r in m_rows]
+    # 2. Ensure required Marco sub-sheets exist
+    ws_marcos = workspace.setdefault("marcos", {})
+    if tx_tests or rx_tests:
+        rf_blk = next((b for b in STANDARD_BLOCKS if b.get("block_id") == "BLK_WIFI_RF_IQXEL"), None)
+        if rf_blk and rf_blk.get("required_marcos"):
+            for m_name, m_rows in rf_blk["required_marcos"].items():
+                if m_name not in ws_marcos or not ws_marcos[m_name]:
+                    ws_marcos[m_name] = [dict(r) for r in m_rows]
+    if bt_tx_tests and not ws_marcos.get("BT Tx LE"):
+        ws_marcos["BT Tx LE"] = [
+            {"Index": "00", "Send": ":ObtainDevice", "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "Obtain Device", "TestID": "OTFX091"},
+            {"Index": "01", "Send": ':Dev.MeasBT,"{0}","{1}","{2}"', "Reply": "0", "EndPrompt": "", "Ref": "TxPower", "Validation": "(TxPower,%f,{3},{4})", "Prompt": "", "Waiting": "", "ExecMode": "1", "Description": "Measure BT TX Power", "TestID": "OTFX091"},
+            {"Index": "02", "Send": ":ReleaseDevice", "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "3", "Description": "Release Device", "TestID": "OTFX091"},
+        ]
+    if bt_rx_tests and not ws_marcos.get("BT Rx LE"):
+        ws_marcos["BT Rx LE"] = [
+            {"Index": "00", "Send": ":ObtainDevice", "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "Obtain Device", "TestID": "OTFX091"},
+            {"Index": "01", "Send": ':Dev.GenBT,"{0}","{1}","{2}","prbs9","{3}","1500"', "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "0", "Description": "Generate BT RX VSG Packets", "TestID": "OTFX091"},
+            {"Index": "02", "Send": ":ReleaseDevice", "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "", "Prompt": "", "Waiting": "", "ExecMode": "3", "Description": "Release Device", "TestID": "OTFX091"},
+        ]
 
-    # 3. Next unused Phase (1..96) & insertion index before Phase 97
+    # 3. Allocate unused Phases (1..96) & insertion index before Phase 97
     used_p = {int(str(s.get("Phase", "")).strip()) for s in steps if str(s.get("Phase", "")).strip().isdigit() and 1 <= int(str(s.get("Phase", "")).strip()) <= 96}
-    next_p = 1
-    while next_p in used_p and next_p <= 96:
-        next_p += 1
-    rx_p = next_p + 1
-    while rx_p in used_p and rx_p <= 96:
-        rx_p += 1
+    def _alloc_phase():
+        p = 1
+        while p in used_p and p <= 96:
+            p += 1
+        used_p.add(p)
+        return str(p)
 
     blocks = _build_title_blocks(steps)
     p97_idx = len(steps)
@@ -2341,6 +2357,7 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
     block_rows = []
     seen_tx = set()
     tx_first_done = False
+    tx_phase_val = _alloc_phase() if tx_tests else ""
     for t in tx_tests:
         ch = str(t.get("channel", "6")).strip()
         bw = str(t.get("bw", "20")).strip()
@@ -2359,7 +2376,7 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
         is_first_tx = not tx_first_done
         tx_first_done = True
         block_rows.append({
-            "Index": "", "Phase": ("" if (same_phase or not is_first_tx) else str(next_p)),
+            "Index": "", "Phase": ("" if (same_phase or not is_first_tx) else tx_phase_val),
             "Title": f"{rf_run_mode},{lbl}", "Marco": "WIFI Tx MCS",
             "Instrument": "MeasWIFI" if is_first_tx else "",
             "Switch": inst_name if is_first_tx else "",
@@ -2372,6 +2389,7 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
     # RX 獨立佔下一個 Phase（不與 TX 共用 Phase，對齊產線分 Phase 原則）
     seen_rx = set()
     rx_first_done = False
+    rx_phase_val = _alloc_phase() if rx_tests else ""
     for r in rx_tests:
         ch = str(r.get("channel", "6")).strip()
         bw = str(r.get("bw", "20")).strip()
@@ -2385,7 +2403,7 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
         lbl = f"WIFI RX_CH{ch} MCS{mcs}_BW{bw}"
         is_first_rx = not rx_first_done
         rx_first_done = True
-        rx_ph_val = "" if (same_phase or not is_first_rx) else str(rx_p if tx_first_done else next_p)
+        rx_ph_val = "" if (same_phase or not is_first_rx) else rx_phase_val
         block_rows.append({
             "Index": "", "Phase": rx_ph_val,
             "Title": f"{rf_run_mode},{lbl}", "Marco": "WIFI Rx MCS",
@@ -2397,8 +2415,108 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
             "Description": f"RF#-#{lbl} ({rlvl}dBm)", "TestID": "WFOT036"
         })
 
+    # BT / BLE TX 獨立 Phase
+    seen_bt_tx = set()
+    bt_tx_first_done = False
+    bt_tx_phase_val = _alloc_phase() if bt_tx_tests else ""
+    for bt in bt_tx_tests:
+        freq = str(bt.get("freq_mhz") or bt.get("channel") or "2402").strip()
+        ant = str(bt.get("antenna", "1")).strip()
+        mode_tag = str(bt.get("mode", "BLE")).strip()
+        bkey = (freq, ant, mode_tag)
+        if bkey in seen_bt_tx:
+            continue
+        seen_bt_tx.add(bkey)
+        tpwr = str(bt.get("target_pwr", "4")).strip()
+        pmin = str(bt.get("pwr_min", "-2")).strip()
+        pmax = str(bt.get("pwr_max", "10")).strip()
+        lbl = f"BT TX_{freq}MHz_{mode_tag}"
+        is_first_bt_tx = not bt_tx_first_done
+        bt_tx_first_done = True
+        block_rows.append({
+            "Index": "", "Phase": ("" if (same_phase or not is_first_bt_tx) else bt_tx_phase_val),
+            "Title": f"{rf_run_mode},{lbl}", "Marco": "BT Tx LE",
+            "Instrument": "MeasBT" if is_first_bt_tx else "",
+            "Switch": inst_name if is_first_bt_tx else "",
+            "Send": f"{ant},{freq},{tpwr},{pmin},{pmax},{lbl}",
+            "Reply": "", "EndPrompt": "", "Ref": "", "Validation": "",
+            "Prompt": "", "Waiting": "", "ExecMode": "1",
+            "Description": f"RF#-#{lbl} ({pmin}~{pmax}dBm)", "TestID": "WFOT036"
+        })
+
+    # BT / BLE RX 獨立 Phase
+    seen_bt_rx = set()
+    bt_rx_first_done = False
+    bt_rx_phase_val = _alloc_phase() if bt_rx_tests else ""
+    for br in bt_rx_tests:
+        freq = str(br.get("freq_mhz") or br.get("channel") or "2402").strip()
+        ant = str(br.get("antenna", "1")).strip()
+        pkt = str(br.get("pkt_type", "1LE")).strip()
+        bkey = (freq, ant, pkt)
+        if bkey in seen_bt_rx:
+            continue
+        seen_bt_rx.add(bkey)
+        rlvl = str(br.get("rx_level", "-75")).strip()
+        lbl = f"BT RX_{freq}MHz_{pkt}"
+        is_first_bt_rx = not bt_rx_first_done
+        bt_rx_first_done = True
+        block_rows.append({
+            "Index": "", "Phase": ("" if (same_phase or not is_first_bt_rx) else bt_rx_phase_val),
+            "Title": f"{rf_run_mode},{lbl}", "Marco": "BT Rx LE",
+            "Instrument": "GenBT" if is_first_bt_rx else "",
+            "Switch": inst_name if is_first_bt_rx else "",
+            "Send": f"{ant},{freq},{pkt},{rlvl},{lbl}",
+            "Reply": "", "EndPrompt": "", "Ref": "", "Validation": "",
+            "Prompt": "", "Waiting": "", "ExecMode": "1",
+            "Description": f"RF#-#{lbl} ({rlvl}dBm)", "TestID": "WFOT036"
+        })
+
+    # LTE (MT8870A 等) 獨立 Phase
+    seen_lte = set()
+    lte_first_done = False
+    lte_phase_val = _alloc_phase() if lte_tests else ""
+    for lr in lte_tests:
+        band = str(lr.get("band", "B1")).strip()
+        freq = str(lr.get("freq_mhz", "1950")).strip()
+        bw = str(lr.get("bw", "10")).strip()
+        lkey = (band, freq, bw)
+        if lkey in seen_lte:
+            continue
+        seen_lte.add(lkey)
+        tpwr = str(lr.get("target_pwr", "23")).strip()
+        pmin = str(lr.get("pwr_min", "20")).strip()
+        pmax = str(lr.get("pwr_max", "25")).strip()
+        lbl = f"LTE_{band}_{freq}MHz_BW{bw}"
+        is_first_lte = not lte_first_done
+        lte_first_done = True
+        block_rows.extend([
+            {
+                "Index": "", "Phase": ("" if (same_phase or not is_first_lte) else lte_phase_val),
+                "Title": f"{rf_run_mode},{lbl}", "Marco": "",
+                "Instrument": "MeasLTE" if is_first_lte else "",
+                "Switch": inst_name if is_first_lte else "",
+                "Send": ":ObtainDevice", "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "",
+                "Prompt": "", "Waiting": "", "ExecMode": "0",
+                "Description": f"RF#-#Obtain {inst_name} ({band})", "TestID": "OTFX091"
+            },
+            {
+                "Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "",
+                "Send": f':Dev.MeasLTE,"{band}","{freq}","{bw}","{tpwr}"',
+                "Reply": "0", "EndPrompt": "", "Ref": "Power",
+                "Validation": f"(Power,%f,{pmin},{pmax})",
+                "Prompt": "", "Waiting": "", "ExecMode": "1",
+                "Description": f"RF#-#{lbl} ({pmin}~{pmax}dBm)", "TestID": "WFOT036"
+            },
+            {
+                "Index": "", "Phase": "", "Title": "", "Marco": "", "Instrument": "", "Switch": "",
+                "Send": ":ReleaseDevice", "Reply": "0", "EndPrompt": "", "Ref": "", "Validation": "",
+                "Prompt": "", "Waiting": "", "ExecMode": "3",
+                "Description": f"RF#-#Release {inst_name}", "TestID": "OTFX091"
+            }
+        ])
+
     mods = workspace.setdefault("_modified_cells", [])
-    note_txt = f"透過 {inst_name} RF 人機介面插入 ({len(tx_tests)} Tx / {len(rx_tests)} Rx，已同步補齊 Marco)"
+    note_txt = f"透過 {inst_name} RF 人機介面插入 ({len(tx_tests)} WiFi-TX / {len(rx_tests)} WiFi-RX / {len(bt_tx_tests)} BT-TX / {len(bt_rx_tests)} BT-RX / {len(lte_tests)} LTE)"
     for off, r_dict in enumerate(block_rows):
         pos = insert_idx + off
         steps.insert(pos, r_dict)

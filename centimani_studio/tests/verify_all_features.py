@@ -4943,6 +4943,64 @@ def run_all_verifications():
                           and "target.classList.contains('acc-card') || target.classList.contains('gen-big-card')" in v145_idx_txt,
                           "v0.8.145 手風琴入口卡 CSS 虛線框變色與 A3 漫畫提示泡泡下方定位檢查通過")
 
+                    # [v0.8.146] RF 全寬大圖挑選牆 + 方案 B 雙分頁大圖人機介面 + IQflex 實機照/IQxel-MW 新外觀 + 依測試意圖 (Wi-Fi/BT/LTE) 選頻段與 0 Error 產出
+                    iqflex_f_sz = os.path.getsize(os.path.join(PROJECT_ROOT, "IMAGES", "IQFlex-A.png"))
+                    iqflex_b_sz = os.path.getsize(os.path.join(PROJECT_ROOT, "IMAGES", "IQFlex_Back.png"))
+                    check(iqflex_f_sz > 100000 and iqflex_b_sz > 100000
+                          and "bb-inst-split ${isRfGalleryOpen ? 'is-rf-gallery' : ''}" in cb_144
+                          and "bb-rf-tab-bar" in cb_144
+                          and "window.bbRfSetTab = function" in cb_144
+                          and "window.bbRfSetTech = function" in cb_144
+                          and "window.bbRfSelectPort = function" in cb_144
+                          and "window.bbRfToggleBtFreq = function" in cb_144
+                          and "window.bbRfToggleLteBand = function" in cb_144
+                          and "/images/IQFlex-A.png" in cb_144 and "/images/IQFlex_Back.png" in cb_144,
+                          "v0.8.146 IQflex 前後面實機圖 + 全寬 RF 挑選牆 + 方案 B 雙分頁大圖人機與技術意圖快選前端檢查通過",
+                          f"iqflexF={iqflex_f_sz}, iqflexB={iqflex_b_sz}")
+
+                    res_146_bt_lte = post_json("/api/generate_new_standalone", {
+                        "project_name": "RF_146_IQFLEX_BT_LTE",
+                        "station_name": "RF_BT",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "run_syntax_check": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": "", "isn_pattern": ""},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "RF_146_IQFLEX_BT_LTE", "station": "RF_BT", "dut_count": 1}},
+                            {"kind": "inst", "config": {
+                                "inst_mode": "rf", "rf_engine": "iqxel", "inst_name": "IQFlex-A",
+                                "title_name": "IQflex 2.4G + BT Test",
+                                "tx_tests": [{"channel": "6", "bw": "20", "mcs": "7", "antenna": "1", "target_pwr": "15", "pwr_min": "13", "pwr_max": "17", "evm_min": "-50", "evm_max": "-28"}],
+                                "bt_tx_tests": [{"freq_mhz": "2402", "antenna": "1", "mode": "BLE", "target_pwr": "4", "pwr_min": "-2", "pwr_max": "10"}],
+                                "bt_rx_tests": [{"freq_mhz": "2440", "antenna": "1", "pkt_type": "1LE", "rx_level": "-75"}],
+                                "lte_tests": [{"band": "B1", "freq_mhz": "1950", "bw": "10", "target_pwr": "23", "pwr_min": "20", "pwr_max": "25"}]
+                            }},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_98_99"}},
+                        ],
+                    })
+                    v146_ws = _parse_v50(res_146_bt_lte["excel_path"])
+                    v146_ar = res_146_bt_lte.get("audit_report") or {}
+                    v146_rows = v146_ws.get("stations", {}).get("RF_BT") or []
+                    v146_marcos = set((v146_ws.get("marcos") or {}).keys())
+                    v146_sends = [str(r.get("Send") or "") for r in v146_rows]
+                    bt_tx_r = next((r for r in v146_rows if str(r.get("Marco") or "") == "BT Tx LE"), {})
+                    bt_rx_r = next((r for r in v146_rows if str(r.get("Marco") or "") == "BT Rx LE"), {})
+                    lte_r = next((r for r in v146_rows if "MeasLTE" in str(r.get("Send") or "")), {})
+                    check(res_146_bt_lte.get("status") == "ok"
+                          and v146_ar.get("error_count") == 0
+                          and "BT Tx LE" in v146_marcos and "BT Rx LE" in v146_marcos
+                          and str(bt_tx_r.get("Instrument") or "") == "MeasBT"
+                          and str(bt_rx_r.get("Instrument") or "") == "GenBT"
+                          and str(bt_tx_r.get("Phase") or "") != ""
+                          and str(bt_rx_r.get("Phase") or "") != ""
+                          and str(bt_tx_r.get("Phase")) != str(bt_rx_r.get("Phase"))
+                          and ':Dev.MeasLTE,"B1","1950","10","23"' == str(lte_r.get("Send") or "")
+                          and any("6,20,7,1,15," in s for s in v146_sends),
+                          "v0.8.146 IQFlex-A / BT (BT Tx LE + BT Rx LE 獨立 Phase) 與 LTE 多頻段 Excel 產出 0 Error 通過",
+                          f"errs={v146_ar.get('errors')}, marcos={sorted(v146_marcos)}, btPh={bt_tx_r.get('Phase')}/{bt_rx_r.get('Phase')}")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
