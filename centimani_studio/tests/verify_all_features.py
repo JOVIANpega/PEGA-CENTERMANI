@@ -5127,6 +5127,15 @@ def run_all_verifications():
                           and "目前開啟「無硬體試跑 (Phase = -1)」" in cb_151,
                           "v0.8.151 RF 一鍵精靈即時同步寫入 STEP 2 與 Phase=-1 實機提醒檢查通過")
 
+                    # [v0.8.152] 方案 C：RF 挑選牆採「我想測什麼」意圖篩選 + 6 家族統一大圖卡（含功率計/Sub-G/Switch 實拍雙圖）
+                    check("window.bbSetRfIntentFilter = function" in cb_151
+                          and "我想測什麼：" in cb_151
+                          and "/images/E4418B.png" in cb_151
+                          and "/images/SAn9000.png" in cb_151
+                          and "/images/vnxRFSW.png" in cb_151
+                          and "height:106px" in cb_151,
+                          "v0.8.152 方案 C「我想測什麼」意圖篩選與全系列 106px 均一放大雙圖卡檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

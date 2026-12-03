@@ -651,6 +651,7 @@
     dragChildIdx: -1,
     catalogInsts: null,
     instFilter: 'USABLE',
+    rfIntentFilter: 'all',
     instSearch: '',
     instListCollapsed: false,
     stack: [
@@ -820,11 +821,11 @@
         .bb-inst-split.is-rf-gallery .bb-inst-list-col { flex:none; width:100%; max-width:100%; }
         .bb-inst-split.is-rf-gallery .bb-inst-list-wrap { max-height:none; overflow-y:visible; }
         .bb-inst-split.is-rf-gallery .bb-inst-hmi-col { display:none; }
-        .bb-rf-cat-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px; }
-        .bb-rf-family-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:10px; }
-        .bb-rf-family-card { background:#FFFFFF; border:1.5px solid #93C5FD; border-radius:9px; padding:10px; display:flex; flex-direction:column; gap:7px; transition:all 0.14s ease; }
-        .bb-rf-family-card:hover { border-color:#2563EB; box-shadow:0 4px 12px rgba(37,99,235,0.12); }
-        .bb-rf-family-card.is-sel { border:2.5px solid #DC2626; background:#FFFDFD; box-shadow:0 4px 14px rgba(220,38,38,0.14); }
+        .bb-rf-cat-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; }
+        .bb-rf-family-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(285px, 1fr)); gap:14px; }
+        .bb-rf-family-card { background:#FFFFFF; border:1.5px solid #93C5FD; border-radius:11px; padding:12px 13px; display:flex; flex-direction:column; justify-content:space-between; gap:8px; transition:all 0.14s ease; }
+        .bb-rf-family-card:hover { border-color:#2563EB; box-shadow:0 6px 16px rgba(37,99,235,0.14); }
+        .bb-rf-family-card.is-sel { border:2.5px solid #DC2626; background:#FFFDFD; box-shadow:0 4px 14px rgba(220,38,38,0.16); }
         .bb-rf-tab-bar { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:4px; }
         .bb-rf-tab-btn { cursor:pointer; padding:10px 14px; border-radius:9px; border:2px solid #CBD5E1; background:#F8FAFC; color:#334155; font-size:0.98rem; font-weight:900; display:flex; align-items:center; justify-content:center; gap:8px; transition:all 0.15s ease; }
         .bb-rf-tab-btn:hover { background:#E0F2FE; border-color:#38BDF8; color:#0369A1; }
@@ -5088,120 +5089,149 @@
       `;
     };
 
-    const iqSel = ['InstIQApiA', 'XelM8-A', 'XelM8-B'].includes(selectedName);
-    const flexSel = (selectedName === 'IQFlex-A');
-    const mtSel = (selectedName === 'MT8870A');
+    const intentKey = String(BB_STATE.rfIntentFilter || 'all');
+    const intentTabs = [
+      ['all', '🌐 顯示全部 (6 類機台)'],
+      ['wifi_bt', '📶 Wi-Fi + BT 雙測 (TX/RX)'],
+      ['wifi5_mimo', '🚀 Wi-Fi 5G / 4~8T 多天線'],
+      ['pm', '⚡ 只量發射功率 dBm (Power Meter)'],
+      ['subg', '📻 433MHz Sub-G / 頻譜儀'],
+      ['switch', '🔀 多天線 / 多槽位 RF 切換開關'],
+    ];
 
-    const otherGroups = [
+    const familyCards = [
       {
-        title: '② ⚡ 純 RF 功率計 (Power Meter)',
+        title: 'LitePoint IQxel-MW 系列',
+        catLabel: '① Wi-Fi / BT 無線綜合測試儀',
+        badge: '實機・8孔 RF1A~4B',
+        badgeBg: '#DCFCE7', badgeColor: '#166534',
+        cardBg: '#FFFFFF', border: '#93C5FD',
+        imgs: [{ src: '/images/InstIQApiA.png', alt: 'LitePoint IQxel-MW' }],
+        desc: '支援 <b>Wi-Fi 2.4G / 5G (1~8T)</b>・<b>BT/BLE</b>・<b>11ah</b>，同時測 TX 功率/EVM 與 RX 靈敏度；可設定 A/B 雙槽共用同台不同 Route。',
+        intents: ['all', 'wifi_bt', 'wifi5_mimo'],
+        models: [
+          ['XelM8-A', 'LitePoint Route A / MT7682', 'LitePoint IQxel-MW Route A'],
+          ['XelM8-B', 'LitePoint Route B 雙槽', 'LitePoint IQxel-MW Route B'],
+          ['InstIQApiA', 'LitePoint A路預設', 'LitePoint IQxel 通用範本'],
+        ],
+      },
+      {
+        title: 'LitePoint IQflex',
+        catLabel: '① Wi-Fi / BT 無線綜合測試儀',
+        badge: '實機・2孔 RF1/RF2',
+        badgeBg: '#DCFCE7', badgeColor: '#166534',
+        cardBg: '#FFFFFF', border: '#93C5FD',
+        imgs: [{ src: '/images/IQFlex-A.png', alt: 'LitePoint IQflex' }],
+        desc: '支援 <b>Wi-Fi 2.4GHz</b> ＋ <b>BT / BLE</b> TX/RX 雙測（簡潔雙孔機台，點入自動隱藏 5G 與多天線限制提醒）。',
+        intents: ['all', 'wifi_bt'],
+        models: [
+          ['IQFlex-A', 'LitePoint IQflex 2.4G/BT', 'LitePoint IQflex 實機'],
+        ],
+      },
+      {
+        title: 'Anritsu MT8870A',
+        catLabel: '① Wi-Fi / BT 無線綜合測試儀',
+        badge: '安立知・模組化',
+        badgeBg: '#FEE2E2', badgeColor: '#991B1B',
+        cardBg: '#FFFFFF', border: '#93C5FD',
+        imgs: [{ src: '/images/MT8870A.png', alt: 'Anritsu MT8870A' }],
+        desc: '模組化機箱支援 <b>Wi-Fi 2.4G/5G</b>・<b>BT</b>・<b>LTE Cellular</b> 多模測試（可測蜂巢式頻段與多天線配置）。',
+        intents: ['all', 'wifi_bt', 'wifi5_mimo'],
+        models: [
+          ['MT8870A', 'Anritsu 安立知', 'Anritsu MT8870A RF Tester'],
+        ],
+      },
+      {
+        title: '② 純 RF 功率計 (Power Meter)',
+        catLabel: 'Keysight / Agilent 功率計',
         badge: '單量 dBm',
-        desc: '只量發射總功率 dBm（無 EVM 與 RX 功能）',
-        bg: '#FFFBEB', border: '#F59E0B', hdrColor: '#92400E',
-        thumbs: ['/images/U2004A.png'],
-        models: [['U2004A', 'Keysight USB'], ['E4418B', 'Agilent GPIB']],
+        badgeBg: '#FEF3C7', badgeColor: '#92400E',
+        cardBg: '#FFFBEB', border: '#F59E0B',
+        imgs: [{ src: '/images/U2004A.png', alt: 'Keysight U2004A' }, { src: '/images/E4418B.png', alt: 'Agilent E4418B' }],
+        desc: '只量測 <b>RF 發射總功率 dBm</b>（無 EVM 調變分析與 RX 收包功能）；產線快速單純測發射功率時選用。',
+        intents: ['all', 'pm'],
+        models: [
+          ['U2004A', 'Keysight USB Power Sensor', 'Keysight USB 平均功率計'],
+          ['E4418B', 'Agilent GPIB Power Meter', 'Agilent GPIB 單通道功率計'],
+        ],
       },
       {
-        title: '③ 📻 Sub-G 頻偏計 / 頻譜儀',
+        title: '③ Sub-G 頻偏計 / 頻譜儀',
+        catLabel: '433MHz / 雜散分析',
         badge: 'Sub-G / 雜散',
-        desc: '測 433MHz Sub-G 頻偏、單音頻率或頻譜 Mask',
-        bg: '#F5F3FF', border: '#A78BFA', hdrColor: '#5B21B6',
-        thumbs: ['/images/FC6000-1.png'],
-        models: [['FC6000', 'Mini-Circuits 433MHz'], ['SAn9000', 'Keysight N9000 頻譜']],
+        badgeBg: '#EDE9FE', badgeColor: '#5B21B6',
+        cardBg: '#F5F3FF', border: '#A78BFA',
+        imgs: [{ src: '/images/FC6000-1.png', alt: 'Mini-Circuits FC6000' }, { src: '/images/SAn9000.png', alt: 'Keysight N9000' }],
+        desc: '量測 <b>433MHz Sub-G</b> 頻偏飄移 (FC6000)、單音頻率精度或頻譜 Mask／諧波雜散檢驗 (N9000)。',
+        intents: ['all', 'subg'],
+        models: [
+          ['FC6000', 'Mini-Circuits 433MHz', 'Mini-Circuits FCPM-6000RC 頻率/功率計'],
+          ['SAn9000', 'Keysight N9000 頻譜', 'Keysight N9000 頻譜分析儀'],
+        ],
       },
       {
-        title: '④ 🔀 RF 射頻切換開關 (Switch)',
+        title: '④ RF 射頻切換開關 (Switch)',
+        catLabel: '多天線 / 多槽分路',
         badge: '分路切換',
-        desc: '多天線或多槽位分路切換（本身不量測數值）',
-        bg: '#F8FAFC', border: '#94A3B8', hdrColor: '#334155',
-        thumbs: ['/images/OSP120.png'],
-        models: [['OSP120', 'R&S Switch'], ['vnxRFSW', 'Vaunix USB Switch']],
+        badgeBg: '#E2E8F0', badgeColor: '#334155',
+        cardBg: '#F8FAFC', border: '#94A3B8',
+        imgs: [{ src: '/images/OSP120.png', alt: 'R&S OSP120' }, { src: '/images/vnxRFSW.png', alt: 'Vaunix USB Switch' }],
+        desc: '<b>多天線或多槽位分路切換矩陣</b>（配合雙孔／四孔儀器擴充成 4T~8T 切換量測；本身不量測 RF 數值）。',
+        intents: ['all', 'switch', 'wifi5_mimo'],
+        models: [
+          ['OSP120', 'R&S OSP120 切換盒', 'Rohde & Schwarz RF 切換開關箱'],
+          ['vnxRFSW', 'Vaunix USB 切換器', 'Vaunix USB RF 切換開關'],
+        ],
       },
     ];
 
+    const visibleCards = familyCards.filter(fc => fc.intents.includes(intentKey));
+
     return `
       <div style="display:flex; flex-direction:column; gap:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:8px; padding:8px 12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:8px; padding:9px 12px;">
           <div>
-            <div style="font-size:0.92rem; font-weight:900; color:#1E3A8A;">📶 全系列 RF 射頻儀器大圖挑選牆 — 點下方任一型號立即進入「該儀器專屬大圖人機介面」</div>
-            <div style="font-size:0.79rem; color:#475569; margin-top:2px;">💡 註：標示 <b style="color:#B45309;">可產檔(缺本機DLL)</b> <b>一樣能正常產生 100% 正確 Excel Script</b>，僅提示本機 <code>Device\</code> 尚未放入該機台驅動（到產線電腦即可跑）。</div>
+            <div style="font-size:0.94rem; font-weight:900; color:#1E3A8A;">📶 全系列 RF 射頻儀器大圖挑選牆（先點「我想測什麼」立即篩出對應大圖卡）</div>
+            <div style="font-size:0.8rem; color:#475569; margin-top:2px;">💡 標示 <b style="color:#B45309;">可產檔(缺本機DLL)</b> <b>一樣能正常產生 100% 正確 Excel Script</b>，僅提示本機 <code>Device\</code> 尚未放入該機台驅動（到產線電腦即可跑）。</div>
           </div>
-          <button type="button" class="bb-hmi-btn" style="padding:4px 10px; background:#FFFFFF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbToggleInstListCollapse()">🔼 直接看目前儀器設定（${_esc(selectedName)}）</button>
+          <button type="button" class="bb-hmi-btn" style="padding:5px 11px; background:#FFFFFF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbToggleInstListCollapse()">🔼 直接看目前儀器設定（${_esc(selectedName)}）</button>
         </div>
 
-        <!-- 第 ① 類：Wi-Fi / BT 無線綜合測試儀（全寬 3 大機台家族卡，不重複貼圖） -->
-        <div style="background:#EFF6FF; border:${(iqSel || flexSel || mtSel) ? '2px' : '1.5px'} solid ${(iqSel || flexSel || mtSel) ? '#2563EB' : '#60A5FA'}; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:9px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-            <div>
-              <span style="font-weight:900; font-size:1rem; color:#1E3A8A;">① 📶 Wi-Fi / BT 無線綜合測試儀</span>
-              <span style="font-size:0.84rem; color:#475569; margin-left:8px;">同時測 TX 發射功率 / EVM ＋ RX 接收靈敏度</span>
-            </div>
-            <span style="font-size:0.78rem; font-weight:900; padding:2px 9px; border-radius:999px; background:#FFFFFF; border:1px solid #60A5FA; color:#1E3A8A;">最常用</span>
-          </div>
-
-          <div class="bb-rf-family-grid">
-            <div class="bb-rf-family-card ${iqSel ? 'is-sel' : ''}">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-weight:900; color:#0F172A; font-size:0.95rem;">LitePoint IQxel-MW 系列</span>
-                <span style="font-size:0.74rem; font-weight:800; padding:1px 7px; border-radius:999px; background:#DCFCE7; color:#166534;">實機・8孔 RF1A~4B</span>
-              </div>
-              <div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:4px; text-align:center;">
-                <img src="/images/InstIQApiA.png" alt="LitePoint IQxel-MW" style="width:100%; height:84px; object-fit:contain; display:block;">
-              </div>
-              <div style="font-size:0.8rem; color:#334155; line-height:1.4;">支援 <b>Wi-Fi 2.4G / 5G</b>・<b>BT/BLE</b>・<b>11ah</b>（A/B 雙槽同機台共用不同 Route）</div>
-              <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                ${renderModelChip('XelM8-A', 'LitePoint Route A / MT7682', 'LitePoint IQxel-MW Route A')}
-                ${renderModelChip('XelM8-B', 'LitePoint Route B 雙槽', 'LitePoint IQxel-MW Route B')}
-                ${renderModelChip('InstIQApiA', 'LitePoint A路預設', 'LitePoint IQxel 通用範本')}
-              </div>
-            </div>
-
-            <div class="bb-rf-family-card ${flexSel ? 'is-sel' : ''}">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-weight:900; color:#0F172A; font-size:0.95rem;">LitePoint IQflex</span>
-                <span style="font-size:0.74rem; font-weight:800; padding:1px 7px; border-radius:999px; background:#DCFCE7; color:#166534;">實機・2孔 RF1/RF2</span>
-              </div>
-              <div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:4px; text-align:center;">
-                <img src="/images/IQFlex-A.png" alt="LitePoint IQflex" style="width:100%; height:84px; object-fit:contain; display:block;">
-              </div>
-              <div style="font-size:0.8rem; color:#334155; line-height:1.4;">支援 <b>Wi-Fi 2.4GHz</b> ＋ <b>BT / BLE</b>（簡潔雙孔機台，點入自動隱藏 5G）</div>
-              <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                ${renderModelChip('IQFlex-A', 'LitePoint IQflex 2.4G/BT', 'LitePoint IQflex 實機')}
-              </div>
-            </div>
-
-            <div class="bb-rf-family-card ${mtSel ? 'is-sel' : ''}">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-weight:900; color:#0F172A; font-size:0.95rem;">Anritsu MT8870A</span>
-                <span style="font-size:0.74rem; font-weight:800; padding:1px 7px; border-radius:999px; background:#FEE2E2; color:#991B1B;">安立知・模組化</span>
-              </div>
-              <div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:4px; text-align:center;">
-                <img src="/images/MT8870A.png" alt="Anritsu MT8870A" style="width:100%; height:84px; object-fit:contain; display:block;">
-              </div>
-              <div style="font-size:0.8rem; color:#334155; line-height:1.4;">支援 <b>Wi-Fi 2.4G/5G</b>・<b>BT</b>・<b>LTE Cellular</b> 多模組測試</div>
-              <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                ${renderModelChip('MT8870A', 'Anritsu 安立知', 'Anritsu MT8870A RF Tester')}
-              </div>
-            </div>
-          </div>
+        <!-- 方案 C：我想測什麼意圖篩選列 -->
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:7px; background:#FFFFFF; border:1.5px solid #BFDBFE; border-radius:9px; padding:9px 12px;">
+          <span style="font-weight:900; font-size:0.9rem; color:#0F172A;">🔍 我想測什麼：</span>
+          ${intentTabs.map(([ik, ilbl]) => `
+            <button type="button" class="bb-opt-pill ${intentKey === ik ? 'active' : ''}"
+              data-pop-tip="立即篩選出適合此測試項目的 RF 儀器大圖卡"
+              style="padding:5px 12px; font-size:0.86rem;"
+              onclick="bbSetRfIntentFilter('${ik}')">${ilbl}</button>
+          `).join('')}
+          ${intentKey !== 'all' ? `<button type="button" class="bb-hmi-btn" style="margin-left:auto; padding:4px 10px; font-size:0.82rem;" onclick="bbSetRfIntentFilter('all')">↺ 重置顯示全部 (6 類)</button>` : ''}
         </div>
 
-        <!-- 第 ②③④ 類：並排 3 格清爽顯示 -->
-        <div class="bb-rf-cat-grid">
-          ${otherGroups.map(g => {
-            const hasSelected = g.models.some(([nm]) => nm === selectedName);
+        <!-- 統一放大圖卡網格：每張都清楚展示機台實拍圖＋用途介紹＋可選型號按鈕 -->
+        <div class="bb-rf-family-grid">
+          ${visibleCards.map(fc => {
+            const hasSel = fc.models.some(([nm]) => nm === selectedName);
+            const isDualImg = fc.imgs.length > 1;
             return `
-              <div style="background:${g.bg}; border:${hasSelected ? '2px' : '1.5px'} solid ${hasSelected ? '#DC2626' : g.border}; border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:7px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-                  <span style="font-weight:900; font-size:0.92rem; color:${g.hdrColor};">${g.title}</span>
-                  <span style="font-size:0.74rem; font-weight:800; padding:1px 7px; border-radius:999px; background:#FFFFFF; border:1px solid ${g.border}; color:${g.hdrColor}; white-space:nowrap;">${g.badge}</span>
+              <div class="bb-rf-family-card ${hasSel ? 'is-sel' : ''}" style="background:${hasSel ? '#FFFDFD' : fc.cardBg}; border-color:${hasSel ? '#DC2626' : fc.border};">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
+                  <div>
+                    <div style="font-weight:900; color:#0F172A; font-size:0.98rem;">${fc.title}</div>
+                    <div style="font-size:0.75rem; color:#475569; font-weight:700; margin-top:1px;">${fc.catLabel}</div>
+                  </div>
+                  <span style="font-size:0.74rem; font-weight:900; padding:2px 8px; border-radius:999px; background:${fc.badgeBg}; color:${fc.badgeColor}; white-space:nowrap;">${fc.badge}</span>
                 </div>
-                <div style="font-size:0.81rem; color:#475569; line-height:1.4;">${g.desc}</div>
-                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                  ${(g.thumbs || []).map(src => `<img src="${src}" alt="" style="height:44px; max-width:96px; object-fit:contain; background:#FFFFFF; border:1px solid #CBD5E1; border-radius:5px; padding:2px;">`).join('')}
+
+                <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-radius:8px; padding:6px; display:grid; grid-template-columns:${isDualImg ? '1fr 1fr' : '1fr'}; gap:6px; align-items:center;">
+                  ${fc.imgs.map(im => `<img src="${im.src}" alt="${_esc(im.alt)}" style="width:100%; height:106px; object-fit:contain; display:block;">`).join('')}
                 </div>
-                <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                  ${g.models.map(([nm, roleHint]) => renderModelChip(nm, roleHint, g.desc)).join('')}
+
+                <div style="font-size:0.83rem; color:#334155; line-height:1.48;">${fc.desc}</div>
+
+                <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:2px;">
+                  ${fc.models.map(([nm, roleHint, fbDesc]) => renderModelChip(nm, roleHint, fbDesc)).join('')}
                 </div>
               </div>
             `;
@@ -5210,6 +5240,11 @@
       </div>
     `;
   }
+
+  window.bbSetRfIntentFilter = function (key) {
+    BB_STATE.rfIntentFilter = key || 'all';
+    bbRender();
+  };
 
   function _renderQaBody(item, idx) {
     const c = item.config || {};
