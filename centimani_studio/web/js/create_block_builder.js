@@ -1907,6 +1907,65 @@
     bbRender();
   };
 
+  window.bbRfAddPreset = function (idx, presetKey) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const c = it.config;
+    c.tx_tests = Array.isArray(c.tx_tests) ? c.tx_tests : [];
+    c.rx_tests = Array.isArray(c.rx_tests) ? c.rx_tests : [];
+    const rfEng = c.rf_engine || (/xelm8/i.test(c.inst_name || '') ? 'mt7682_xelm8' : 'iqxel');
+    if (rfEng === 'mt7682_xelm8') {
+      if (presetKey === '24g_tx') {
+        [['1', 'Low_OFDM-54'], ['7', 'Mid_OFDM-54'], ['13', 'High_OFDM-54']].forEach(([ch, tag]) => {
+          c.tx_tests.push({ channel: ch, rate: '11ag_54', tag, target_pwr: '19', pwr_min: '17', pwr_max: '21', evm_max: '-25' });
+        });
+      } else if (presetKey === 'add_tx') {
+        c.tx_tests.push({ channel: '7', rate: '11ag_54', tag: 'CH7_OFDM-54', target_pwr: '19', pwr_min: '17', pwr_max: '21', evm_max: '-25' });
+      } else if (presetKey === '24g_rx') {
+        [['1', 'CH1_OFDM-54'], ['6', 'CH6_OFDM-54'], ['11', 'CH11_OFDM-54']].forEach(([ch, tag]) => {
+          c.rx_tests.push({ channel: ch, rate: '11ag_54', tag, rx_level: '-75', rx_min_ok: '900' });
+        });
+      } else if (presetKey === 'add_rx') {
+        c.rx_tests.push({ channel: '6', rate: '11ag_54', tag: 'CH6_OFDM-54', rx_level: '-75', rx_min_ok: '900' });
+      }
+    } else {
+      if (presetKey === '24g_tx') {
+        ['1', '6', '11'].forEach(ch => {
+          c.tx_tests.push({ channel: ch, bw: '20', mcs: '7', antenna: '1', target_pwr: '15', pwr_min: '13', pwr_max: '17', evm_min: '-50', evm_max: '-28' });
+        });
+      } else if (presetKey === '5g_tx') {
+        ['36', '100', '149'].forEach(ch => {
+          c.tx_tests.push({ channel: ch, bw: '40', mcs: '7', antenna: '1', target_pwr: '14', pwr_min: '12', pwr_max: '16', evm_min: '-50', evm_max: '-28' });
+        });
+      } else if (presetKey === 'add_tx') {
+        c.tx_tests.push({ channel: '6', bw: '20', mcs: '7', antenna: '1', target_pwr: '15', pwr_min: '13', pwr_max: '17', evm_min: '-50', evm_max: '-28' });
+      } else if (presetKey === '24g_rx') {
+        c.rx_tests.push({ channel: '6', bw: '20', mcs: '7', antenna: '1', rx_level: '-59' });
+      } else if (presetKey === '5g_rx') {
+        c.rx_tests.push({ channel: '36', bw: '40', mcs: '7', antenna: '1', rx_level: '-59' });
+      } else if (presetKey === 'add_rx') {
+        c.rx_tests.push({ channel: '6', bw: '20', mcs: '7', antenna: '1', rx_level: '-59' });
+      }
+    }
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRfSetRowField = function (idx, listKey, rIdx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config[listKey]) || !it.config[listKey][rIdx]) return;
+    it.config[listKey][rIdx][field] = val;
+    it.configured = true;
+  };
+
+  window.bbRfDelRow = function (idx, listKey, rIdx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config || !Array.isArray(it.config[listKey])) return;
+    it.config[listKey].splice(rIdx, 1);
+    bbRender();
+  };
+
   window.bbRefreshExtractPreview = function (idx) {
     const it = window.bbGetBlockByNavIdx(idx);
     if (!it) return;
@@ -5516,61 +5575,157 @@
               </label>
             `;
           } else if (hmiKind === 'rf') {
-            const rfEng = c.rf_engine || (/xelm8/i.test(selectedName) ? 'mt7682_xelm8' : 'iqxel');
+            const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(selectedName) && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+            const isMt8870 = /mt8870/i.test(selectedName);
+            const isXelM8 = /xelm8/i.test(selectedName);
+            const rfImgSrc = isMt8870 ? '/images/MT8870A.png' : (isXelM8 ? '/images/XelM8-B.png' : '/images/InstIQApiA.png');
+            const rfPortText = isMt8870 ? 'TRX1 / TRX2 (Port 1~12)' : 'RF1A / RF2A';
+            const txList = Array.isArray(c.tx_tests) ? c.tx_tests : [];
+            const rxList = Array.isArray(c.rx_tests) ? c.rx_tests : [];
             hmiHtml = `
-              <div style="font-weight:900; color:#6D28D9; font-size:1.05rem;">📶 ${_esc(selectedName)} RF 無線綜合測試儀人機面板</div>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-weight:900; color:#6D28D9; font-size:1.05rem;">📶 ${_esc(selectedName)} RF 無線綜合測試儀人機面板</span>
+                <button type="button" class="bb-hmi-btn" style="padding:4px 10px; background:#F5F3FF; border-color:#C4B5FD; color:#5B21B6;" onclick="bbSelectBuilderInst(${idx},'FC6000')">📻 改測 433MHz Sub-G？點此切至 FC6000</button>
+              </div>
+
+              <!-- 實機外觀圖 ＋ 3 步快速上手 + RF/LAN 雙接線圖解 -->
+              <div style="display:grid; grid-template-columns:minmax(150px, 195px) 1fr; gap:12px; background:#F8FAFC; border:1.5px solid #CBD5E1; border-radius:9px; padding:10px; align-items:center;">
+                <div style="text-align:center; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:7px; padding:6px;">
+                  <img src="${rfImgSrc}" alt="${_esc(selectedName)}" style="width:100%; max-height:110px; object-fit:contain;">
+                  <div class="mono" style="font-size:0.84rem; font-weight:900; color:#334155; margin-top:4px;">${_esc(selectedName)}</div>
+                  <div style="font-size:0.8rem; color:#64748B;">埠位：${_esc(rfPortText)}</div>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:7px;">
+                  <div style="font-weight:900; color:#1E3A8A; font-size:0.94rem;">🧭 不知從何下手？照這 3 步就完成設定：</div>
+                  <div style="font-size:0.86rem; color:#334155; line-height:1.5;">
+                    <div><b>① 接線確認：</b>PC 網卡 ➔ 儀器 LAN（如 <code>192.168.100.254</code>）；DUT 天線座 (IPEX/SMA) ➔ 儀器 <b>${_esc(rfPortText)}</b>。</div>
+                    <div><b>② 選控制晶片：</b>下方切換待測板是用 <code>Broadcom wl</code> 還是 <code>MT7682 (Peter 02. RF 實戰)</code>。</div>
+                    <div><b>③ 一鍵填測項：</b>點選下方 <b>Tx / Rx 預設頻段鈕</b> 加入測項，匯出即自動產出主表＋<code>Marco</code> 子頁。</div>
+                  </div>
+                  <svg viewBox="0 0 360 66" style="width:100%; max-height:68px; background:#FFFFFF; border:1px solid #CBD5E1; border-radius:6px;">
+                    <rect x="6" y="8" width="76" height="32" rx="4" fill="#1E293B"/>
+                    <text x="44" y="27" fill="#FFFFFF" font-size="9.5" text-anchor="middle" font-weight="bold">PC Centimani</text>
+                    <line x1="82" y1="24" x2="124" y2="24" stroke="#2563EB" stroke-width="2.5"/>
+                    <text x="103" y="17" fill="#1D4ED8" font-size="8" text-anchor="middle" font-weight="bold">LAN</text>
+                    <rect x="124" y="8" width="110" height="32" rx="4" fill="#0F172A" stroke="#38BDF8" stroke-width="1.5"/>
+                    <text x="179" y="21" fill="#38BDF8" font-size="9" text-anchor="middle" font-weight="bold">${_esc(selectedName)}</text>
+                    <text x="179" y="33" fill="#CBD5E1" font-size="8" text-anchor="middle">${_esc(rfPortText)}</text>
+                    <line x1="234" y1="24" x2="276" y2="24" stroke="#D97706" stroke-width="2.5"/>
+                    <text x="255" y="17" fill="#B45309" font-size="8" text-anchor="middle" font-weight="bold">SMA 線</text>
+                    <rect x="276" y="8" width="78" height="32" rx="4" fill="#ECFDF5" stroke="#10B981" stroke-width="1.5"/>
+                    <text x="315" y="27" fill="#065F46" font-size="9.5" text-anchor="middle" font-weight="bold">DUT 待測板</text>
+                    <path d="M 44 40 L 44 55 L 315 55 L 315 40" fill="none" stroke="#16A34A" stroke-width="1.8" stroke-dasharray="4 3"/>
+                    <text x="180" y="62" fill="#166534" font-size="8.2" text-anchor="middle" font-weight="bold">${rfEng === 'mt7682_xelm8' ? '控板線：DutMT7682.dll (HQA COM)' : '控板線：LAN@wl / UART 控制發包與收包'}</text>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- 步驟 1：選待測物晶片驅動引擎 + LCD 預覽 -->
               <div style="display:flex; gap:7px; flex-wrap:wrap;">
-                <button type="button" class="bb-hmi-btn ${rfEng === 'iqxel' ? 'active' : ''}" onclick="bbUpdateField(${idx},'rf_engine','iqxel',true)">📡 LitePoint IQxel (Broadcom wl CLI)</button>
+                <button type="button" class="bb-hmi-btn ${rfEng === 'iqxel' ? 'active' : ''}" onclick="bbUpdateField(${idx},'rf_engine','iqxel',true)">📡 LitePoint IQxel / MT8870A (Broadcom wl CLI)</button>
                 <button type="button" class="bb-hmi-btn ${rfEng === 'mt7682_xelm8' ? 'active' : ''}" onclick="bbUpdateField(${idx},'rf_engine','mt7682_xelm8',true)">🔥 MT7682 + XelM8-A/B (Peter 02. RF 實戰)</button>
-                <button type="button" class="bb-hmi-btn ${rfEng === 'subg_fc6000' ? 'active' : ''}" onclick="bbUpdateField(${idx},'rf_engine','subg_fc6000',true)">📻 Sub-G 433MHz 校正 (FC6000)</button>
               </div>
               <div class="bb-hmi-lcd" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <span>ENGINE: <b style="color:#FDE047;">${_esc(rfEng.toUpperCase())}</b> (${_esc(selectedName)})</span>
-                <span style="color:#4ADE80;">${rfEng === 'mt7682_xelm8' ? 'Marco TX-Cal / TX / RX / TX-PL · DutMT7682.dll' : (rfEng === 'subg_fc6000' ? 'FC6000 Dev.rFRPW + SetOprVal 頻偏計算' : 'CH6 MCS7 · TX & EVM + RX Verify')}</span>
+                <span>儀器: <b style="color:#FDE047;">${_esc(selectedName)}</b> · 引擎: <b>${rfEng === 'mt7682_xelm8' ? 'MT7682 Marco (TX-Cal/TX/RX)' : 'WIFI Tx/Rx MCS Marco'}</b></span>
+                <span style="color:#4ADE80;">目前測項：TX ${txList.length} 筆 · RX ${rxList.length} 筆</span>
               </div>
+
               ${rfEng === 'mt7682_xelm8' ? `
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:8px;">
                   <label style="font-weight:700;">測項標題
-                    <input value="${_esc(c.title_name || 'MT7682 WIFI RF Test')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    <input value="${_esc(c.title_name || 'MT7682 WIFI RF Test')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:3px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
                   <label style="font-weight:700;">$txIndex 預設
-                    <input value="${_esc(c.tx_index || '21')}" oninput="bbUpdateField(${idx},'tx_index',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    <input value="${_esc(c.tx_index || '21')}" oninput="bbUpdateField(${idx},'tx_index',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
                   <label style="font-weight:700;">$XtaIndex 預設
-                    <input value="${_esc(c.xta_index || '1E')}" oninput="bbUpdateField(${idx},'xta_index',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    <input value="${_esc(c.xta_index || '1E')}" oninput="bbUpdateField(${idx},'xta_index',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
                   <label style="font-weight:700;">$OfData 預設
-                    <input value="${_esc(c.of_data || 'D5')}" oninput="bbUpdateField(${idx},'of_data',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    <input value="${_esc(c.of_data || 'D5')}" oninput="bbUpdateField(${idx},'of_data',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
                 </div>
-                <div style="display:flex; gap:14px; flex-wrap:wrap; font-weight:800; font-size:0.9rem;">
-                  <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" ${c.include_tx_cal !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_tx_cal',this.checked,true)"> 含 TX-Cal (校正回寫 eFuse)</label>
-                  <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" ${c.include_tx_pl ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_tx_pl',this.checked,true)"> 含 TX-PL (PathLoss 計算寫 INI)</label>
+                <div style="display:flex; gap:14px; flex-wrap:wrap; font-weight:800; font-size:0.88rem;">
+                  <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" ${c.include_tx_cal !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_tx_cal',this.checked,true)"> 含 TX-Cal (寫 eFuse)</label>
+                  <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" ${c.include_tx_pl ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_tx_pl',this.checked,true)"> 含 TX-PL (PathLoss 寫 INI)</label>
                   <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" ${c.use_slot_switch !== false ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_slot_switch',this.checked,true)"> 參數化 Switch (XelM8-{2},"1:{3}-{4}")</label>
-                </div>
-              ` : rfEng === 'subg_fc6000' ? `
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
-                  <label style="font-weight:700;">測項標題
-                    <input value="${_esc(c.title_name || 'Sub-G_Cal')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                  </label>
-                  <label style="font-weight:700;">頻率下限 (MHz)
-                    <input value="${_esc(c.freq_dl || '433.4200')}" oninput="bbUpdateField(${idx},'freq_dl',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                  </label>
-                  <label style="font-weight:700;">頻率上限 (MHz)
-                    <input value="${_esc(c.freq_ul || '434.4200')}" oninput="bbUpdateField(${idx},'freq_ul',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                  </label>
                 </div>
               ` : `
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-                  <label style="font-weight:700;">儀器連線字串 / IP &amp; PathLoss
-                    <input value="${_esc(c.settings_str || '192.168.100.254,1,2,1,60000,PathLoss.ini')}" oninput="bbUpdateField(${idx},'settings_str',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  <label style="font-weight:700;">儀器連線設定 (IP / Port / Timeout / PathLoss.ini)
+                    <input value="${_esc(c.settings_str || '192.168.100.254,1,2,1,60000,PathLoss.ini')}" oninput="bbUpdateField(${idx},'settings_str',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
-                  <label style="font-weight:700;">測項標題
-                    <input value="${_esc(c.title_name || 'WIFI RF Test')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  <label style="font-weight:700;">測項標題 (Title)
+                    <input value="${_esc(c.title_name || 'WIFI RF Test')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:3px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
                 </div>
-                <div style="font-size:0.9rem; color:#4C1D95; background:#F5F3FF; border:1px solid #DDD6FE; border-radius:7px; padding:8px 10px;">預設附帶標準 CH6 MCS7 Tx Power (13~17dBm) &amp; EVM + Rx 驗測與 Marco 子工作表。</div>
               `}
+
+              <!-- 步驟 2A：Tx 射頻發射測試表 -->
+              <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:7px;">
+                  <span style="font-weight:900; font-size:0.93rem; color:#0F172A;">① Tx 發射功率 &amp; EVM 測試項目</span>
+                  <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                    <button type="button" class="bb-hmi-btn" style="padding:3px 9px; font-size:0.84rem;" onclick="bbRfAddPreset(${idx},'24g_tx')">⚡ ${rfEng === 'mt7682_xelm8' ? '+ 2.4G Low/Mid/High' : '+ 2.4G CH1/6/11'}</button>
+                    ${rfEng === 'iqxel' ? `<button type="button" class="bb-hmi-btn" style="padding:3px 9px; font-size:0.84rem;" onclick="bbRfAddPreset(${idx},'5g_tx')">📶 + 5G CH36/100/149</button>` : ''}
+                    <button type="button" class="bb-hmi-btn" style="padding:3px 9px; font-size:0.84rem;" onclick="bbRfAddPreset(${idx},'add_tx')">+ 新增 1 列 Tx</button>
+                  </div>
+                </div>
+                <div style="overflow-x:auto;">
+                  <table class="meas-table" style="width:100%; font-size:0.85rem;">
+                    <thead><tr><th>Ch</th><th>${rfEng === 'mt7682_xelm8' ? 'Rate' : 'BW'}</th><th>${rfEng === 'mt7682_xelm8' ? 'Tag 標籤' : 'MCS'}</th>${rfEng === 'iqxel' ? '<th>Chain</th>' : ''}<th>Target</th><th>Min</th><th>Max</th><th>EVMMax</th><th>刪</th></tr></thead>
+                    <tbody>
+                      ${txList.map((t, ti) => `
+                        <tr>
+                          <td><input value="${_esc(t.channel || '6')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'channel',this.value)" class="mono" style="width:42px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                          <td>${rfEng === 'mt7682_xelm8'
+                            ? `<input value="${_esc(t.rate || '11ag_54')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'rate',this.value)" class="mono" style="width:74px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;">`
+                            : `<select onchange="bbRfSetRowField(${idx},'tx_tests',${ti},'bw',this.value)" style="padding:3px;border:1px solid #94A3B8;border-radius:4px;"><option value="20" ${(t.bw||'20')==='20'?'selected':''}>20</option><option value="40" ${t.bw==='40'?'selected':''}>40</option><option value="80" ${t.bw==='80'?'selected':''}>80</option></select>`}</td>
+                          <td><input value="${_esc(rfEng === 'mt7682_xelm8' ? (t.tag || 'Mid_OFDM-54') : (t.mcs || '7'))}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'${rfEng === 'mt7682_xelm8' ? 'tag' : 'mcs'}',this.value)" class="mono" style="width:${rfEng === 'mt7682_xelm8' ? '98px' : '40px'};padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                          ${rfEng === 'iqxel' ? `<td><input value="${_esc(t.antenna || '1')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'antenna',this.value)" class="mono" style="width:38px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>` : ''}
+                          <td><input value="${_esc(t.target_pwr || '15')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'target_pwr',this.value)" class="mono" style="width:44px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                          <td><input value="${_esc(t.pwr_min || '13')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'pwr_min',this.value)" class="mono" style="width:44px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                          <td><input value="${_esc(t.pwr_max || '17')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'pwr_max',this.value)" class="mono" style="width:44px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                          <td><input value="${_esc(t.evm_max || '-28')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'evm_max',this.value)" class="mono" style="width:46px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                          <td><button type="button" class="bb-hmi-btn" style="padding:2px 7px; color:#DC2626;" onclick="bbRfDelRow(${idx},'tx_tests',${ti})">✕</button></td>
+                        </tr>
+                      `).join('') || '<tr><td colspan="9" style="text-align:center;color:#64748B;padding:8px;">尚未加入 Tx 測項，請點擊上方預設按鈕快速填入</td></tr>'}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- 步驟 2B：Rx 靈敏度測試表 -->
+              <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:7px;">
+                  <span style="font-weight:900; font-size:0.93rem; color:#0F172A;">② Rx 接收靈敏度 (PER) 測試項目</span>
+                  <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                    <button type="button" class="bb-hmi-btn" style="padding:3px 9px; font-size:0.84rem;" onclick="bbRfAddPreset(${idx},'24g_rx')">⚡ + 2.4G Rx 預設</button>
+                    ${rfEng === 'iqxel' ? `<button type="button" class="bb-hmi-btn" style="padding:3px 9px; font-size:0.84rem;" onclick="bbRfAddPreset(${idx},'5g_rx')">📶 + 5G CH36 Rx</button>` : ''}
+                    <button type="button" class="bb-hmi-btn" style="padding:3px 9px; font-size:0.84rem;" onclick="bbRfAddPreset(${idx},'add_rx')">+ 新增 1 列 Rx</button>
+                  </div>
+                </div>
+                <div style="overflow-x:auto;">
+                  <table class="meas-table" style="width:100%; font-size:0.85rem;">
+                    <thead><tr><th>Ch</th><th>${rfEng === 'mt7682_xelm8' ? 'Rate' : 'BW'}</th><th>${rfEng === 'mt7682_xelm8' ? 'Tag 標籤' : 'MCS'}</th>${rfEng === 'iqxel' ? '<th>Chain</th>' : ''}<th>VSG 電平 (dBm)</th>${rfEng === 'mt7682_xelm8' ? '<th>最小 OK 包數</th>' : ''}<th>刪</th></tr></thead>
+                    <tbody>
+                      ${rxList.map((r, ri) => `
+                        <tr>
+                          <td><input value="${_esc(r.channel || '6')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'channel',this.value)" class="mono" style="width:44px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                          <td>${rfEng === 'mt7682_xelm8'
+                            ? `<input value="${_esc(r.rate || '11ag_54')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'rate',this.value)" class="mono" style="width:74px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;">`
+                            : `<select onchange="bbRfSetRowField(${idx},'rx_tests',${ri},'bw',this.value)" style="padding:3px;border:1px solid #94A3B8;border-radius:4px;"><option value="20" ${(r.bw||'20')==='20'?'selected':''}>20</option><option value="40" ${r.bw==='40'?'selected':''}>40</option><option value="80" ${r.bw==='80'?'selected':''}>80</option></select>`}</td>
+                          <td><input value="${_esc(rfEng === 'mt7682_xelm8' ? (r.tag || 'CH1_OFDM-54') : (r.mcs || '7'))}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'${rfEng === 'mt7682_xelm8' ? 'tag' : 'mcs'}',this.value)" class="mono" style="width:${rfEng === 'mt7682_xelm8' ? '98px' : '40px'};padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                          ${rfEng === 'iqxel' ? `<td><input value="${_esc(r.antenna || '1')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'antenna',this.value)" class="mono" style="width:38px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>` : ''}
+                          <td><input value="${_esc(r.rx_level || '-59')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'rx_level',this.value)" class="mono" style="width:62px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                          ${rfEng === 'mt7682_xelm8' ? `<td><input value="${_esc(r.rx_min_ok || '900')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'rx_min_ok',this.value)" class="mono" style="width:58px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>` : ''}
+                          <td><button type="button" class="bb-hmi-btn" style="padding:2px 7px; color:#DC2626;" onclick="bbRfDelRow(${idx},'rx_tests',${ri})">✕</button></td>
+                        </tr>
+                      `).join('') || '<tr><td colspan="7" style="text-align:center;color:#64748B;padding:8px;">尚未加入 Rx 測項（可選）</td></tr>'}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             `;
           }
         }
