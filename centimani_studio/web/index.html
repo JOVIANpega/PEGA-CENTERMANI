@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Centimani Studio V2.4 — 智慧腳本健檢修復與母體產生工作台</title>
-<link rel="stylesheet" href="/css/app.css?v=0.8.133">
+<link rel="stylesheet" href="/css/app.css?v=0.8.134">
 <script>
 (function(){
   try {
@@ -31,7 +31,7 @@
 <div class="top-header">
   <div class="brand-group" style="flex-wrap:wrap; align-items:center; gap:10px;">
     <span class="brand-title">Centimani Studio V2.4</span>
-    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.133</span>
+    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.134</span>
     <div class="top-nav-pills">
       <button id="topNavHome" class="top-nav-pill active" onclick="switchTab('home')">🏠 首頁</button>
       <button id="topNavAudit" class="top-nav-pill" style="display:none;" onclick="switchTab('audit')">🔍 01 腳本健檢</button>
@@ -86,7 +86,6 @@
 @keyframes spinLoading { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 </style>
   <div id="loadingTimerBar" style="display:none; align-items:center; gap:10px; background:#EFF6FF; border:1.5px solid #3B82F6; color:#1E3A8A; border-radius:6px; padding:8px 12px; margin-bottom:10px; font-weight:700; font-size:0.9rem;"></div>
-  <div id="appGlobalBtnPop" class="app-btn-popup"></div>
   <div id="panelHome" style="display:block;">
     <div style="margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #CBD5E1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
       <div>
@@ -2039,6 +2038,7 @@
 </div>
 
 <div id="mtpWizardModal" class="modal-backdrop" onclick="if(event.target===this && typeof closeMtpWizardModal==='function') closeMtpWizardModal()"></div>
+<div id="appGlobalBtnPop" class="app-btn-popup"></div>
 <svg id="appComicHookSvg" aria-hidden="true">
   <defs>
     <marker id="appComicArrowHead" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -2048,25 +2048,22 @@
   <rect id="appComicRing" x="0" y="0" width="0" height="0" rx="10" fill="none" stroke="#D97706" stroke-width="2.4" stroke-dasharray="6 4" opacity="0"></rect>
   <path id="appComicHookPath" class="app-comic-hook-path" d="" fill="none" stroke="#D97706" stroke-width="2.6" stroke-dasharray="7 4" stroke-linecap="round" marker-end="url(#appComicArrowHead)" opacity="0"></path>
 </svg>
-<script src="/js/inst_hmi.js?v=0.8.133"></script>
-<script src="/js/audit_editors.js?v=0.8.133"></script>
-<script src="/js/flow_guide.js?v=0.8.133"></script>
-<script src="/js/block_sorter.js?v=0.8.133"></script>
-<script src="/js/script_qa.js?v=0.8.133"></script>
-<script src="/js/sfis_hmi.js?v=0.8.133"></script>
-<script src="/js/template_sku_wizard.js?v=0.8.133"></script>
-<script src="/js/create_block_builder.js?v=0.8.133"></script>
-<script src="/js/mtp_wizard.js?v=0.8.133"></script>
+<script src="/js/inst_hmi.js?v=0.8.134"></script>
+<script src="/js/audit_editors.js?v=0.8.134"></script>
+<script src="/js/flow_guide.js?v=0.8.134"></script>
+<script src="/js/block_sorter.js?v=0.8.134"></script>
+<script src="/js/script_qa.js?v=0.8.134"></script>
+<script src="/js/sfis_hmi.js?v=0.8.134"></script>
+<script src="/js/template_sku_wizard.js?v=0.8.134"></script>
+<script src="/js/create_block_builder.js?v=0.8.134"></script>
+<script src="/js/mtp_wizard.js?v=0.8.134"></script>
 <script>
-// 方案 A3：頂部 2.5D 漫畫說明泡泡 ＋ 動態虛線指向引線（非積木頁置頂固定，積木頁與 #bbInspectorHelpBar 連動）
+// 方案 A3 智慧左右側 2.5D 漫畫說明泡泡 ＋ SVG 動態虛線指向引線（不佔頁面高度；自動選左右空位並閃開鄰近按鈕，積木編排頁維持 #bbInspectorHelpBar）
 (function initGlobalButtonPopup() {
   const escH = (s) => String(s || '').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
   let activeEl = null;
+  let hoverTimer = null;
   const getPop = () => document.getElementById('appGlobalBtnPop');
-  const isBbInspectorOn = () => {
-    const bbBar = document.getElementById('bbInspectorHelpBar');
-    return !!(bbBar && bbBar.offsetParent !== null);
-  };
   window._clearComicHook = function () {
     const ring = document.getElementById('appComicRing');
     const path = document.getElementById('appComicHookPath');
@@ -2079,7 +2076,8 @@
   window._drawComicHook = function (srcEl, bubEl) {
     const ring = document.getElementById('appComicRing');
     const path = document.getElementById('appComicHookPath');
-    if (!ring || !path || !srcEl || !bubEl || srcEl.closest('.modal-backdrop.open')) {
+    const popEl = getPop();
+    if (!ring || !path || !srcEl || !bubEl || (bubEl !== popEl && srcEl.closest('.modal-backdrop.open'))) {
       window._clearComicHook();
       return;
     }
@@ -2096,28 +2094,58 @@
     ring.setAttribute('opacity', '1');
 
     let d = '';
-    if (sr.right < br.left - 14) {
-      const sx = sr.right + 4;
-      const sy = sr.top + sr.height / 2;
-      const tx = br.left - 5;
-      const ty = Math.max(br.top + 16, Math.min(br.bottom - 16, sy));
-      const cx = (sx + tx) / 2;
-      const cy = Math.min(sy, ty) - 24;
-      d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+    if (br.left >= sr.right + 10) {
+      const gapX = br.left - sr.right;
+      if (gapX > 76) {
+        const sx = sr.left + sr.width * 0.65;
+        const sy = sr.top - 4;
+        const tx = br.left + 4;
+        const ty = br.top + 14;
+        const cx = (sx + tx) / 2;
+        const cy = Math.min(sr.top, br.top) - 28;
+        d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+      } else {
+        const sx = sr.right + 4;
+        const sy = sr.top + sr.height / 2;
+        const tx = br.left - 5;
+        const ty = Math.max(br.top + 16, Math.min(br.bottom - 16, sy));
+        const cx = (sx + tx) / 2;
+        const cy = Math.min(sy, ty) - 10;
+        d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+      }
+    } else if (br.right <= sr.left - 10) {
+      const gapX = sr.left - br.right;
+      if (gapX > 76) {
+        const sx = sr.left + sr.width * 0.35;
+        const sy = sr.top - 4;
+        const tx = br.right - 4;
+        const ty = br.top + 14;
+        const cx = (sx + tx) / 2;
+        const cy = Math.min(sr.top, br.top) - 28;
+        d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+      } else {
+        const sx = sr.left - 4;
+        const sy = sr.top + sr.height / 2;
+        const tx = br.right + 5;
+        const ty = Math.max(br.top + 16, Math.min(br.bottom - 16, sy));
+        const cx = (sx + tx) / 2;
+        const cy = Math.min(sy, ty) - 10;
+        d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+      }
     } else if (sr.top >= br.bottom + 6) {
       const sx = sr.left + sr.width / 2;
       const sy = sr.top - 4;
-      const tx = Math.max(br.left + 32, Math.min(br.right - 32, sx));
+      const tx = Math.max(br.left + 28, Math.min(br.right - 28, sx));
       const ty = br.bottom + 6;
-      const dx = (tx - sx) * 0.35;
+      const dx = (tx - sx) * 0.32;
       const cy = (sy + ty) / 2;
       d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${(sx + dx).toFixed(1)} ${cy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
     } else if (sr.bottom <= br.top - 6) {
       const sx = sr.left + sr.width / 2;
       const sy = sr.bottom + 4;
-      const tx = Math.max(br.left + 32, Math.min(br.right - 32, sx));
+      const tx = Math.max(br.left + 28, Math.min(br.right - 28, sx));
       const ty = br.top - 6;
-      const dx = (tx - sx) * 0.35;
+      const dx = (tx - sx) * 0.32;
       const cy = (sy + ty) / 2;
       d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${(sx + dx).toFixed(1)} ${cy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
     }
@@ -2129,19 +2157,63 @@
       path.setAttribute('opacity', '0');
     }
   };
-  const renderIdleFooter = () => {
+  const placeSideComicBubble = (target, pop) => {
+    const sr = target.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const bubW = Math.max(190, Math.min(330, pop.offsetWidth || 280));
+    const bubH = Math.max(54, pop.offsetHeight || 72);
+    const gap = 36;
+    const margin = 12;
+
+    const parent = target.parentElement;
+    const sibRects = [];
+    if (parent) {
+      Array.from(parent.children).forEach((ch) => {
+        if (ch === target || !ch.getBoundingClientRect) return;
+        const r = ch.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && !(r.bottom < sr.top - 10 || r.top > sr.bottom + 10)) {
+          sibRects.push(r);
+        }
+      });
+    }
+    const rightBlocked = sibRects.some(r => r.left >= sr.right - 6 && r.left < sr.right + bubW + gap + 8);
+    const leftBlocked = sibRects.some(r => r.right <= sr.left + 6 && r.right > sr.left - bubW - gap - 8);
+    const maxRowRight = sibRects.length ? Math.max(sr.right, ...sibRects.map(r => r.right)) : sr.right;
+    const minRowLeft = sibRects.length ? Math.min(sr.left, ...sibRects.map(r => r.left)) : sr.left;
+
+    let x = null;
+    let y = Math.max(56, Math.min(vh - bubH - 14, sr.top + sr.height / 2 - bubH / 2));
+
+    if (!rightBlocked && (vw - sr.right - gap - margin) >= bubW) {
+      x = sr.right + gap;
+    } else if (!leftBlocked && (sr.left - gap - margin) >= bubW) {
+      x = sr.left - gap - bubW;
+    } else if ((minRowLeft - 26 - margin) >= bubW) {
+      x = minRowLeft - 26 - bubW;
+    } else if ((vw - maxRowRight - 26 - margin) >= bubW) {
+      x = maxRowRight + 26;
+    } else {
+      x = Math.max(margin, Math.min(vw - bubW - margin, sr.left + sr.width / 2 - bubW / 2));
+      const vGap = 32;
+      if (sr.top >= bubH + vGap + 52) {
+        y = sr.top - bubH - vGap;
+      } else {
+        y = Math.min(vh - bubH - 12, sr.bottom + vGap);
+      }
+    }
+    pop.style.left = Math.round(x) + 'px';
+    pop.style.top = Math.round(y) + 'px';
+  };
+  const hideGlobalPop = () => {
+    if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
     window._clearComicHook();
     const pop = getPop();
     if (!pop) return;
     pop.classList.remove('is-comic-pop');
-    if (isBbInspectorOn()) {
-      pop.style.display = 'none';
-      return;
-    }
-    pop.style.display = 'flex';
-    pop.innerHTML = '<span class="app-comic-badge">★ 功能說明泡泡</span><span style="color:#78350F; font-weight:700;">將游標移到下方任一按鈕，即刻以卡通虛線指向顯示用途說明（0 遮擋設計）</span>';
+    pop.style.display = 'none';
   };
-  window._syncAppFooterBar = renderIdleFooter;
+  window._syncAppFooterBar = hideGlobalPop;
   const readPopupCardTip = (el) => {
     const hp = el && el.closest ? el.closest('.has-popup') : null;
     const pc = hp ? hp.querySelector('.popup-card') : null;
@@ -2172,20 +2244,25 @@
       target.setAttribute('data-native-title', target.getAttribute('title'));
       target.removeAttribute('title');
     }
-    const pop = getPop();
-    if (!pop) return;
     const rawLbl = (target.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 32);
     const cleanTip = String(tip || '').trim();
     if (!cleanTip || cleanTip === rawLbl) {
-      renderIdleFooter();
+      hideGlobalPop();
       return;
     }
-    pop.innerHTML = `<span class="app-comic-badge">★ 功能說明泡泡</span><span style="font-weight:800; color:#0F172A;">${escH(cleanTip)}</span>`;
-    pop.style.display = 'flex';
-    pop.classList.remove('is-comic-pop');
-    void pop.offsetWidth;
-    pop.classList.add('is-comic-pop');
-    window._drawComicHook(target, pop);
+    if (hoverTimer) clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => {
+      if (activeEl !== target) return;
+      const pop = getPop();
+      if (!pop) return;
+      pop.innerHTML = `<span class="app-comic-badge">★ 功能說明泡泡</span><span style="font-weight:800; color:#0F172A;">${escH(cleanTip)}</span>`;
+      pop.style.display = 'flex';
+      placeSideComicBubble(target, pop);
+      pop.classList.remove('is-comic-pop');
+      void pop.offsetWidth;
+      pop.classList.add('is-comic-pop');
+      window._drawComicHook(target, pop);
+    }, 90);
   });
   document.addEventListener('mouseout', (e) => {
     if (!activeEl) return;
@@ -2196,16 +2273,11 @@
       activeEl.removeAttribute('data-native-title');
     }
     activeEl = null;
-    renderIdleFooter();
+    hideGlobalPop();
   });
-  document.addEventListener('scroll', () => window._clearComicHook(), true);
-  document.addEventListener('pointerdown', () => window._clearComicHook(), true);
-  document.addEventListener('click', () => { setTimeout(renderIdleFooter, 40); }, true);
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', renderIdleFooter);
-  } else {
-    renderIdleFooter();
-  }
+  document.addEventListener('scroll', () => hideGlobalPop(), true);
+  document.addEventListener('pointerdown', () => hideGlobalPop(), true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideGlobalPop(); });
 })();
 </script>
 <script>

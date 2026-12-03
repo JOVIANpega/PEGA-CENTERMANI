@@ -4662,19 +4662,17 @@ def run_all_verifications():
                           and "background: #FFFBEB;" in css_131,
                           "v0.8.131 方案 A 全站取消追蹤黑框與重複廢話提示、改為固定提示欄檢查通過")
 
-                    # [v0.8.132] 其他頁面常駐顯示固定提示欄 + 既有腳本編修/Log分析真實 data-pop-tip + .has-popup 改由固定欄呈現
-                    check("window._syncAppFooterBar = renderIdleFooter" in idx_131
-                          and "readPopupCardTip" in idx_131
+                    # [v0.8.132] 其他頁面既有腳本編修/Log分析真實 data-pop-tip + .has-popup 改由統一提示泡呈現
+                    check("readPopupCardTip" in idx_131
                           and "選擇要編修的 TestFlow.xlsx" in idx_131
                           and "挑選電腦裡現有的 TestFlow.xlsx 載入編修" in idx_131
                           and ".has-popup .popup-card" in css_131
                           and "display: none !important;" in css_131
                           and "_syncAppFooterBar()" in cb_107,
-                          "v0.8.132 所有非積木頁常駐固定提示欄 + 既有編修/Log 按鈕實質提示 + 撤除 .has-popup 彈框檢查通過")
+                          "v0.8.132 既有編修/Log 按鈕實質提示 + 撤除 .has-popup 彈框檢查通過")
 
-                    # [v0.8.133] 方案 A3 花俏卡通動畫版：頂部置頂 2.5D 漫畫說明泡泡 + SVG 動態虛線指向引線 + 積木區同步套用
-                    check("position: sticky;" in css_131
-                          and "0 4px 0 #D97706" in css_131
+                    # [v0.8.133] 方案 A3 2.5D 漫畫泡泡 + SVG 動態虛線指向引線 + 積木區同步套用
+                    check("0 4px 0 #D97706" in css_131
                           and "appComicAnts" in css_131
                           and "appComicWiggle" in css_131
                           and 'id="appComicHookSvg"' in idx_131
@@ -4683,7 +4681,15 @@ def run_all_verifications():
                           and "★ 積木說明泡泡" in cb_107
                           and "is-comic-pop" in cb_107
                           and "_drawComicHook(cardEl, bar)" in cb_107,
-                          "v0.8.133 方案 A3 全站置頂 2.5D 漫畫泡泡、動態虛線指向引線與積木區同步升級檢查通過")
+                          "v0.8.133 方案 A3 全站 2.5D 漫畫泡泡、動態虛線指向引線與積木區同步升級檢查通過")
+
+                    # [v0.8.134] 智慧左右靠邊提示窗（不佔頁高、閃開鄰近按鈕、支援彈窗內部按鈕）
+                    check("placeSideComicBubble" in idx_131
+                          and "rightBlocked" in idx_131
+                          and "leftBlocked" in idx_131
+                          and "z-index: 99999;" in css_131
+                          and "z-index: 99998;" in css_131,
+                          "v0.8.134 智慧左右側 2.5D 漫畫提示窗（0 佔頁高＋鄰居閃避＋短弧線）檢查通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
