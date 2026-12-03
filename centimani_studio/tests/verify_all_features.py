@@ -5063,6 +5063,16 @@ def run_all_verifications():
                           and "gap: 38px" in ag_148,
                           "v0.8.148 全程式 STEP 1/2/3/4 框框與卡片間距統一加寬至 26px~38px 與 AGENTS.md Rule #7 檢查通過")
 
+                    # [v0.8.149] 修正選用 XelM8-A 時因 rfEng 隱性切換為 mt7682_xelm8 而隱藏 Wi-Fi 天線數選項條
+                    cb_149 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
+                    w_ant_pos = cb_149.find("📡 產品 Wi-Fi 有幾根天線 (MIMO)")
+                    w_ant_ctx = cb_149[max(0, w_ant_pos - 450):w_ant_pos]
+                    check("function _getRfEngine(" in cb_149
+                          and "/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel'" not in cb_149
+                          and w_ant_pos > 0
+                          and "rfEng === 'iqxel'" not in w_ant_ctx,
+                          "v0.8.149 選用 XelM8-A 預設維持 iqxel 並無條件於 Wi-Fi STEP 1 顯示 1~4 根天線 (MIMO) 選擇器檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

@@ -1965,8 +1965,12 @@
       : { channel: String(ch), bw, mcs: '7', antenna: String(ant || '1'), target_pwr: is5G ? '14' : '15', pwr_min: is5G ? '12' : '13', pwr_max: is5G ? '16' : '17', evm_min: '-50', evm_max: '-28' };
   }
 
+  function _getRfEngine(c) {
+    return (c && c.rf_engine === 'mt7682_xelm8') ? 'mt7682_xelm8' : 'iqxel';
+  }
+
   function _rfNormalizeRows(c) {
-    const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    const rfEng = _getRfEngine(c);
     const dedupeSort = (arr, isRx) => {
       const seen = new Set();
       const out = [];
@@ -2015,7 +2019,8 @@
     const c = it.config;
     const n = Math.max(1, Math.min(4, parseInt(count, 10) || 1));
     c.wifi_antennas = Array.from({ length: n }, (_, k) => String(k + 1));
-    const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    if (n > 1) c.rf_engine = 'iqxel';
+    const rfEng = _getRfEngine(c);
     _rfSyncWifiRowsToAnts(c, rfEng);
     it.configured = true;
     bbRender();
@@ -2034,7 +2039,8 @@
       cur.add(a);
     }
     c.wifi_antennas = Array.from(cur).sort((x, y) => Number(x) - Number(y));
-    const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    if (c.wifi_antennas.length > 1 || c.wifi_antennas[0] !== '1') c.rf_engine = 'iqxel';
+    const rfEng = _getRfEngine(c);
     _rfSyncWifiRowsToAnts(c, rfEng);
     it.configured = true;
     bbRender();
@@ -2091,7 +2097,7 @@
     if (!it) return;
     it.config = it.config || {};
     const c = it.config;
-    const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    const rfEng = _getRfEngine(c);
     const ants = (rfEng === 'mt7682_xelm8') ? ['1'] : _rfGetWifiAnts(c);
     const makeRows = (chs, isRx) => {
       const rows = [];
@@ -2120,7 +2126,7 @@
     const c = it.config;
     c.tx_tests = Array.isArray(c.tx_tests) ? c.tx_tests : [];
     c.rx_tests = Array.isArray(c.rx_tests) ? c.rx_tests : [];
-    const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    const rfEng = _getRfEngine(c);
     const ants = (rfEng === 'mt7682_xelm8') ? ['1'] : _rfGetWifiAnts(c);
     const mode = String(modeArg || c.rf_quick_mode || 'tx').toLowerCase();
     const ch = _rfInputToCh(freqRaw);
@@ -2158,7 +2164,7 @@
     const c = it.config;
     c.tx_tests = Array.isArray(c.tx_tests) ? c.tx_tests : [];
     c.rx_tests = Array.isArray(c.rx_tests) ? c.rx_tests : [];
-    const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    const rfEng = _getRfEngine(c);
     const pushUnique = (listKey, isRx, ch) => {
       if (!c[listKey].some(r => _rfInputToCh(r.channel) === String(ch))) {
         c[listKey].push(_rfMakeDefaultRow(rfEng, isRx, ch));
@@ -2192,13 +2198,14 @@
     const c = it.config;
     c.tx_tests = Array.isArray(c.tx_tests) ? c.tx_tests : [];
     c.rx_tests = Array.isArray(c.rx_tests) ? c.rx_tests : [];
-    const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    const rfEng = _getRfEngine(c);
     const mode = String(modeArg || c.rf_quick_mode || 'tx').toLowerCase();
     const rawStr = String(freqRaw != null ? freqRaw : (document.getElementById(`bbRfFreqInput_${idx}`)?.value || '2412')).trim();
     const ch = _rfInputToCh(rawStr);
+    const ants = (rfEng === 'mt7682_xelm8') ? ['1'] : _rfGetWifiAnts(c);
     const pushUnique = (listKey, isRx) => {
       if (!c[listKey].some(r => _rfInputToCh(r.channel) === ch)) {
-        c[listKey].push(_rfMakeDefaultRow(rfEng, isRx, ch));
+        ants.forEach(ant => c[listKey].push(_rfMakeDefaultRow(rfEng, isRx, ch, ant)));
       }
     };
     if (mode === 'both' || mode === 'tx_rx') {
@@ -2461,36 +2468,26 @@
       it.config.inst_mode = 'rf';
       BB_STATE.instListCollapsed = true;
       it.config.rf_ui_tab = it.config.rf_ui_tab || 'test';
-      if (/xelm8/i.test(base) && /-a$/i.test(base)) {
-        it.config.rf_engine = 'mt7682_xelm8';
-        it.config.title_name = 'MT7682 WIFI RF Test';
+      it.config.rf_engine = (it.config.rf_engine === 'mt7682_xelm8') ? 'mt7682_xelm8' : 'iqxel';
+      if (it.config.rf_engine !== 'mt7682_xelm8') it.config.title_name = 'WIFI RF Test';
+      if (/mt8870/i.test(base)) {
+        it.config.settings_str = 'Ethernet,192.168.2.1,1,1,1,1,Device\\MT8870A_PathLoss.ini';
+        it.config.rf_port = 'TRX1 Port1';
+      } else if (/iqflex/i.test(base)) {
+        it.config.settings_str = '*$(IQ_IP),0,0,3,60000,PathLoss.ini';
+        it.config.rf_port = 'RF1';
+        if (it.config.rf_tech === 'wifi5' || it.config.rf_tech === 'lte') it.config.rf_tech = 'wifi24';
+        it.config.tx_tests = (it.config.tx_tests || []).filter(r => (Number(r.channel) || 0) < 32);
+        it.config.rx_tests = (it.config.rx_tests || []).filter(r => (Number(r.channel) || 0) < 32);
+      } else if (/xelm8-b/i.test(base)) {
+        it.config.settings_str = '*$(IQ_IP),1,2,*$(IQapt),60000,XelM8_PathLoss-B.ini';
+        it.config.rf_port = 'RF2A';
+      } else if (/xelm8/i.test(base)) {
         it.config.settings_str = '*$(IQ_IP),4,2,*$(IQapt),20000,XelM8_PathLoss.ini';
         it.config.rf_port = 'RF1A';
-        it.config.include_tx_cal = true;
-        it.config.tx_index = it.config.tx_index || '21';
-        it.config.xta_index = it.config.xta_index || '1E';
-        it.config.of_data = it.config.of_data || 'D5';
-        it.config.use_slot_switch = (it.config.use_slot_switch !== false);
-        it.config.tx_tests = [{ channel: '7', rate: '11ag_54', tag: 'Mid_OFDM-54', target_pwr: '19', pwr_min: '17', pwr_max: '21', evm_max: '-25' }];
       } else {
-        it.config.rf_engine = /xelm8/i.test(base) ? (it.config.rf_engine || 'iqxel') : 'iqxel';
-        it.config.title_name = 'WIFI RF Test';
-        if (/mt8870/i.test(base)) {
-          it.config.settings_str = 'Ethernet,192.168.2.1,1,1,1,1,Device\\MT8870A_PathLoss.ini';
-          it.config.rf_port = 'TRX1 Port1';
-        } else if (/iqflex/i.test(base)) {
-          it.config.settings_str = '*$(IQ_IP),0,0,3,60000,PathLoss.ini';
-          it.config.rf_port = 'RF1';
-          if (it.config.rf_tech === 'wifi5' || it.config.rf_tech === 'lte') it.config.rf_tech = 'wifi24';
-          it.config.tx_tests = (it.config.tx_tests || []).filter(r => (Number(r.channel) || 0) < 32);
-          it.config.rx_tests = (it.config.rx_tests || []).filter(r => (Number(r.channel) || 0) < 32);
-        } else if (/xelm8-b/i.test(base)) {
-          it.config.settings_str = '*$(IQ_IP),1,2,*$(IQapt),60000,XelM8_PathLoss-B.ini';
-          it.config.rf_port = 'RF2A';
-        } else {
-          it.config.settings_str = '192.168.100.254,1,2,1,60000,PathLoss.ini';
-          it.config.rf_port = 'RF1A';
-        }
+        it.config.settings_str = '192.168.100.254,1,2,1,60000,PathLoss.ini';
+        it.config.rf_port = 'RF1A';
       }
     } else {
       if (BB_STATE.instFilter === 'RF' || /u2004|e4418|fc6000|san9000|osp120|vnxrfsw/i.test(nm)) {
@@ -3101,7 +3098,7 @@
     } else if (it.kind === 'delay') {
       out.push({ titleBase: 'Delay', defRm: '0', defRt: '', send: `:Delay,"${c.ms || '2000'}"`, reply: '0', ref: '', val: '', em: c.exec_mode || '0', tid: c.test_id || 'B7PL025' });
     } else if (it.kind === 'inst' && (c.inst_mode === 'rf' || /InstIQApi|IQFlex|XelM8|MT8870A/i.test(c.inst_name || ''))) {
-      const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+      const rfEng = _getRfEngine(c);
       const txL = Array.isArray(c.tx_tests) ? c.tx_tests : [];
       const rxL = Array.isArray(c.rx_tests) ? c.rx_tests : [];
       const hasTx = (rfEng === 'mt7682_xelm8') ? (txL.length > 0 || c.include_tx_cal !== false) : (txL.length > 0);
@@ -6403,7 +6400,7 @@
               </label>
             `;
           } else if (hmiKind === 'rf') {
-            const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(selectedName) && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+            const rfEng = _getRfEngine(c);
             const isMt8870 = /mt8870/i.test(selectedName);
             const isIqFlex = /iqflex/i.test(selectedName);
             const rfPortText = isMt8870 ? 'TRX1 / TRX2 (Port 1~12)' : (isIqFlex ? 'RF1 / RF2' : 'RF1A ~ RF4B');
@@ -6498,29 +6495,27 @@
                   </div>
                 </div>
 
-                    ${(rfTech === 'wifi24' || rfTech === 'wifi5') ? `
+                ${(rfTech === 'wifi24' || rfTech === 'wifi5') ? `
                   <div style="background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:9px; padding:11px; display:flex; flex-direction:column; gap:9px;">
-                    ${rfEng === 'iqxel' ? `
-                      <div style="background:#FFFFFF; border:1.5px solid #BFDBFE; border-radius:8px; padding:8px 10px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                          <span style="font-weight:900; color:#1E3A8A; font-size:0.93rem;">📡 產品 Wi-Fi 有幾根天線 (MIMO)：</span>
-                          ${(() => {
-                            const curAnts = _rfGetWifiAnts(c);
-                            const maxAnts = isIqFlex ? 2 : 4;
-                            const presets = [[1, '1 根 (1T1R)'], [2, '2 根 (2T2R)'], ...(isIqFlex ? [] : [[3, '3 根 (3T3R)'], [4, '4 根 (4T4R)']])];
-                            return presets.map(([cnt, lbl]) => {
-                              const isMatch = (curAnts.length === cnt && curAnts.every((a, k) => a === String(k + 1)));
-                              return `<button type="button" class="bb-opt-pill ${isMatch ? 'active' : ''}" data-pop-tip="自動為每組頻率產生 Ant 1~${cnt} 的獨立測試列（點選即自動展開現有清單）" style="padding:3px 10px; font-size:0.84rem;" onclick="bbRfSetWifiAntCount(${idx},${cnt})">${lbl}</button>`;
-                            }).join('') + `<span style="margin-left:6px; font-size:0.82rem; color:#475569; font-weight:700;">單選：</span>` +
-                            Array.from({ length: maxAnts }, (_, k) => String(k + 1)).map(a => {
-                              const on = curAnts.includes(a);
-                              return `<label style="display:inline-flex; align-items:center; gap:3px; cursor:pointer; font-size:0.83rem; font-weight:800; color:${on ? '#1D4ED8' : '#64748B'};"><input type="checkbox" ${on ? 'checked' : ''} onchange="bbRfToggleWifiAnt(${idx},'${a}')">Ant${a}</label>`;
-                            }).join('');
-                          })()}
-                        </div>
-                        <span style="font-size:0.78rem; font-weight:800; color:#0369A1;">每個頻段會自動對選定天線輪流量測 (Chain ${_rfGetWifiAnts(c).join('/')})</span>
+                    <div style="background:#FFFFFF; border:2px solid #60A5FA; border-radius:8px; padding:9px 11px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <span style="font-weight:900; color:#1E3A8A; font-size:0.95rem;">📡 產品 Wi-Fi 有幾根天線 (MIMO)：</span>
+                        ${(() => {
+                          const curAnts = _rfGetWifiAnts(c);
+                          const maxAnts = isIqFlex ? 2 : 4;
+                          const presets = [[1, '1 根 (1T1R)'], [2, '2 根 (2T2R)'], ...(isIqFlex ? [] : [[3, '3 根 (3T3R)'], [4, '4 根 (4T4R)']])];
+                          return presets.map(([cnt, lbl]) => {
+                            const isMatch = (curAnts.length === cnt && curAnts.every((a, k) => a === String(k + 1)));
+                            return `<button type="button" class="bb-opt-pill ${isMatch ? 'active' : ''}" data-pop-tip="自動為每組頻率產生 Ant 1~${cnt} 的獨立測試列（點選即自動展開現有清單）" style="padding:4px 11px; font-size:0.86rem;" onclick="bbRfSetWifiAntCount(${idx},${cnt})">${lbl}</button>`;
+                          }).join('') + `<span style="margin-left:6px; font-size:0.84rem; color:#475569; font-weight:700;">單選：</span>` +
+                          Array.from({ length: maxAnts }, (_, k) => String(k + 1)).map(a => {
+                            const on = curAnts.includes(a);
+                            return `<label style="display:inline-flex; align-items:center; gap:3px; cursor:pointer; font-size:0.85rem; font-weight:800; color:${on ? '#1D4ED8' : '#64748B'};"><input type="checkbox" ${on ? 'checked' : ''} onchange="bbRfToggleWifiAnt(${idx},'${a}')">Ant${a}</label>`;
+                          }).join('');
+                        })()}
                       </div>
-                    ` : ''}
+                      <span style="font-size:0.8rem; font-weight:800; color:#0369A1;">每個頻段會自動對選定天線輪流量測 (目前 Chain ${_rfGetWifiAnts(c).join('/')})</span>
+                    </div>
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                       <span style="font-weight:900; color:#1E3A8A; font-size:0.95rem;">② 一鍵快速加入 ${rfTech === 'wifi5' ? 'Wi-Fi 5G' : 'Wi-Fi 2.4G'} 常用組合：</span>
                       <div style="display:flex; gap:6px; flex-wrap:wrap;">
