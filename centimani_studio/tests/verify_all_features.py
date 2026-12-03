@@ -5073,6 +5073,51 @@ def run_all_verifications():
                           and "rfEng === 'iqxel'" not in w_ant_ctx,
                           "v0.8.149 選用 XelM8-A 預設維持 iqxel 並無條件於 Wi-Fi STEP 1 顯示 1~4 根天線 (MIMO) 選擇器檢查通過")
 
+                    # [v0.8.150] RF 一鍵組合精靈 (Wi-Fi 2.4G/5G + BT 一鍵產生 + 1~8 根天線 + 方案 A 預設 / CH1~11 & 全 5G 展開)
+                    check("window.bbRfGenerateComboWizard = function" in cb_149
+                          and "一鍵組合精靈" in cb_149
+                          and "方案 A：標準高/中/低及 5G 代表頻點（預設）" in cb_149
+                          and "展開所有 CH1~CH11 / 全 5G 頻道" in cb_149
+                          and "8 根 (8T8R)" in cb_149
+                          and "Math.max(1, Math.min(16," in cb_149,
+                          "v0.8.150 RF 一鍵組合精靈 (Wi-Fi+BT) 與 1~8 根天線/全頻道展開前端檢查通過")
+
+                    ants_8 = [str(k) for k in range(1, 9)]
+                    res_150_8t_bt = post_json("/api/generate_new_standalone", {
+                        "project_name": "RF_150_8T8R_WIFI_BT",
+                        "station_name": "RF_8T8R",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "run_syntax_check": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": "", "isn_pattern": ""},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "RF_150_8T8R_WIFI_BT", "station": "RF_8T8R", "dut_count": 1}},
+                            {"kind": "inst", "config": {
+                                "inst_mode": "rf", "rf_engine": "iqxel", "inst_name": "XelM8-A",
+                                "wifi_antennas": ants_8,
+                                "tx_tests": [{"channel": ch, "bw": "40" if int(ch) >= 32 else "20", "mcs": "7", "antenna": a, "target_pwr": "15", "pwr_min": "13", "pwr_max": "17", "evm_min": "-50", "evm_max": "-28"} for ch in ("1", "6", "11", "36", "149") for a in ants_8],
+                                "rx_tests": [{"channel": ch, "bw": "40" if int(ch) >= 32 else "20", "mcs": "7", "antenna": a, "rx_level": "-59"} for ch in ("1", "6", "11", "36", "149") for a in ants_8],
+                                "bt_tx_tests": [{"freq_mhz": f, "antenna": "1", "mode": "BLE", "target_pwr": "4", "pwr_min": "-2", "pwr_max": "10"} for f in ("2402", "2440", "2480")],
+                                "bt_rx_tests": [{"freq_mhz": "2440", "antenna": "1", "pkt_type": "1LE", "rx_level": "-75"}],
+                            }},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_98_99"}},
+                        ],
+                    })
+                    v150_ws = _parse_v50(res_150_8t_bt["excel_path"])
+                    v150_ar = res_150_8t_bt.get("audit_report") or {}
+                    v150_rows = v150_ws.get("stations", {}).get("RF_8T8R") or []
+                    v150_sends = [str(r.get("Send") or "") for r in v150_rows]
+                    check(res_150_8t_bt.get("status") == "ok"
+                          and v150_ar.get("error_count") == 0
+                          and all(any(f"WIFI TX{a}_CH149" in s for s in v150_sends) for a in ants_8)
+                          and all(any(f"WIFI RX{a}_CH36" in s for s in v150_sends) for a in ants_8)
+                          and any("BT TX1_2402MHz_BLE" in s for s in v150_sends)
+                          and any("BT RX1_2440MHz_1LE" in s for s in v150_sends),
+                          "v0.8.150 8 根天線 Wi-Fi (2.4G+5G TX/RX Ant1~8) + BT 組合 Excel 產出 0 Error 通過",
+                          f"errs={v150_ar.get('errors')}, wifi8_tx={[s for s in v150_sends if 'TX8_CH149' in s]}")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

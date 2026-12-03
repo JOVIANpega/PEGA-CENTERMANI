@@ -2017,11 +2017,86 @@
     if (!it) return;
     it.config = it.config || {};
     const c = it.config;
-    const n = Math.max(1, Math.min(4, parseInt(count, 10) || 1));
+    const n = Math.max(1, Math.min(16, parseInt(count, 10) || 1));
     c.wifi_antennas = Array.from({ length: n }, (_, k) => String(k + 1));
     if (n > 1) c.rf_engine = 'iqxel';
     const rfEng = _getRfEngine(c);
     _rfSyncWifiRowsToAnts(c, rfEng);
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRfGenerateComboWizard = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const c = it.config;
+    const instName = String(c.inst_name || 'InstIQApiA');
+    const isIqFlex = /iqflex/i.test(instName);
+    const isMt8870 = /mt8870/i.test(instName);
+    const rfEng = _getRfEngine(c);
+
+    const want24 = (c.rf_wiz_wifi24 !== false);
+    const want5 = !isIqFlex && (rfEng !== 'mt7682_xelm8') && (c.rf_wiz_wifi5 !== false);
+    const wantBt = (c.rf_wiz_bt !== false);
+    const wantLte = isMt8870 && Boolean(c.rf_wiz_lte);
+    const dir = String(c.rf_wiz_dir || 'both');
+    const scope = (c.rf_wiz_wifi_scope === 'all') ? 'all' : 'std';
+
+    const wifiAnts = (rfEng === 'mt7682_xelm8') ? ['1'] : _rfGetWifiAnts(c);
+    if ((want24 || want5) && (wifiAnts.length > 1 || wifiAnts[0] !== '1')) c.rf_engine = 'iqxel';
+    const activeEng = _getRfEngine(c);
+
+    const chs24Tx = (scope === 'all')
+      ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11']
+      : (activeEng === 'mt7682_xelm8' ? ['1', '7', '13'] : ['1', '6', '11']);
+    const chs24Rx = (scope === 'all')
+      ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11']
+      : (activeEng === 'mt7682_xelm8' ? ['1', '6', '11'] : ['1', '6', '11']);
+    const chs5All = ['36', '40', '44', '48', '52', '56', '60', '64', '100', '104', '108', '112', '116', '120', '124', '128', '132', '136', '140', '144', '149', '153', '157', '161', '165'];
+    const chs5Std = ['36', '48', '64', '100', '149', '165'];
+    const chs5 = (scope === 'all') ? chs5All : chs5Std;
+
+    const txChs = [...(want24 ? chs24Tx : []), ...(want5 ? chs5 : [])];
+    const rxChs = [...(want24 ? chs24Rx : []), ...(want5 ? chs5 : [])];
+    const wantTx = (dir === 'both' || dir === 'tx');
+    const wantRx = (dir === 'both' || dir === 'rx');
+
+    c.tx_tests = [];
+    c.rx_tests = [];
+    if (wantTx) txChs.forEach(ch => wifiAnts.forEach(ant => c.tx_tests.push(_rfMakeDefaultRow(activeEng, false, ch, ant))));
+    if (wantRx) rxChs.forEach(ch => wifiAnts.forEach(ant => c.rx_tests.push(_rfMakeDefaultRow(activeEng, true, ch, ant))));
+    _rfNormalizeRows(c);
+
+    c.bt_tx_tests = [];
+    c.bt_rx_tests = [];
+    if (wantBt) {
+      const btAnts = _rfGetBtAnts(c);
+      const defTxPwr = String(c.bt_def_tx_pwr || '4');
+      const pmin = String((Number(defTxPwr) || 4) - 6);
+      const pmax = String((Number(defTxPwr) || 4) + 6);
+      const defRxLvl = String(c.bt_def_rx_lvl || '-75');
+      const pkt = String(c.bt_pkt_type || '1LE');
+      const btMode = pkt === '1LE' ? 'BLE' : pkt;
+      const btTxFreqs = ['2402', '2440', '2480'];
+      const btRxFreqs = (scope === 'all') ? ['2402', '2440', '2480'] : ['2440'];
+      if (wantTx) btTxFreqs.forEach(f => btAnts.forEach(ant => c.bt_tx_tests.push({ freq_mhz: f, antenna: ant, mode: btMode, target_pwr: defTxPwr, pwr_min: pmin, pwr_max: pmax })));
+      if (wantRx) btRxFreqs.forEach(f => btAnts.forEach(ant => c.bt_rx_tests.push({ freq_mhz: f, antenna: ant, pkt_type: pkt, rx_level: defRxLvl })));
+    }
+
+    c.lte_tests = [];
+    if (wantLte) {
+      const bw = String(c.lte_def_bw || '10');
+      const tp = String(c.lte_def_tx_pwr || '23');
+      c.lte_tests = [
+        { band: 'B1', freq_mhz: '1950', bw, target_pwr: tp, pwr_min: '20', pwr_max: '25' },
+        { band: 'B3', freq_mhz: '1747.5', bw, target_pwr: tp, pwr_min: '20', pwr_max: '25' },
+        { band: 'B7', freq_mhz: '2535', bw, target_pwr: tp, pwr_min: '20', pwr_max: '25' },
+        { band: 'B41', freq_mhz: '2595', bw, target_pwr: tp, pwr_min: '20', pwr_max: '25' },
+      ];
+    }
+
+    c.rf_quick_mode = dir;
     it.configured = true;
     bbRender();
   };
@@ -6479,11 +6554,86 @@
               ['lte', '📱 LTE / Cellular', isMt8870, isMt8870 ? 'MT8870A 測 LTE Band 1 / 3 / 7 / 41' : '需選用 Anritsu MT8870A 支援蜂巢式 LTE 測試'],
             ];
 
+            const wiz24 = (c.rf_wiz_wifi24 !== false);
+            const wiz5 = !isIqFlex && (rfEng !== 'mt7682_xelm8') && (c.rf_wiz_wifi5 !== false);
+            const wizBt = (c.rf_wiz_bt !== false);
+            const wizLte = isMt8870 && Boolean(c.rf_wiz_lte);
+            const wizDir = String(c.rf_wiz_dir || 'both');
+            const wizScope = (c.rf_wiz_wifi_scope === 'all') ? 'all' : 'std';
+            const wizWifiAnts = (rfEng === 'mt7682_xelm8') ? ['1'] : _rfGetWifiAnts(c);
+            const wizBtAnts = _rfGetBtAnts(c);
+            const wiz24Cnt = wiz24 ? (wizScope === 'all' ? 11 : 3) : 0;
+            const wiz5Cnt = wiz5 ? (wizScope === 'all' ? 25 : 6) : 0;
+            const wizDirMul = (wizDir === 'both') ? 2 : 1;
+            const wizWifiRowsEst = (wiz24Cnt + wiz5Cnt) * wizWifiAnts.length * wizDirMul;
+            const wizBtTxEst = (wizBt && (wizDir === 'both' || wizDir === 'tx')) ? (3 * wizBtAnts.length) : 0;
+            const wizBtRxEst = (wizBt && (wizDir === 'both' || wizDir === 'rx')) ? ((wizScope === 'all' ? 3 : 1) * wizBtAnts.length) : 0;
+            const wizLteEst = wizLte ? 4 : 0;
+            const wizTotalEst = wizWifiRowsEst + wizBtTxEst + wizBtRxEst + wizLteEst;
+
             const step1Body = `
-              <div style="display:flex; flex-direction:column; gap:11px;">
-                <!-- 告訴我你想測什麼？ -->
+              <div style="display:flex; flex-direction:column; gap:14px;">
+                <!-- ⚡ 一鍵組合精靈：你要測試什麼？＋幾根天線？ -->
+                <div style="background:linear-gradient(135deg,#F0FDF4 0%,#EFF6FF 100%); border:2px solid #3B82F6; border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:10px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div style="font-weight:900; color:#0F172A; font-size:0.99rem;">⚡ 一鍵組合精靈：先勾「你要測什麼」與「幾根天線」，直接產出 Wi-Fi ＋ BT</div>
+                    <span style="font-size:0.8rem; font-weight:800; color:#1E40AF; background:#DBEAFE; padding:2px 9px; border-radius:999px;">預估將產生 ${wizTotalEst} 筆測項</span>
+                  </div>
+
+                  <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; background:#FFFFFF; border:1px solid #BFDBFE; border-radius:8px; padding:8px 10px;">
+                    <span style="font-weight:900; color:#1E3A8A; font-size:0.9rem;">① 你要測試什麼：</span>
+                    <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; padding:4px 10px; border-radius:7px; border:1.5px solid ${wiz24 ? '#2563EB' : '#CBD5E1'}; background:${wiz24 ? '#EFF6FF' : '#F8FAFC'}; font-weight:800; font-size:0.87rem; color:${wiz24 ? '#1D4ED8' : '#64748B'};">
+                      <input type="checkbox" ${wiz24 ? 'checked' : ''} onchange="bbUpdateField(${idx},'rf_wiz_wifi24',this.checked,true)">Wi-Fi 2.4G
+                    </label>
+                    <label style="display:inline-flex; align-items:center; gap:5px; cursor:${(isIqFlex || rfEng === 'mt7682_xelm8') ? 'not-allowed' : 'pointer'}; padding:4px 10px; border-radius:7px; border:1.5px solid ${wiz5 ? '#2563EB' : '#CBD5E1'}; background:${wiz5 ? '#EFF6FF' : '#F8FAFC'}; font-weight:800; font-size:0.87rem; color:${wiz5 ? '#1D4ED8' : '#64748B'}; opacity:${(isIqFlex || rfEng === 'mt7682_xelm8') ? '0.5' : '1'};">
+                      <input type="checkbox" ${wiz5 ? 'checked' : ''} ${(isIqFlex || rfEng === 'mt7682_xelm8') ? 'disabled' : ''} onchange="bbUpdateField(${idx},'rf_wiz_wifi5',this.checked,true)">Wi-Fi 5G
+                    </label>
+                    <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; padding:4px 10px; border-radius:7px; border:1.5px solid ${wizBt ? '#4338CA' : '#CBD5E1'}; background:${wizBt ? '#EEF2FF' : '#F8FAFC'}; font-weight:800; font-size:0.87rem; color:${wizBt ? '#4338CA' : '#64748B'};">
+                      <input type="checkbox" ${wizBt ? 'checked' : ''} onchange="bbUpdateField(${idx},'rf_wiz_bt',this.checked,true)">藍牙 BT / BLE
+                    </label>
+                    ${isMt8870 ? `
+                      <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; padding:4px 10px; border-radius:7px; border:1.5px solid ${wizLte ? '#D97706' : '#CBD5E1'}; background:${wizLte ? '#FFFBEB' : '#F8FAFC'}; font-weight:800; font-size:0.87rem; color:${wizLte ? '#B45309' : '#64748B'};">
+                        <input type="checkbox" ${wizLte ? 'checked' : ''} onchange="bbUpdateField(${idx},'rf_wiz_lte',this.checked,true)">LTE (MT8870A)
+                      </label>
+                    ` : ''}
+                    <span style="margin-left:6px; font-weight:900; color:#334155; font-size:0.86rem;">測項：</span>
+                    ${[['both', 'TX ＋ RX 全測'], ['tx', '只測 TX'], ['rx', '只測 RX']].map(([dk, dl]) => `
+                      <button type="button" class="bb-opt-pill ${wizDir === dk ? 'active' : ''}" style="padding:3px 10px; font-size:0.84rem;" onclick="bbUpdateField(${idx},'rf_wiz_dir','${dk}',true)">${dl}</button>
+                    `).join('')}
+                  </div>
+
+                  <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; background:#FFFFFF; border:1px solid #BFDBFE; border-radius:8px; padding:8px 10px;">
+                    <span style="font-weight:900; color:#1E3A8A; font-size:0.9rem;">② 產品有幾根天線：</span>
+                    <span style="font-size:0.83rem; font-weight:800; color:#334155;">Wi-Fi：</span>
+                    ${[1, 2, 3, 4, 5, 6, 7, 8].map(cnt => {
+                      const isMatch = (wizWifiAnts.length === cnt && wizWifiAnts.every((a, k) => a === String(k + 1)));
+                      return `<button type="button" class="bb-opt-pill ${isMatch ? 'active' : ''}" style="padding:3px 9px; font-size:0.84rem;" onclick="bbRfSetWifiAntCount(${idx},${cnt})">${cnt} 根</button>`;
+                    }).join('')}
+                    <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.82rem; font-weight:800; color:#475569; margin-left:4px;">自訂:
+                      <input type="number" min="1" max="16" value="${wizWifiAnts.length}" class="mono" style="width:46px; padding:2px 4px; border:1px solid #94A3B8; border-radius:5px; text-align:center;" onchange="bbRfSetWifiAntCount(${idx},this.value)">
+                    </label>
+                    <span style="margin-left:8px; font-size:0.83rem; font-weight:800; color:#334155;">BT：</span>
+                    ${[['ant1', '1 根 (Ant1)'], ['dual', '2 根 (Ant1+2)']].map(([bk, bl]) => `
+                      <button type="button" class="bb-opt-pill ${(c.bt_ant_mode || 'ant1') === bk ? 'active' : ''}" style="padding:3px 9px; font-size:0.83rem;" onclick="bbRfSetBtAntMode(${idx},'${bk}')">${bl}</button>
+                    `).join('')}
+                    ${isIqFlex && wizWifiAnts.length > 2 ? `<span style="font-size:0.78rem; color:#B45309; font-weight:800;">（註：IQflex 實體為 RF1/RF2 兩孔，選 3+ 根請搭配外接切換盒）</span>` : ''}
+                  </div>
+
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div style="display:flex; align-items:center; flex-wrap:wrap; gap:7px;">
+                      <span style="font-weight:900; color:#1E3A8A; font-size:0.88rem;">③ 頻率範圍：</span>
+                      <button type="button" class="bb-opt-pill ${wizScope === 'std' ? 'active' : ''}" data-pop-tip="產線預設：2.4G 取 CH1/6/11，5G 取各 Band 代表頻點 (CH36/48/64/100/149/165)，兼顧覆蓋率與節拍時間" style="padding:4px 11px; font-size:0.85rem;" onclick="bbUpdateField(${idx},'rf_wiz_wifi_scope','std',true)">🌿 方案 A：標準高/中/低及 5G 代表頻點（預設）</button>
+                      <button type="button" class="bb-opt-pill ${wizScope === 'all' ? 'active' : ''}" data-pop-tip="DVT 掃描進階選項：展開 2.4G CH1~CH11 全部頻道與 5G 全部 25 個頻道（含 BT 3 頻 TX+RX）" style="padding:4px 11px; font-size:0.85rem;" onclick="bbUpdateField(${idx},'rf_wiz_wifi_scope','all',true)">📡 進階：展開所有 CH1~CH11 / 全 5G 頻道</button>
+                    </div>
+                    <button type="button" class="btn btn-primary-blue" data-pop-tip="依上方勾選的技術、Wi-Fi 1~8 根天線與頻率範圍，立即在下方 STEP 2 產生完整測試清單" style="padding:7px 16px; font-size:0.93rem; font-weight:900; box-shadow:0 2px 6px rgba(37,99,235,0.28);" onclick="bbRfGenerateComboWizard(${idx})">
+                      ⚡ 一鍵產生組合（${wizTotalEst} 筆）
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 單項分頁檢視與細調 -->
                 <div style="background:#F8FAFC; border:1.5px solid #93C5FD; border-radius:9px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
-                  <div style="font-weight:900; color:#0F172A; font-size:0.98rem;">① 告訴我這台 <span class="mono" style="color:#1D4ED8;">${_esc(selectedName)}</span> 你想測什麼？（點一下立即列出對應頻段）</div>
+                  <div style="font-weight:900; color:#0F172A; font-size:0.96rem;">📌 或切換單項技術微調頻段（點一下檢視或增減 <span class="mono" style="color:#1D4ED8;">${_esc(selectedName)}</span> 個別頻道）</div>
                   <div style="display:flex; gap:8px; flex-wrap:wrap;">
                     ${techList.map(([tk, tlbl, allowed, ttip]) => `
                       <button type="button" class="bb-hmi-btn ${rfTech === tk ? 'active' : ''}"
@@ -6502,15 +6652,15 @@
                         <span style="font-weight:900; color:#1E3A8A; font-size:0.95rem;">📡 產品 Wi-Fi 有幾根天線 (MIMO)：</span>
                         ${(() => {
                           const curAnts = _rfGetWifiAnts(c);
-                          const maxAnts = isIqFlex ? 2 : 4;
-                          const presets = [[1, '1 根 (1T1R)'], [2, '2 根 (2T2R)'], ...(isIqFlex ? [] : [[3, '3 根 (3T3R)'], [4, '4 根 (4T4R)']])];
+                          const maxAnts = Math.max(8, curAnts.reduce((m, x) => Math.max(m, Number(x) || 1), 1));
+                          const presets = [[1, '1 根 (1T1R)'], [2, '2 根 (2T2R)'], [3, '3 根 (3T3R)'], [4, '4 根 (4T4R)'], [6, '6 根'], [8, '8 根 (8T8R)']];
                           return presets.map(([cnt, lbl]) => {
                             const isMatch = (curAnts.length === cnt && curAnts.every((a, k) => a === String(k + 1)));
-                            return `<button type="button" class="bb-opt-pill ${isMatch ? 'active' : ''}" data-pop-tip="自動為每組頻率產生 Ant 1~${cnt} 的獨立測試列（點選即自動展開現有清單）" style="padding:4px 11px; font-size:0.86rem;" onclick="bbRfSetWifiAntCount(${idx},${cnt})">${lbl}</button>`;
-                          }).join('') + `<span style="margin-left:6px; font-size:0.84rem; color:#475569; font-weight:700;">單選：</span>` +
+                            return `<button type="button" class="bb-opt-pill ${isMatch ? 'active' : ''}" data-pop-tip="自動為每組頻率產生 Ant 1~${cnt} 的獨立測試列（點選即自動展開現有清單）" style="padding:4px 10px; font-size:0.85rem;" onclick="bbRfSetWifiAntCount(${idx},${cnt})">${lbl}</button>`;
+                          }).join('') + `<span style="margin-left:6px; font-size:0.84rem; color:#475569; font-weight:700;">勾選：</span>` +
                           Array.from({ length: maxAnts }, (_, k) => String(k + 1)).map(a => {
                             const on = curAnts.includes(a);
-                            return `<label style="display:inline-flex; align-items:center; gap:3px; cursor:pointer; font-size:0.85rem; font-weight:800; color:${on ? '#1D4ED8' : '#64748B'};"><input type="checkbox" ${on ? 'checked' : ''} onchange="bbRfToggleWifiAnt(${idx},'${a}')">Ant${a}</label>`;
+                            return `<label style="display:inline-flex; align-items:center; gap:3px; cursor:pointer; font-size:0.84rem; font-weight:800; color:${on ? '#1D4ED8' : '#64748B'};"><input type="checkbox" ${on ? 'checked' : ''} onchange="bbRfToggleWifiAnt(${idx},'${a}')">Ant${a}</label>`;
                           }).join('');
                         })()}
                       </div>
