@@ -263,6 +263,7 @@ def build_workspace_from_sequence(
     blk_map = {b["block_id"]: b for b in STANDARD_BLOCKS}
     steps = []
     deferred_inst_blocks = []
+    fixture_releases = []
     extracted_sku_cfg = None
     next_phase = [1]  # phase 0 reserved for sfis_route + optional phase0 blocks
     has_phase0 = False
@@ -443,24 +444,109 @@ def build_workspace_from_sequence(
             else:
                 fx_alias = str(cfg.get("fx_alias") or "UARTF").strip() or "UARTF"
                 baud_rate = str(cfg.get("baud_rate") or "9600").strip() or "9600"
-                raw_cmd = cfg.get("fx_cmd")
-                fx_cmd = "G\\r\\n" if raw_cmd is None else (str(raw_cmd).strip() or "G\\r\\n")
-                send_cmd = fx_cmd if "@" in fx_cmd else f"{fx_alias}@{fx_cmd}"
-                fx_reply = str(cfg.get("fx_reply") if cfg.get("fx_reply") is not None else "").strip()
-                fx_title = str(cfg.get("title") or "Fixture Down").strip() or "Fixture Down"
-                g_set["PCUART_fixture_1"] = str(cfg.get("com_port") or g_set.get("PCUART_fixture_1") or "COM8").strip()
+                ini_var = re.sub(r"[^A-Za-z0-9_]", "", str(cfg.get("ini_var") or "PCUART_fixture_1").strip()) or "PCUART_fixture_1"
+                com_val = str(cfg.get("com_port") or g_set.get(ini_var) or "COM8").strip() or "COM8"
+                g_set[ini_var] = com_val
+
+                def _fx_ini_ref(sl, _iv=ini_var):
+                    return f"*$({_iv[:-2]}_{sl})" if _iv.endswith("_1") else f"*$({_iv})"
+
                 _ensure_dut_connection(
-                    ws, fx_alias, lambda sl, _al=fx_alias, _br=baud_rate: f'"Uart","{_al}","*$(PCUART_fixture_{sl}),{_br},8,One,None,None,10000,5000"'
+                    ws, fx_alias, lambda sl, _al=fx_alias, _br=baud_rate, _iv=ini_var: f'"Uart","{_al}","{_fx_ini_ref(sl, _iv)},{_br},8,One,None,None,10000,5000"'
                 )
+                skip_connect = bool(cfg.get("skip_connect", False))
+                dynamic_com = bool(cfg.get("dynamic_com", False))
+                char_mode_raw = str(cfg.get("char_mode") or "ascii").strip().lower()
+                fx_title = str(cfg.get("title") or "Fixture Down").strip() or "Fixture Down"
                 ph = "" if has_phase0 else _alloc_phase(force_zero=False)
-                steps.extend([
-                    _step(phase=ph, title=f"0,{fx_title},3", send=f':Connect,"{fx_alias}"', reply="0",
-                          exec_mode="1", description="Fixture#-#Connect Fixture COM", test_id="OTFX082"),
-                    _step(send=send_cmd, reply=fx_reply, exec_mode="1",
-                          description="Fixture#-#Close Pneumatic Clamp", test_id="OTFX157"),
-                    _step(send=f':Delay,"{delay_ms}"', reply="0", exec_mode="1",
-                          description="PC#-#Wait DUT Power Stable"),
-                ])
+
+                fx_steps = []
+                if dynamic_com:
+                    fx_steps.append(_step(
+                        send=f':AddAttribute,"{fx_alias}","COM","*(comport)"', reply="0",
+                        exec_mode="1", description=f"Fixture#-#Bind {fx_alias} Dynamic COM", test_id="OTFX082"
+                    ))
+                    fx_steps.append(_step(
+                        send=f':Parameter,"{fx_alias}"', reply="*(comport)",
+                        exec_mode="1", description=f"Fixture#-#Verify {fx_alias} COM Param", test_id="OTFX082"
+                    ))
+                if not skip_connect:
+                    fx_steps.append(_step(
+                        send=f':Connect,"{fx_alias}"', reply="0",
+                        exec_mode="1", description="Fixture#-#Connect Fixture COM", test_id="OTFX082"
+                    ))
+                cur_char_mode = "ASCII"
+                if char_mode_raw in ("hex", "mix"):
+                    cur_char_mode = "Hex" if char_mode_raw == "hex" else "Mix"
+                    fx_steps.append(_step(
+                        send=f':AddAttribute,"{fx_alias}","CharMode","{cur_char_mode}"', reply="0",
+                        exec_mode="1", description=f"Fixture#-#Set {fx_alias} CharMode {cur_char_mode}", test_id="OTFX082"
+                    ))
+
+                raw_cmds = cfg.get("fx_cmds")
+                if isinstance(raw_cmds, list) and len(raw_cmds) > 0:
+                    for cidx, cmd_row in enumerate(raw_cmds):
+                        if not isinstance(cmd_row, dict):
+                            continue
+                        row_cmd = str(cmd_row.get("cmd") if cmd_row.get("cmd") is not None else "").strip()
+                        if not row_cmd and len(raw_cmds) == 1:
+                            row_cmd = "G\\r\\n"
+                        if not row_cmd:
+                            continue
+                        row_fmt_raw = str(cmd_row.get("fmt") or "ASCII").strip().upper()
+                        row_fmt = "Hex" if row_fmt_raw == "HEX" else "ASCII"
+                        if row_fmt == "Hex" and cur_char_mode == "ASCII":
+                            cur_char_mode = "Hex"
+                            fx_steps.append(_step(
+                                send=f':AddAttribute,"{fx_alias}","CharMode","Hex"', reply="0",
+                                exec_mode="1", description=f"Fixture#-#Set {fx_alias} CharMode Hex", test_id="OTFX082"
+                            ))
+                        elif row_fmt == "ASCII" and cur_char_mode == "Hex" and char_mode_raw != "hex":
+                            cur_char_mode = "ASCII"
+                            fx_steps.append(_step(
+                                send=f':AddAttribute,"{fx_alias}","CharMode","ASCII"', reply="0",
+                                exec_mode="1", description=f"Fixture#-#Set {fx_alias} CharMode ASCII", test_id="OTFX082"
+                            ))
+                        send_cmd = row_cmd if "@" in row_cmd else f"{fx_alias}@{row_cmd}"
+                        row_rep = str(cmd_row.get("reply") if cmd_row.get("reply") is not None else "").strip()
+                        fx_steps.append(_step(
+                            send=send_cmd, reply=row_rep, exec_mode="1",
+                            description=f"Fixture#-#Command #{cidx + 1}", test_id="OTFX157"
+                        ))
+                        row_del_s = str(cmd_row.get("delay_ms") if cmd_row.get("delay_ms") is not None else "").strip()
+                        try:
+                            row_del_n = int(float(row_del_s)) if row_del_s else 0
+                        except ValueError:
+                            row_del_n = 0
+                        if row_del_n > 0:
+                            fx_steps.append(_step(
+                                send=f':Delay,"{row_del_n}"', reply="0", exec_mode="1",
+                                description="PC#-#Wait Fixture Stable"
+                            ))
+                else:
+                    raw_cmd = cfg.get("fx_cmd")
+                    fx_cmd = "G\\r\\n" if raw_cmd is None else (str(raw_cmd).strip() or "G\\r\\n")
+                    send_cmd = fx_cmd if "@" in fx_cmd else f"{fx_alias}@{fx_cmd}"
+                    fx_reply = str(cfg.get("fx_reply") if cfg.get("fx_reply") is not None else "").strip()
+                    fx_steps.append(_step(
+                        send=send_cmd, reply=fx_reply, exec_mode="1",
+                        description="Fixture#-#Close Pneumatic Clamp", test_id="OTFX157"
+                    ))
+                    fx_steps.append(_step(
+                        send=f':Delay,"{delay_ms}"', reply="0", exec_mode="1",
+                        description="PC#-#Wait DUT Power Stable"
+                    ))
+
+                if fx_steps:
+                    fx_steps[0]["Phase"] = ph
+                    fx_steps[0]["Title"] = f"0,{fx_title},3"
+                    steps.extend(fx_steps)
+
+                if bool(cfg.get("auto_release", False)):
+                    rel_cmd = str(cfg.get("auto_release_cmd") or "F\\r\\n").strip() or "F\\r\\n"
+                    rel_rep = str(cfg.get("auto_release_reply") if cfg.get("auto_release_reply") is not None else "").strip()
+                    rel_send = rel_cmd if "@" in rel_cmd else f"{fx_alias}@{rel_cmd}"
+                    fixture_releases.append({"alias": fx_alias, "send": rel_send, "reply": rel_rep})
 
         elif kind == "comm_cmd":
             proto = str(cfg.get("protocol") or "uart").strip().lower()
@@ -1663,10 +1749,44 @@ def build_workspace_from_sequence(
         if "97:PWROFF" in td_by_role:
             steps.extend(td_by_role["97:PWROFF"])
         if "97" in td_by_role:
-            steps.extend(td_by_role["97"])
+            td97_steps = [dict(r) for r in td_by_role["97"]]
         else:
-            for r in (blk_map.get("BLK_PHASE97_TEARDOWN", {}).get("steps") or []):
-                steps.append(dict(r))
+            td97_steps = [dict(r) for r in (blk_map.get("BLK_PHASE97_TEARDOWN", {}).get("steps") or [])]
+
+        for rel in fixture_releases:
+            rel_al = rel["alias"]
+            rel_send = rel["send"]
+            rel_rep = rel["reply"]
+            prefix_low = f"{rel_al.lower()}@"
+            matched_idx = next(
+                (i for i, r in enumerate(td97_steps) if str(r.get("Send") or "").strip().lower().startswith(prefix_low)),
+                -1
+            )
+            if matched_idx >= 0:
+                td97_steps[matched_idx]["Send"] = rel_send
+                td97_steps[matched_idx]["Reply"] = rel_rep
+            else:
+                ins_at = next(
+                    (i for i, r in enumerate(td97_steps) if str(r.get("Send") or "").strip().lower() == ':disconnect,"uart"'),
+                    len(td97_steps)
+                )
+                new_rows = [
+                    _step(send=rel_send, reply=rel_rep, exec_mode="3",
+                          description=f"Fixture#-#Release {rel_al}", test_id="OTFX157"),
+                ]
+                has_disc = any(
+                    str(r.get("Send") or "").strip().lower() == f':disconnect,"{rel_al.lower()}"'
+                    for r in td97_steps
+                )
+                if not has_disc:
+                    new_rows.append(_step(
+                        send=f':Disconnect,"{rel_al}"', reply="0", exec_mode="3",
+                        description=f"Fixture#-#Disconnect {rel_al}", test_id="B7PL025"
+                    ))
+                for offset, nr in enumerate(new_rows):
+                    td97_steps.insert(ins_at + offset, nr)
+
+        steps.extend(td97_steps)
 
         if "98" in td_by_role or "99" in td_by_role:
             if "98" in td_by_role:

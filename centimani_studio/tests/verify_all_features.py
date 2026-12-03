@@ -4519,6 +4519,96 @@ def run_all_verifications():
                           and ".bb-poker-grid .bb-poker-card { width:100%; min-width:0; }" in cb_107,
                           "v0.8.128 左側積木庫預設滿版均分 3 欄無右餘白檢查通過")
 
+                    # [v0.8.129] Style C 雙符號 (>> / <<) 摺疊抽屜 + 預覽預設摺疊 + 治具多指令序列 & Phase 97 自動退蓋
+                    check("fxDetailOpen: false" in cb_107
+                          and "livePreviewOpen: false" in cb_107
+                          and "iniPreviewOpen: false" in cb_107
+                          and "_bbRenderStyleCAccordion" in cb_107
+                          and "bb-acc-c-chev" in cb_107
+                          and "'&lt;&lt;' : '&gt;&gt;'" in cb_107
+                          and "bbFxAddCmd" in cb_107
+                          and "fixtureuart_2step" in cb_107,
+                          "v0.8.129 Style C (>> / <<) 預覽預設摺疊、治具簡潔 STEP 1 與多指令新增按鈕前端檢查通過")
+
+                    v129_res = post_json("/api/generate_new_standalone", {
+                        "project_name": "V129_FX_MULTI",
+                        "station_name": "MB",
+                        "dut_count": 1,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": 6, "isn_pattern": "[0-9A-Z]"},
+                        "builder_sequence": [
+                            {"uid": "s0", "kind": "start", "config": {"project": "V129_FX_MULTI", "station": "MB", "dut_count": 1}},
+                            {"uid": "s1", "kind": "isn", "config": {"enable_scan": True, "isn_len": 6, "isn_pattern": "[0-9A-Z]"}},
+                            {"uid": "s2", "kind": "fixture", "config": {
+                                "fixture_type": "pneumatic",
+                                "fx_alias": "FixtureUART",
+                                "ini_var": "PCUART_fixture_1",
+                                "com_port": "COM9",
+                                "baud_rate": "9600",
+                                "char_mode": "ascii",
+                                "fx_cmds": [
+                                    {"cmd": "in\\r\\n", "reply": "@in pass", "fmt": "ASCII", "delay_ms": "500"},
+                                    {"cmd": "A DN\\r\\n", "reply": "@A DN", "fmt": "ASCII", "delay_ms": "1200"},
+                                ],
+                                "auto_release": True,
+                                "auto_release_cmd": "out\\r\\n",
+                                "auto_release_reply": "@out pass",
+                                "title": "Fixture Clamp"
+                            }},
+                            {"uid": "s3", "kind": "teardown", "config": {"teardown_mode": "97_only"}},
+                            {"uid": "s4", "kind": "end", "config": {}},
+                        ],
+                    })
+                    v129_ws = _parse_v50(v129_res["excel_path"])
+                    v129_st = v129_ws.get("stations", {}).get("MB") or []
+                    v129_ar = v129_res.get("audit_report") or {}
+                    check(any(':Connect,"FixtureUART"' in str(r.get("Send") or "") for r in v129_st)
+                          and any('FixtureUART@in\\r\\n' in str(r.get("Send") or "") and str(r.get("Reply") or "") == "@in pass" for r in v129_st)
+                          and any('FixtureUART@A DN\\r\\n' in str(r.get("Send") or "") and str(r.get("Reply") or "") == "@A DN" for r in v129_st)
+                          and any(':Delay,"500"' in str(r.get("Send") or "") for r in v129_st)
+                          and any(':Delay,"1200"' in str(r.get("Send") or "") for r in v129_st)
+                          and any('FixtureUART@out\\r\\n' in str(r.get("Send") or "") and str(r.get("Reply") or "") == "@out pass" and str(r.get("ExecMode") or "") == "3" for r in v129_st)
+                          and any(':Disconnect,"FixtureUART"' in str(r.get("Send") or "") and str(r.get("ExecMode") or "") == "3" for r in v129_st)
+                          and v129_ar.get("error_count") == 0,
+                          "v0.8.129 治具雙段多指令 (in -> A DN) ＋ Phase 97 自動退蓋 (out + Disconnect) 實測 0 Error 通過",
+                          f"errs={v129_ar.get('errors')}")
+
+                    v129_hex_res = post_json("/api/generate_new_standalone", {
+                        "project_name": "V129_FX_HEX",
+                        "station_name": "MB",
+                        "dut_count": 1,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": 6, "isn_pattern": "[0-9A-Z]"},
+                        "builder_sequence": [
+                            {"uid": "s0", "kind": "start", "config": {"project": "V129_FX_HEX", "station": "MB", "dut_count": 1}},
+                            {"uid": "s1", "kind": "isn", "config": {"enable_scan": True, "isn_len": 6, "isn_pattern": "[0-9A-Z]"}},
+                            {"uid": "s2", "kind": "fixture", "config": {
+                                "fixture_type": "pneumatic",
+                                "fx_alias": "FUART",
+                                "com_port": "COM7",
+                                "baud_rate": "9600",
+                                "char_mode": "hex",
+                                "dynamic_com": True,
+                                "fx_cmds": [{"cmd": "01 02 03", "reply": "", "fmt": "Hex", "delay_ms": "800"}],
+                                "auto_release": False,
+                            }},
+                            {"uid": "s3", "kind": "teardown", "config": {"teardown_mode": "97_only"}},
+                            {"uid": "s4", "kind": "end", "config": {}},
+                        ],
+                    })
+                    v129_hex_ws = _parse_v50(v129_hex_res["excel_path"])
+                    v129_hex_st = v129_hex_ws.get("stations", {}).get("MB") or []
+                    v129_hex_ar = v129_hex_res.get("audit_report") or {}
+                    check(any(':AddAttribute,"FUART","CharMode","Hex"' in str(r.get("Send") or "") for r in v129_hex_st)
+                          and any(':AddAttribute,"FUART","COM","*(comport)"' in str(r.get("Send") or "") for r in v129_hex_st)
+                          and any(':Parameter,"FUART"' in str(r.get("Send") or "") for r in v129_hex_st)
+                          and any('FUART@01 02 03' in str(r.get("Send") or "") for r in v129_hex_st)
+                          and v129_hex_ar.get("error_count") == 0,
+                          "v0.8.129 治具 Hex CharMode 與動態 COM (:AddAttribute + :Parameter) 實測 0 Error 通過",
+                          f"errs={v129_hex_ar.get('errors')}")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

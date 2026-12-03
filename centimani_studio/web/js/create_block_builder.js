@@ -502,8 +502,23 @@
         return { sku_wizard: null };
       case 'fixture':
         return Object.assign({}, base, {
-          fixture_type: 'none', fx_preset: 'uartf_g', fx_alias: 'UARTF', com_port: 'COM8',
-          baud_rate: '9600', fx_cmd: 'G\\r\\n', fx_reply: '', delay_ms: '3000', title: 'Fixture Down'
+          fixture_type: 'none',
+          fx_preset: 'uartf_g',
+          fx_alias: 'UARTF',
+          ini_var: 'PCUART_fixture_1',
+          com_port: 'COM8',
+          baud_rate: '9600',
+          char_mode: 'ascii',
+          skip_connect: false,
+          dynamic_com: false,
+          fx_cmd: 'G\\r\\n',
+          fx_reply: '',
+          delay_ms: '3000',
+          fx_cmds: [{ cmd: 'G\\r\\n', reply: '', fmt: 'ASCII', delay_ms: '3000' }],
+          auto_release: true,
+          auto_release_cmd: 'F\\r\\n',
+          auto_release_reply: '',
+          title: 'Fixture Down'
         });
       case 'acoustic_rst':
         return Object.assign({}, base, {
@@ -616,6 +631,9 @@
     qaShowAdv: false,
     chkRouteTechOpen: false,
     commMoreProtoOpen: false,
+    fxDetailOpen: false,
+    livePreviewOpen: false,
+    iniPreviewOpen: false,
     stripExpandGroups: false,
     sfisProfilesLoaded: false,
     fullscreen: false,
@@ -883,6 +901,19 @@
         .bb-tech-details summary:hover .bb-tech-arrow { background:#E0F2FE; border-color:#38BDF8; color:#0369A1; }
         .bb-tech-details[open] .bb-tech-arrow-closed { display:none; }
         .bb-tech-details:not([open]) .bb-tech-arrow-open { display:none; }
+        .bb-acc-c { border:1.5px solid #CBD5E1; border-left:4px solid #64748B; border-radius:8px; background:#FFFFFF; overflow:hidden; transition:border-color 0.14s ease, box-shadow 0.14s ease; }
+        .bb-acc-c.accent-blue { border-color:#93C5FD; border-left-color:#2563EB; }
+        .bb-acc-c.accent-sky { border-color:#BAE6FD; border-left-color:#0EA5E9; background:#F8FAFC; }
+        .bb-acc-c.accent-slate { border-color:#CBD5E1; border-left-color:#64748B; background:#F8FAFC; }
+        .bb-acc-c-hdr { width:100%; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; border:none; background:transparent; text-align:left; font-family:inherit; transition:background 0.13s ease; }
+        .bb-acc-c-hdr:hover { background:#E0F2FE !important; }
+        .bb-acc-c.is-open .bb-acc-c-hdr { border-bottom:1.5px solid #DBEAFE; background:#EFF6FF; }
+        .bb-acc-c-chev { display:inline-flex; align-items:center; justify-content:center; min-width:36px; padding:2px 9px; border-radius:999px; font-family:Consolas, monospace; font-size:0.92rem; font-weight:900; border:1.5px solid #94A3B8; background:#FFFFFF; color:#1E293B; flex-shrink:0; transition:all 0.13s ease; }
+        .bb-acc-c-hdr:hover .bb-acc-c-chev { background:#BAE6FD; border-color:#0284C7; color:#0C4A6E; }
+        .bb-acc-c.is-open .bb-acc-c-chev { background:#2563EB; border-color:#1D4ED8; color:#FFFFFF; }
+        .bb-acc-c-body { padding:10px 12px; background:#FFFFFF; }
+        .bb-fx-cmd-row { display:grid; grid-template-columns:36px 1.25fr 1fr 88px 92px auto; gap:8px; align-items:center; background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:7px 9px; }
+        @media (max-width: 900px) { .bb-fx-cmd-row { grid-template-columns:1fr 1fr; } }
         #createBlockBuilderRoot { font-size:var(--app-font-size, 15px); }
         #createBlockBuilderRoot label, #createBlockBuilderRoot input, #createBlockBuilderRoot select, #createBlockBuilderRoot textarea, #createBlockBuilderRoot .bb-chk-step-body { font-size:1rem; }
         #createBlockBuilderRoot code, #createBlockBuilderRoot .mono { font-size:0.98em; }
@@ -2124,8 +2155,13 @@
         if (c.fixture_type === 'pneumatic') {
           const fxAl = c.fx_alias || 'UARTF';
           const fxBr = c.baud_rate || '9600';
-          out.push(`Global.ini [Settings]: PCUART_fixture_1=${c.com_port || 'COM8'}`);
-          out.push(`DUTs Sheet: "Uart","${fxAl}","*$(PCUART_fixture_1),${fxBr},8,One..."`);
+          const iv = c.ini_var || 'PCUART_fixture_1';
+          const cm = String(c.char_mode || 'ascii').toLowerCase();
+          out.push(`Global.ini [Settings]: ${iv}=${c.com_port || 'COM8'}`);
+          out.push(`DUTs Sheet: "Uart","${fxAl}","*$(${iv}),${fxBr},8,One..."`);
+          if (cm === 'hex' || cm === 'mix') out.push(`Station Sheet: :AddAttribute,"${fxAl}","CharMode","${cm === 'hex' ? 'Hex' : 'Mix'}"`);
+          if (c.dynamic_com) out.push(`Station Sheet: :AddAttribute,"${fxAl}","COM","*(comport)" + :Parameter`);
+          if (c.auto_release) out.push(`Phase 97 收尾: ${fxAl}@${c.auto_release_cmd || 'F\\r\\n'} ＋ :Disconnect,"${fxAl}"`);
         } else if (c.fixture_type === 'ipower') {
           out.push('Instrument / Switch: 掛載 IPOWER2401');
         } else {
@@ -2153,17 +2189,56 @@
     return out;
   }
 
+  function _bbRenderStyleCAccordion(stateKey, titleHtml, summaryHtml, bodyHtml, opts) {
+    const o = opts || {};
+    const isOpen = !!BB_STATE[stateKey];
+    const cls = o.accentClass || 'accent-slate';
+    const chev = isOpen ? '&lt;&lt;' : '&gt;&gt;';
+    const tip = isOpen ? '點擊收合內容' : '點擊展開檢視明細';
+    return `
+      <div class="bb-acc-c ${cls} ${isOpen ? 'is-open' : ''}" style="${o.style || ''}">
+        <button type="button" class="bb-acc-c-hdr" onclick="bbToggleAcc('${stateKey}')" title="${tip}">
+          <span style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; flex:1;">
+            ${titleHtml}
+            ${(!isOpen && summaryHtml) ? `<span class="mono" style="font-size:0.86rem; color:#475569; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${summaryHtml}</span>` : ''}
+          </span>
+          <span class="bb-acc-c-chev" aria-label="${isOpen ? '收合' : '展開'}">${chev}</span>
+        </button>
+        ${isOpen ? `<div class="bb-acc-c-body">${bodyHtml}</div>` : ''}
+      </div>
+    `;
+  }
+
+  window.bbToggleAcc = function (stateKey) {
+    if (!stateKey) return;
+    BB_STATE[stateKey] = !BB_STATE[stateKey];
+    bbRender();
+  };
+
+  function _bbEnsureFxCmds(c) {
+    if (Array.isArray(c.fx_cmds) && c.fx_cmds.length > 0) return c.fx_cmds;
+    const cmd0 = (c.fx_cmd != null && String(c.fx_cmd) !== '') ? String(c.fx_cmd) : 'G\\r\\n';
+    const rep0 = String(c.fx_reply != null ? c.fx_reply : '');
+    const fmt0 = String(c.char_mode || 'ascii').toLowerCase() === 'hex' ? 'Hex' : 'ASCII';
+    const del0 = String(c.delay_ms != null && c.delay_ms !== '' ? c.delay_ms : '3000');
+    c.fx_cmds = [{ cmd: cmd0, reply: rep0, fmt: fmt0, delay_ms: del0 }];
+    return c.fx_cmds;
+  }
+
   function _renderLinkedIniBadge(item) {
     const lines = _computeLinkedIniItems(item);
     if (!lines.length) return '';
-    return `
-      <div style="margin-top:12px; background:#F8FAFC; border:1px solid #CBD5E1; border-left:4px solid #0EA5E9; border-radius:7px; padding:8px 12px;">
-        <div style="font-size:0.98rem; font-weight:900; color:#0369A1; margin-bottom:4px;">🔗 此積木連動的 INI / 工作表預覽：</div>
-        <div style="display:flex; flex-direction:column; gap:3px;">
-          ${lines.map(ln => `<div class="mono" style="font-size:0.98rem; color:#334155;">• ${_esc(ln)}</div>`).join('')}
-        </div>
+    const titleHtml = `<span style="font-size:0.95rem; font-weight:900; color:#0369A1;">🔗 此積木連動的 INI / 工作表預覽（共 ${lines.length} 項）</span>`;
+    const summaryHtml = _esc(lines[0].slice(0, 62)) + (lines[0].length > 62 || lines.length > 1 ? ' …' : '');
+    const bodyHtml = `
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        ${lines.map(ln => `<div class="mono" style="font-size:0.94rem; color:#334155;">• ${_esc(ln)}</div>`).join('')}
       </div>
     `;
+    return _bbRenderStyleCAccordion('iniPreviewOpen', titleHtml, summaryHtml, bodyHtml, {
+      accentClass: 'accent-sky',
+      style: 'margin-top:12px;'
+    });
   }
 
   function _buildPreviewTitleStr(baseTitle, runMode, retry) {
@@ -2224,13 +2299,55 @@
         out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'BRME027' });
       } else if (ft === 'pneumatic') {
         const fxAl = String(c.fx_alias || 'UARTF').trim() || 'UARTF';
-        const rawCmd = (c.fx_cmd == null) ? 'G\\r\\n' : (String(c.fx_cmd).trim() || 'G\\r\\n');
-        const sendCmd = rawCmd.includes('@') ? rawCmd : `${fxAl}@${rawCmd}`;
-        const fxRep = String(c.fx_reply == null ? '' : c.fx_reply).trim();
         const fxTtl = String(c.title || 'Fixture Down').trim() || 'Fixture Down';
-        out.push({ titleBase: fxTtl, defRm: '0', defRt: '3', send: `:Connect,"${fxAl}"`, reply: '0', ref: '', val: '', em: c.exec_mode || '1', tid: c.test_id || 'OTFX082' });
-        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: sendCmd, reply: fxRep, ref: '', val: '', em: c.exec_mode || '1', tid: c.test_id || 'OTFX157' });
-        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Delay,"${dMs}"`, reply: '0', ref: '', val: '', em: c.exec_mode || '1', tid: '' });
+        const cmRaw = String(c.char_mode || 'ascii').toLowerCase();
+        const cmds = _bbEnsureFxCmds(c);
+        const startEm = c.exec_mode || '1';
+        let firstAssigned = false;
+        const pushFxRow = (rowObj) => {
+          if (!firstAssigned) {
+            firstAssigned = true;
+            out.push(Object.assign({ titleBase: fxTtl, defRm: '0', defRt: '3', ref: '', val: '' }, rowObj));
+          } else {
+            out.push(Object.assign({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', ref: '', val: '' }, rowObj));
+          }
+        };
+        if (c.dynamic_com) {
+          pushFxRow({ send: `:AddAttribute,"${fxAl}","COM","*(comport)"`, reply: '0', em: startEm, tid: 'OTFX082' });
+          pushFxRow({ send: `:Parameter,"${fxAl}"`, reply: '*(comport)', em: startEm, tid: 'OTFX082' });
+        }
+        if (!c.skip_connect) {
+          pushFxRow({ send: `:Connect,"${fxAl}"`, reply: '0', em: startEm, tid: c.test_id || 'OTFX082' });
+        }
+        let curFmt = (cmRaw === 'hex') ? 'Hex' : ((cmRaw === 'mix') ? 'Mix' : 'ASCII');
+        if (cmRaw === 'hex' || cmRaw === 'mix') {
+          pushFxRow({ send: `:AddAttribute,"${fxAl}","CharMode","${curFmt}"`, reply: '0', em: startEm, tid: 'OTFX082' });
+        }
+        cmds.forEach((row) => {
+          const rCmd = String(row && row.cmd != null ? row.cmd : '').trim() || (cmds.length === 1 ? 'G\\r\\n' : '');
+          if (!rCmd) return;
+          const rFmt = String(row && row.fmt || 'ASCII').toUpperCase() === 'HEX' ? 'Hex' : 'ASCII';
+          if (rFmt === 'Hex' && curFmt === 'ASCII') {
+            curFmt = 'Hex';
+            pushFxRow({ send: `:AddAttribute,"${fxAl}","CharMode","Hex"`, reply: '0', em: startEm, tid: 'OTFX082' });
+          } else if (rFmt === 'ASCII' && curFmt === 'Hex' && cmRaw !== 'hex') {
+            curFmt = 'ASCII';
+            pushFxRow({ send: `:AddAttribute,"${fxAl}","CharMode","ASCII"`, reply: '0', em: startEm, tid: 'OTFX082' });
+          }
+          const sendCmd = rCmd.includes('@') ? rCmd : `${fxAl}@${rCmd}`;
+          const rRep = String(row && row.reply != null ? row.reply : '').trim();
+          pushFxRow({ send: sendCmd, reply: rRep, em: startEm, tid: c.test_id || 'OTFX157' });
+          const rDelN = Number(row && row.delay_ms != null ? row.delay_ms : 0);
+          if (Number.isFinite(rDelN) && rDelN > 0) {
+            pushFxRow({ send: `:Delay,"${Math.round(rDelN)}"`, reply: '0', em: startEm, tid: '' });
+          }
+        });
+        if (c.auto_release) {
+          const relRaw = String(c.auto_release_cmd || 'F\\r\\n').trim() || 'F\\r\\n';
+          const relSend = relRaw.includes('@') ? relRaw : `${fxAl}@${relRaw}`;
+          out.push({ titleBase: '', hideTitle: true, overridePhase: '97 (清理)', defRm: '0', defRt: '', send: relSend, reply: String(c.auto_release_reply || '').trim(), ref: '', val: '', em: '3', tid: 'OTFX157' });
+          out.push({ titleBase: '', hideTitle: true, overridePhase: '97', defRm: '0', defRt: '', send: `:Disconnect,"${fxAl}"`, reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+        }
       }
     } else if (it.kind === 'delay') {
       out.push({ titleBase: 'Delay', defRm: '0', defRt: '', send: `:Delay,"${c.ms || '2000'}"`, reply: '0', ref: '', val: '', em: c.exec_mode || '0', tid: c.test_id || 'B7PL025' });
@@ -2266,7 +2383,7 @@
         subRows.forEach(sr => {
           const isFirstOverall = (rows.length === 0);
           rows.push(Object.assign({}, sr, {
-            phaseCell: isFirstOverall ? grpPhase : '""',
+            phaseCell: sr.overridePhase || (isFirstOverall ? grpPhase : '""'),
             titleCell: isFirstOverall ? grpTitle : '""',
             isCurrentSub: (ci === entry.subIdx)
           }));
@@ -2281,51 +2398,53 @@
         const rm = (c.title_run_mode != null && c.title_run_mode !== '') ? c.title_run_mode : sr.defRm;
         const rt = (c.title_retry != null && c.title_retry !== '') ? c.title_retry : sr.defRt;
         rows.push(Object.assign({}, sr, {
-          phaseCell: si === 0 ? phDisp : '""',
+          phaseCell: sr.overridePhase || (si === 0 ? phDisp : '""'),
           titleCell: (si === 0 && !sr.hideTitle) ? _buildPreviewTitleStr(sr.titleBase, rm, rt) : '""',
           isCurrentSub: true
         }));
       });
     }
 
-    return `
-      <div style="margin-top:12px; background:#FFFFFF; border:1.5px solid #93C5FD; border-left:4px solid #2563EB; border-radius:8px; padding:8px 12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
-          <span style="font-size:0.92rem; font-weight:900; color:#1E3A8A;">📄 即時 Excel 腳本列預覽（Station Sheet 寫入格式，修改欄位即時連動）</span>
-          <span style="font-size:0.84rem; color:#475569; font-weight:700;">共 ${rows.length} 列${parentGrp ? ' · 藍底為目前編輯子步驟' : ''}</span>
-        </div>
-        <div style="overflow-x:auto;">
-          <table class="mono" style="width:100%; border-collapse:collapse; font-size:0.86rem; background:#F8FAFC;">
-            <thead>
-              <tr style="background:#1E293B; color:#FFFFFF; text-align:left;">
-                <th style="padding:5px 8px; border:1px solid #334155;">Phase</th>
-                <th style="padding:5px 8px; border:1px solid #334155;">Title</th>
-                <th style="padding:5px 8px; border:1px solid #334155;">Send</th>
-                <th style="padding:5px 8px; border:1px solid #334155;">Reply</th>
-                <th style="padding:5px 8px; border:1px solid #334155;">Ref</th>
-                <th style="padding:5px 8px; border:1px solid #334155;">Validation</th>
-                <th style="padding:5px 8px; border:1px solid #334155;">ExecMode</th>
-                <th style="padding:5px 8px; border:1px solid #334155;">TestID</th>
+    const firstSend = (rows[0] && rows[0].send) ? String(rows[0].send) : '';
+    const titleHtml = `<span style="font-size:0.94rem; font-weight:900; color:#1E3A8A;">📄 即時 Excel 腳本列預覽（共 ${rows.length} 列${parentGrp ? ' · 藍底為目前編輯子步驟' : ''}）</span>`;
+    const summaryHtml = firstSend ? `${_esc(firstSend)}${rows.length > 1 ? ` … 共 ${rows.length} 列` : ''}` : `共 ${rows.length} 列`;
+    const tableHtml = `
+      <div style="font-size:0.84rem; color:#475569; font-weight:700; margin-bottom:6px;">Station Sheet 寫入格式（修改欄位即時連動）</div>
+      <div style="overflow-x:auto;">
+        <table class="mono" style="width:100%; border-collapse:collapse; font-size:0.86rem; background:#F8FAFC;">
+          <thead>
+            <tr style="background:#1E293B; color:#FFFFFF; text-align:left;">
+              <th style="padding:5px 8px; border:1px solid #334155;">Phase</th>
+              <th style="padding:5px 8px; border:1px solid #334155;">Title</th>
+              <th style="padding:5px 8px; border:1px solid #334155;">Send</th>
+              <th style="padding:5px 8px; border:1px solid #334155;">Reply</th>
+              <th style="padding:5px 8px; border:1px solid #334155;">Ref</th>
+              <th style="padding:5px 8px; border:1px solid #334155;">Validation</th>
+              <th style="padding:5px 8px; border:1px solid #334155;">ExecMode</th>
+              <th style="padding:5px 8px; border:1px solid #334155;">TestID</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr style="background:${(parentGrp && r.isCurrentSub) ? '#EFF6FF' : (r.overridePhase ? '#FFFBEB' : '#FFFFFF')}; color:#0F172A;">
+                <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; font-weight:800; color:#1D4ED8;">${_esc(r.phaseCell)}</td>
+                <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; font-weight:700;">${_esc(r.titleCell)}</td>
+                <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; color:#0F172A;">${_esc(r.send)}</td>
+                <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; color:#475569;">${_esc(r.reply || '""')}</td>
+                <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; color:#B45309; font-weight:700;">${_esc(r.ref || '""')}</td>
+                <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; color:#0369A1;">${_esc(r.val || '""')}</td>
+                <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; text-align:center;">${_esc(r.em)}</td>
+                <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; text-align:center;">${_esc(r.tid)}</td>
               </tr>
-            </thead>
-            <tbody>
-              ${rows.map(r => `
-                <tr style="background:${(parentGrp && r.isCurrentSub) ? '#EFF6FF' : '#FFFFFF'}; color:#0F172A;">
-                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; font-weight:800; color:#1D4ED8;">${_esc(r.phaseCell)}</td>
-                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; font-weight:700;">${_esc(r.titleCell)}</td>
-                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; color:#0F172A;">${_esc(r.send)}</td>
-                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; color:#475569;">${_esc(r.reply || '""')}</td>
-                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; color:#B45309; font-weight:700;">${_esc(r.ref || '""')}</td>
-                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; color:#0369A1;">${_esc(r.val || '""')}</td>
-                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; text-align:center;">${_esc(r.em)}</td>
-                  <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; text-align:center;">${_esc(r.tid)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
+            `).join('')}
+          </tbody>
+        </table>
       </div>
     `;
+    return _bbRenderStyleCAccordion('livePreviewOpen', titleHtml, summaryHtml, tableHtml, {
+      accentClass: 'accent-blue',
+      style: 'margin-top:12px;'
+    });
   }
 
   window.bbSelectFixturePreset = function (idx, pid) {
@@ -2333,21 +2452,107 @@
     if (!it) return;
     it.config = it.config || {};
     it.config.fx_preset = pid;
+    it.config.fixture_type = 'pneumatic';
     if (pid === 'uartf_g') {
-      Object.assign(it.config, { fixture_type: 'pneumatic', fx_alias: 'UARTF', baud_rate: '9600', fx_cmd: 'G\\r\\n', fx_reply: '', delay_ms: '3000', title: 'Fixture Down' });
+      Object.assign(it.config, {
+        fx_alias: 'UARTF', ini_var: 'PCUART_fixture_1', baud_rate: '9600', char_mode: 'ascii',
+        skip_connect: false, dynamic_com: false,
+        fx_cmd: 'G\\r\\n', fx_reply: '', delay_ms: '3000',
+        fx_cmds: [{ cmd: 'G\\r\\n', reply: '', fmt: 'ASCII', delay_ms: '3000' }],
+        auto_release: true, auto_release_cmd: 'F\\r\\n', auto_release_reply: '',
+        title: 'Fixture Down'
+      });
+    } else if (pid === 'fixtureuart_2step') {
+      Object.assign(it.config, {
+        fx_alias: 'FixtureUART', ini_var: 'PCUART_fixture_1', baud_rate: '9600', char_mode: 'ascii',
+        skip_connect: false, dynamic_com: false,
+        fx_cmd: 'in\\r\\n', fx_reply: '@in pass', delay_ms: '500',
+        fx_cmds: [
+          { cmd: 'in\\r\\n', reply: '@in pass', fmt: 'ASCII', delay_ms: '500' },
+          { cmd: 'A DN\\r\\n', reply: '@A DN', fmt: 'ASCII', delay_ms: '2000' }
+        ],
+        auto_release: true, auto_release_cmd: 'out\\r\\n', auto_release_reply: '@out pass',
+        title: 'Fixture Clamp'
+      });
     } else if (pid === 'fuart_in') {
-      Object.assign(it.config, { fixture_type: 'pneumatic', fx_alias: 'FUART', baud_rate: '9600', fx_cmd: 'Fixture_in\\r\\n', fx_reply: '@Fixture_in_ok', delay_ms: '2000', title: 'Fixture Down' });
+      Object.assign(it.config, {
+        fx_alias: 'FUART', ini_var: 'PCUART_fixture_1', baud_rate: '9600', char_mode: 'ascii',
+        skip_connect: false, dynamic_com: false,
+        fx_cmd: 'Fixture_in\\r\\n', fx_reply: '@Fixture_in_ok', delay_ms: '2000',
+        fx_cmds: [{ cmd: 'Fixture_in\\r\\n', reply: '@Fixture_in_ok', fmt: 'ASCII', delay_ms: '2000' }],
+        auto_release: true, auto_release_cmd: 'Fixture_out\\r\\n', auto_release_reply: '@Fixture_out_ok',
+        title: 'Fixture Down'
+      });
+    } else if (pid === 'fuart_hex') {
+      Object.assign(it.config, {
+        fx_alias: 'FUART', ini_var: 'PCUART_fixture_1', baud_rate: '9600', char_mode: 'hex',
+        skip_connect: false, dynamic_com: false,
+        fx_cmd: '01 02 03', fx_reply: '', delay_ms: '1000',
+        fx_cmds: [{ cmd: '01 02 03', reply: '', fmt: 'Hex', delay_ms: '1000' }],
+        auto_release: true, auto_release_cmd: '01 02 00', auto_release_reply: '',
+        title: 'Hex Fixture Cmd'
+      });
     }
     it.configured = true;
     bbRender();
   };
 
+  window.bbFxAddCmd = function (idx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const cmds = _bbEnsureFxCmds(it.config);
+    const defFmt = String(it.config.char_mode || 'ascii').toLowerCase() === 'hex' ? 'Hex' : 'ASCII';
+    cmds.push({ cmd: '', reply: '', fmt: defFmt, delay_ms: '500' });
+    it.config.fx_preset = 'custom';
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbFxDelCmd = function (idx, ridx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config) return;
+    const cmds = _bbEnsureFxCmds(it.config);
+    if (cmds.length <= 1) return;
+    cmds.splice(ridx, 1);
+    const first = cmds[0];
+    it.config.fx_cmd = first.cmd;
+    it.config.fx_reply = first.reply;
+    it.config.delay_ms = first.delay_ms;
+    it.config.fx_preset = 'custom';
+    bbRender();
+  };
+
+  window.bbFxUpdateCmd = function (idx, ridx, key, val, rerender) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const cmds = _bbEnsureFxCmds(it.config);
+    if (!cmds[ridx]) return;
+    cmds[ridx][key] = val;
+    if (ridx === 0) {
+      if (key === 'cmd') it.config.fx_cmd = val;
+      if (key === 'reply') it.config.fx_reply = val;
+      if (key === 'delay_ms') it.config.delay_ms = val;
+    }
+    if (key !== 'delay_ms') it.config.fx_preset = 'custom';
+    it.configured = true;
+    if (rerender) {
+      bbRender();
+    } else {
+      window.bbRefreshLiveScriptPreview(idx);
+    }
+  };
+
   window.bbRefreshLiveScriptPreview = function (idx) {
-    const box = document.getElementById('bbLiveScriptPreviewBox');
-    if (!box) return;
     const ent = _resolveNavEntry(idx);
     if (!ent) return;
-    box.innerHTML = _renderLiveScriptPreviewHtml(ent, idx);
+    const box = document.getElementById('bbLiveScriptPreviewBox');
+    if (box) box.innerHTML = _renderLiveScriptPreviewHtml(ent, idx);
+    const iniBox = document.getElementById('bbLinkedIniBadgeBox');
+    if (iniBox && ent.item && ent.item.kind !== 'sfis_route') {
+      iniBox.innerHTML = _renderLinkedIniBadge(ent.item, idx);
+    }
   };
 
   window.bbAutoInferExtract = function (idx) {
@@ -4840,64 +5045,130 @@
       case 'fixture': {
         const fxPreset = String(c.fx_preset || 'uartf_g');
         const fxAlias = String(c.fx_alias || 'UARTF').trim() || 'UARTF';
-        const fxCmdVal = (c.fx_cmd != null) ? String(c.fx_cmd) : 'G\\r\\n';
-        const fullFxCmd = fxCmdVal.includes('@') ? fxCmdVal : `${fxAlias}@${fxCmdVal || 'G\\r\\n'}`;
+        const iniVar = String(c.ini_var || 'PCUART_fixture_1').trim() || 'PCUART_fixture_1';
+        const baudRate = String(c.baud_rate || '9600').trim() || '9600';
+        const charMode = String(c.char_mode || 'ascii').toLowerCase();
+        const fxCmds = _bbEnsureFxCmds(c);
+        const charLbl = charMode === 'hex' ? 'Hex' : (charMode === 'mix' ? 'Mix' : 'ASCII');
+        const connLbl = c.skip_connect ? '略過 :Connect' : '開局 :Connect';
+        const detailSummary = `INI:${iniVar} · ${baudRate} bps · ${charLbl} · ${connLbl}${c.dynamic_com ? ' · 動態COM' : ''}`;
+        const detailBody = `
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end; margin-bottom:9px;">
+            <label style="font-weight:800;">INI 變數名稱 (Global.ini)
+              <input value="${_esc(iniVar)}" oninput="bbUpdateField(${idx},'ini_var',this.value); bbRefreshLiveScriptPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+            </label>
+            <label style="font-weight:800;">波特率 (BaudRate)
+              <select onchange="bbUpdateField(${idx},'baud_rate',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                ${['9600', '19200', '38400', '115200'].map(br => `<option value="${br}" ${baudRate === br ? 'selected' : ''}>${br}</option>`).join('')}
+              </select>
+            </label>
+            <label style="font-weight:800;">傳輸格式 (CharMode)
+              <select onchange="bbUpdateField(${idx},'char_mode',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                <option value="ascii" ${charMode === 'ascii' ? 'selected' : ''}>ASCII（文字＋\\r\\n，預設）</option>
+                <option value="hex" ${charMode === 'hex' ? 'selected' : ''}>Hex（16 進位 Byte）</option>
+                <option value="mix" ${charMode === 'mix' ? 'selected' : ''}>Mix（混合傳送）</option>
+              </select>
+            </label>
+          </div>
+          <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+            <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; cursor:pointer;">
+              <input type="checkbox" ${!c.skip_connect ? 'checked' : ''} onchange="bbUpdateField(${idx},'skip_connect',!this.checked,true)">
+              <span>開局建立 <code class="mono">:Connect,"${_esc(fxAlias)}"</code></span>
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; cursor:pointer;">
+              <input type="checkbox" ${c.dynamic_com ? 'checked' : ''} onchange="bbUpdateField(${idx},'dynamic_com',this.checked,true)">
+              <span>動態抓 COM（<code class="mono">:AddAttribute + :Parameter</code>）</span>
+            </label>
+          </div>
+          <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:6px; padding:7px 10px; font-size:0.92rem; color:#1E3A8A; line-height:1.45;">
+            📚 <b>知識庫治具指引：</b>若 4 槽一拖多共板共用單一治具控制器（避免 COM Port 搶佔），請改用左側進階區「<b>🔗 同步</b>」（<code class="mono">DevUart Sub=1 + FinalGo</code>）。
+          </div>
+        `;
         return `
           <div class="bb-step-stack">
-            ${_bbStepBox('STEP 1', '選擇治具控制類型', `
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            ${_bbStepBox('STEP 1', '治具控制類型與常用連線（常見參數已展開，細項可點 >> 展開）', `
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:${c.fixture_type === 'pneumatic' ? '10px' : '0'};">
                 ${[
-                  ['none', '🚫 此站沒有治具（略過不產生治具步驟）'],
-                  ['pneumatic', '🤖 氣動治具 COM Port (UARTF / 自訂指令)'],
-                  ['ipower', '🔌 iPower 電源控制上電']
+                  ['pneumatic', '🤖 串口治具 (UART)'],
+                  ['ipower', '🔌 iPower 電源控制'],
+                  ['none', '🚫 此站沒有治具']
                 ].map(([m, lbl]) => `
                   <label class="bb-opt-pill ${c.fixture_type === m ? 'active' : ''}">
                     <input type="radio" name="bbFx_${idx}" ${c.fixture_type === m ? 'checked' : ''} onchange="bbUpdateField(${idx},'fixture_type','${m}',true)"> ${lbl}
                   </label>
                 `).join('')}
               </div>
-            `)}
-            ${c.fixture_type !== 'none' ? _bbStepBox('STEP 2', c.fixture_type === 'pneumatic' ? '治具埠號、下壓指令與穩定時間' : 'iPower 上電斷放穩定時間', `
               ${c.fixture_type === 'pneumatic' ? `
-                <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
-                  <span style="font-weight:800; color:#475569;">常用治具指令：</span>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                  <span style="font-weight:800; color:#475569;">Peter 實戰範本：</span>
                   ${[
-                    ['uartf_g', '標準氣動下壓 (UARTF@G\\r\\n)'],
-                    ['fuart_in', '進料回傳確認 (FUART@Fixture_in\\r\\n)'],
-                    ['custom', '自訂指令']
+                    ['uartf_g', '標準下壓 (UARTF@G)'],
+                    ['fixtureuart_2step', '雙段閉鎖 (in → A DN)'],
+                    ['fuart_in', '進料確認 (FUART)'],
+                    ['fuart_hex', 'Hex 模式'],
+                    ['custom', '自訂']
                   ].map(([pid, plbl]) => `
-                    <button type="button" onclick="bbSelectFixturePreset(${idx},'${pid}')" class="bb-opt-pill ${fxPreset === pid ? 'active' : ''}" style="padding:5px 11px;">${plbl}</button>
+                    <button type="button" onclick="bbSelectFixturePreset(${idx},'${pid}')" class="bb-opt-pill ${fxPreset === pid ? 'active' : ''}" style="padding:4px 10px; font-size:0.92rem;">${plbl}</button>
                   `).join('')}
                 </div>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end;">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px; align-items:end; margin-bottom:10px;">
                   <label style="font-weight:800;">通道別名 (DUTs Name)
                     <input value="${_esc(fxAlias)}" oninput="bbUpdateField(${idx},'fx_alias',this.value); bbRefreshLiveScriptPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
-                  <label style="font-weight:800;">治具 COM Port (PCUART_fixture_1)
+                  <label style="font-weight:800;">本機 COM Port (<code class="mono">${_esc(iniVar)}</code>)
                     <input value="${_esc(c.com_port || 'COM8')}" oninput="bbUpdateField(${idx},'com_port',this.value); bbRefreshLiveScriptPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
-                  <label style="font-weight:800;">鮑率 (Baud Rate)
-                    <select onchange="bbUpdateField(${idx},'baud_rate',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
-                      ${['9600', '38400', '115200'].map(br => `<option value="${br}" ${(c.baud_rate || '9600') === br ? 'selected' : ''}>${br}</option>`).join('')}
-                    </select>
-                  </label>
-                  <label style="font-weight:800;">下壓／觸發指令 (Send)
-                    <input value="${_esc(fxCmdVal)}" placeholder="例：G\\r\\n 或 Fixture_in\\r\\n" oninput="bbUpdateField(${idx},'fx_cmd',this.value); bbUpdateField(${idx},'fx_preset','custom',false); bbRefreshLiveScriptPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                  </label>
-                  <label style="font-weight:800;">期望回覆 (Reply，可留空)
-                    <input value="${_esc(c.fx_reply || '')}" placeholder="例：@OK 或 @Fixture_in_ok" oninput="bbUpdateField(${idx},'fx_reply',this.value); bbRefreshLiveScriptPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                  </label>
-                  <label style="font-weight:800;">動作後等待 (ms)
-                    <div style="display:flex; align-items:center; gap:7px; margin-top:4px;">
-                      <input type="number" value="${_esc(c.delay_ms || '3000')}" oninput="bbUpdateField(${idx},'delay_ms',this.value,true)" class="mono" style="width:110px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
-                      <span style="font-weight:800; color:#15803D; white-space:nowrap;">(${_esc(_formatMsReadable(c.delay_ms || '3000'))})</span>
-                    </div>
+                  <label style="font-weight:800;">測項標題 (Title)
+                    <input value="${_esc(c.title || 'Fixture Down')}" oninput="bbUpdateField(${idx},'title',this.value); bbRefreshLiveScriptPreview(${idx});" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
                 </div>
-                <div style="margin-top:8px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:7px; padding:8px 11px; font-size:0.95rem; color:#1E3A8A; line-height:1.5;">
-                  📚 <b>知識庫治具指引：</b>
-                  實際送出 <code class="mono">${_esc(fullFxCmd)}</code> 壓下治具（Phase 97 清理區自動對應抬起 <code class="mono">UARTF@F\\r\\n</code>）。
-                  若為 <b>「一拖多共板共用同一個治具控制器 (DevUart Sub=1 + FinalGo)」</b>，請改用左側進階區「<b>🔗 同步</b>」積木避免 COM Port 搶佔。
+                ${_bbRenderStyleCAccordion('fxDetailOpen', '<span style="font-weight:900; color:#334155;">⚙️ 更多串口細項</span>', _esc(detailSummary), detailBody, { accentClass: 'accent-slate' })}
+              ` : ''}
+            `)}
+            ${c.fixture_type !== 'none' ? _bbStepBox('STEP 2', c.fixture_type === 'pneumatic' ? '指令與動作序列（多指令＋Phase 97 自動退蓋）' : 'iPower 上電斷放穩定時間', `
+              ${c.fixture_type === 'pneumatic' ? `
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:9px;">
+                  <span style="font-weight:800; color:#334155;">依序執行下壓／觸發指令 (Send) 與等待時間（同 Block 內順序執行）：</span>
+                  <button type="button" class="bb-red-pill-btn" onclick="bbFxAddCmd(${idx})">＋ 新增一道治具指令</button>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                  ${fxCmds.map((row, ridx) => `
+                    <div class="bb-fx-cmd-row">
+                      <span class="mono" style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; border-radius:6px; text-align:center; padding:4px 0; font-weight:900;">#${ridx + 1}</span>
+                      <label style="font-size:0.86rem; font-weight:800; color:#475569;">指令 Send（自動冠 <code class="mono">${_esc(fxAlias)}@</code>）
+                        <input value="${_esc(row.cmd || '')}" placeholder="例：G\\r\\n 或 Fixture_in\\r\\n" oninput="bbFxUpdateCmd(${idx},${ridx},'cmd',this.value,false)" class="mono" style="width:100%; margin-top:2px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                      </label>
+                      <label style="font-size:0.86rem; font-weight:800; color:#475569;">期望回覆 Reply（可留空）
+                        <input value="${_esc(row.reply || '')}" placeholder="例：@in pass 或 @OK" oninput="bbFxUpdateCmd(${idx},${ridx},'reply',this.value,false)" class="mono" style="width:100%; margin-top:2px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                      </label>
+                      <label style="font-size:0.86rem; font-weight:800; color:#475569;">格式
+                        <select onchange="bbFxUpdateCmd(${idx},${ridx},'fmt',this.value,true)" style="width:100%; margin-top:2px; padding:5px 6px; border:1.5px solid #94A3B8; border-radius:6px;">
+                          <option value="ASCII" ${(String(row.fmt || 'ASCII').toUpperCase() !== 'HEX') ? 'selected' : ''}>ASCII</option>
+                          <option value="Hex" ${(String(row.fmt || 'ASCII').toUpperCase() === 'HEX') ? 'selected' : ''}>Hex</option>
+                        </select>
+                      </label>
+                      <label style="font-size:0.86rem; font-weight:800; color:#475569;">等待 (ms)
+                        <input type="number" value="${_esc(row.delay_ms != null ? row.delay_ms : '0')}" oninput="bbFxUpdateCmd(${idx},${ridx},'delay_ms',this.value,false)" class="mono" style="width:100%; margin-top:2px; padding:5px 7px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                      </label>
+                      <button type="button" onclick="bbFxDelCmd(${idx},${ridx})" ${fxCmds.length <= 1 ? 'disabled' : ''} title="${fxCmds.length <= 1 ? '至少保留一道指令' : '刪除此道指令'}" style="padding:5px 9px; border-radius:6px; border:1.5px solid ${fxCmds.length <= 1 ? '#CBD5E1' : '#FCA5A5'}; background:${fxCmds.length <= 1 ? '#F1F5F9' : '#FEF2F2'}; color:${fxCmds.length <= 1 ? '#94A3B8' : '#DC2626'}; font-weight:900; cursor:${fxCmds.length <= 1 ? 'not-allowed' : 'pointer'}; align-self:end; margin-bottom:1px;">✕</button>
+                    </div>
+                  `).join('')}
+                </div>
+                <div style="margin-top:10px; background:#FFFFFF; border:1.5px solid #FCD34D; border-left:4px solid #F59E0B; border-radius:8px; padding:9px 12px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                  <label style="display:inline-flex; align-items:center; gap:6px; font-weight:900; color:#92400E; cursor:pointer;">
+                    <input type="checkbox" ${c.auto_release ? 'checked' : ''} onchange="bbUpdateField(${idx},'auto_release',this.checked,true)">
+                    <span>🔄 測試結束 (Phase 97) 自動送出退蓋指令＋<code class="mono">:Disconnect,"${_esc(fxAlias)}"</code></span>
+                  </label>
+                  ${c.auto_release ? `
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; flex:1; min-width:260px;">
+                      <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.9rem; font-weight:800; color:#78350F;">退蓋 Send：
+                        <input value="${_esc(c.auto_release_cmd || 'F\\r\\n')}" oninput="bbUpdateField(${idx},'auto_release_cmd',this.value); bbRefreshLiveScriptPreview(${idx});" class="mono" style="width:120px; padding:4px 8px; border:1.5px solid #F59E0B; border-radius:6px;">
+                      </label>
+                      <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.9rem; font-weight:800; color:#78350F;">期望 Reply：
+                        <input value="${_esc(c.auto_release_reply || '')}" placeholder="可留空或 @out pass" oninput="bbUpdateField(${idx},'auto_release_reply',this.value); bbRefreshLiveScriptPreview(${idx});" class="mono" style="width:140px; padding:4px 8px; border:1.5px solid #F59E0B; border-radius:6px;">
+                      </label>
+                    </div>
+                  ` : ''}
                 </div>
               ` : `
                 <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
