@@ -5133,8 +5133,16 @@ def run_all_verifications():
                           and "/images/E4418B.png" in cb_151
                           and "/images/SAn9000.png" in cb_151
                           and "/images/vnxRFSW.png" in cb_151
-                          and "height:106px" in cb_151,
-                          "v0.8.152 方案 C「我想測什麼」意圖篩選與全系列 106px 均一放大雙圖卡檢查通過")
+                          and "height:112px" in cb_151,
+                          "v0.8.152 方案 C「我想測什麼」意圖篩選與全系列 112px 均一放大雙圖卡檢查通過")
+
+                    # [v0.8.153] RF 大圖卡改為每列最多 3 張＋動態進場/懸停縮放動畫；有人機介面機台全面隱藏「切換傳統欄位」
+                    check("grid-template-columns:repeat(3, minmax(0, 1fr))" in cb_151
+                          and "@keyframes bbRfCardRise" in cb_151
+                          and "transform:translateY(-6px) scale(1.015)" in cb_151
+                          and "切換傳統欄位" not in cb_151
+                          and "const showHmi = hasHmi;" in cb_151,
+                          "v0.8.153 RF 挑選牆 3 欄動態大圖卡＋有人機介面移除切換傳統欄位檢查通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

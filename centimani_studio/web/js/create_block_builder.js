@@ -821,11 +821,19 @@
         .bb-inst-split.is-rf-gallery .bb-inst-list-col { flex:none; width:100%; max-width:100%; }
         .bb-inst-split.is-rf-gallery .bb-inst-list-wrap { max-height:none; overflow-y:visible; }
         .bb-inst-split.is-rf-gallery .bb-inst-hmi-col { display:none; }
-        .bb-rf-cat-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; }
-        .bb-rf-family-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(285px, 1fr)); gap:14px; }
-        .bb-rf-family-card { background:#FFFFFF; border:1.5px solid #93C5FD; border-radius:11px; padding:12px 13px; display:flex; flex-direction:column; justify-content:space-between; gap:8px; transition:all 0.14s ease; }
-        .bb-rf-family-card:hover { border-color:#2563EB; box-shadow:0 6px 16px rgba(37,99,235,0.14); }
-        .bb-rf-family-card.is-sel { border:2.5px solid #DC2626; background:#FFFDFD; box-shadow:0 4px 14px rgba(220,38,38,0.16); }
+        .bb-rf-cat-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; }
+        @keyframes bbRfCardRise {
+          from { opacity:0; transform:translateY(12px) scale(0.98); }
+          to { opacity:1; transform:translateY(0) scale(1); }
+        }
+        .bb-rf-family-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; }
+        @media (max-width: 1024px) { .bb-rf-family-grid, .bb-rf-cat-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 640px) { .bb-rf-family-grid, .bb-rf-cat-grid { grid-template-columns:1fr; } }
+        .bb-rf-family-card { background:#FFFFFF; border:1.5px solid #93C5FD; border-radius:12px; padding:14px 15px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; transition:transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, background-color 0.22s ease; animation:bbRfCardRise 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; will-change:transform, opacity; }
+        .bb-rf-family-card:hover { transform:translateY(-6px) scale(1.015); border-color:#2563EB; box-shadow:0 12px 24px rgba(37,99,235,0.18); background-color:#F8FBFF !important; }
+        .bb-rf-family-card img { transition:transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+        .bb-rf-family-card:hover img { transform:scale(1.06); }
+        .bb-rf-family-card.is-sel { border:2.5px solid #DC2626; background:#FFFDFD; box-shadow:0 6px 18px rgba(220,38,38,0.18); }
         .bb-rf-tab-bar { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:4px; }
         .bb-rf-tab-btn { cursor:pointer; padding:10px 14px; border-radius:9px; border:2px solid #CBD5E1; background:#F8FAFC; color:#334155; font-size:0.98rem; font-weight:900; display:flex; align-items:center; justify-content:center; gap:8px; transition:all 0.15s ease; }
         .bb-rf-tab-btn:hover { background:#E0F2FE; border-color:#38BDF8; color:#0369A1; }
@@ -5209,26 +5217,26 @@
           ${intentKey !== 'all' ? `<button type="button" class="bb-hmi-btn" style="margin-left:auto; padding:4px 10px; font-size:0.82rem;" onclick="bbSetRfIntentFilter('all')">↺ 重置顯示全部 (6 類)</button>` : ''}
         </div>
 
-        <!-- 統一放大圖卡網格：每張都清楚展示機台實拍圖＋用途介紹＋可選型號按鈕 -->
+        <!-- 統一放大 3 欄動態圖卡網格：每列固定 3 張大圖卡（含進場階梯動畫＋懸停浮起與圖片微放大） -->
         <div class="bb-rf-family-grid">
-          ${visibleCards.map(fc => {
+          ${visibleCards.map((fc, ci) => {
             const hasSel = fc.models.some(([nm]) => nm === selectedName);
             const isDualImg = fc.imgs.length > 1;
             return `
-              <div class="bb-rf-family-card ${hasSel ? 'is-sel' : ''}" style="background:${hasSel ? '#FFFDFD' : fc.cardBg}; border-color:${hasSel ? '#DC2626' : fc.border};">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
-                  <div>
-                    <div style="font-weight:900; color:#0F172A; font-size:0.98rem;">${fc.title}</div>
-                    <div style="font-size:0.75rem; color:#475569; font-weight:700; margin-top:1px;">${fc.catLabel}</div>
+              <div class="bb-rf-family-card ${hasSel ? 'is-sel' : ''}" style="background:${hasSel ? '#FFFDFD' : fc.cardBg}; border-color:${hasSel ? '#DC2626' : fc.border}; animation-delay:${ci * 55}ms;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <div style="min-width:0;">
+                    <div style="font-weight:900; color:#0F172A; font-size:1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${fc.title}</div>
+                    <div style="font-size:0.76rem; color:#475569; font-weight:700; margin-top:2px;">${fc.catLabel}</div>
                   </div>
-                  <span style="font-size:0.74rem; font-weight:900; padding:2px 8px; border-radius:999px; background:${fc.badgeBg}; color:${fc.badgeColor}; white-space:nowrap;">${fc.badge}</span>
+                  <span style="font-size:0.74rem; font-weight:900; padding:2px 9px; border-radius:999px; background:${fc.badgeBg}; color:${fc.badgeColor}; white-space:nowrap; flex-shrink:0;">${fc.badge}</span>
                 </div>
 
-                <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-radius:8px; padding:6px; display:grid; grid-template-columns:${isDualImg ? '1fr 1fr' : '1fr'}; gap:6px; align-items:center;">
-                  ${fc.imgs.map(im => `<img src="${im.src}" alt="${_esc(im.alt)}" style="width:100%; height:106px; object-fit:contain; display:block;">`).join('')}
+                <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-radius:9px; padding:8px; overflow:hidden; display:grid; grid-template-columns:${isDualImg ? '1fr 1fr' : '1fr'}; gap:8px; align-items:center;">
+                  ${fc.imgs.map(im => `<img src="${im.src}" alt="${_esc(im.alt)}" style="width:100%; height:112px; object-fit:contain; display:block;">`).join('')}
                 </div>
 
-                <div style="font-size:0.83rem; color:#334155; line-height:1.48;">${fc.desc}</div>
+                <div style="font-size:0.84rem; color:#334155; line-height:1.5;">${fc.desc}</div>
 
                 <div style="display:flex; gap:6px; flex-wrap:wrap; padding-top:2px;">
                   ${fc.models.map(([nm, roleHint, fbDesc]) => renderModelChip(nm, roleHint, fbDesc)).join('')}
@@ -6193,7 +6201,7 @@
           return '';
         })();
         const hasHmi = !!hmiKind;
-        const showHmi = hasHmi && !c.use_traditional;
+        const showHmi = hasHmi;
 
         const traditionalHtml = `
           <div style="display:flex; flex-direction:column; gap:12px;">
@@ -7105,11 +7113,6 @@
                 <span style="font-weight:900; font-size:1rem; color:#991B1B;">🔴 儀器與人機設定（目前已選：<span class="mono">${_esc(selectedName)}</span>）</span>
               </div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                ${hasHmi ? `
-                  <button type="button" class="bb-hmi-btn" style="padding:5px 10px;" onclick="bbToggleInstTraditional(${idx}, ${!c.use_traditional})">
-                    ${c.use_traditional ? '🖥️ 切回人機介面' : '📝 切換傳統欄位'}
-                  </button>
-                ` : ''}
                 <button type="button" class="btn" style="padding:5px 11px; font-size:0.9rem; font-weight:800; background:#FFFFFF; border:1px solid #FCA5A5; color:#7F1D1D;"
                   onclick="if(typeof openInstIntroPage==='function') openInstIntroPage('gen','${_esc(selectedName)}',${idx});">📖 查看 ${_esc(selectedName)} 簡介</button>
               </div>
