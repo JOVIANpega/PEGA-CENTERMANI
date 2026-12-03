@@ -35,3 +35,6 @@
      - **1 / 3 白底 vs. 2 / 4 柔和底色（嚴禁五顏六色雜亂底色）**：`STEP 1` 與 `STEP 3` 維持純白底 `#FFFFFF`；`STEP 2` 與 `STEP 4` 統一套用單一柔和冷霧藍底 `.is-tinted` (`#F4F7FC`)，內部可按元件維持純白底 `#FFFFFF`。
      - **上下拉開間距不可緊靠**：外層容器 `.bb-step-stack` 垂直間距一律設定 `gap: 26px`，確保各步驟框框之間保留清晰呼吸空間。
      - **底部進度條流程箭頭**：`_renderProgressStrip` 各積木膠囊之間必須顯示 `➔` 流程箭頭，維持與右欄拖曳區一致的方向引導。
+
+8. **查詢實戰 Excel Script 範例一律優先以 Peter (`SCRIPTS\perter_SCRIPT_11102026\`) 為主**：
+   - 當使用者要求查詢或參考實戰 Centimani Excel Script 寫法（例如治具、SFIS、通訊、儀器、跳轉等）時，**必須優先檢索 `D:\PYTHON\自動化編寫EXCEL\SCRIPTS\perter_SCRIPT_11102026\`（Peter 範例）**，若在其中找不到對應範例才改查其他專案資料夾。
