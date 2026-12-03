@@ -94,13 +94,13 @@
       shortName: '比對',
       codeTag: 'LIM',
       name: '🔍 比對',
-      tier: 'common',
+      tier: 'advanced',
       exclusivePage: false,
       theme: '#ECFEFF',
       border: '#06B6D4',
-      popTitle: '變數運算與門檻比對 (:GetVal / :CheckLimit)',
-      popDesc: '拿前面步驟抓到的 $變數 做數值上下限判斷 (:CheckLimit) 或字串比對 (:GetVal)。',
-      popExample: '例：:CheckLimit,"*(VCC_3V3)","3.15","3.45","%f"'
+      popTitle: '變數交叉比對與門檻檢查 (:GetVal / :CheckLimit)',
+      popDesc: '進階後置檢查：拿前幾步已抓到的 $變數 與 SFIS／INI 標準值交叉互比 (:GetVal)，或補做數值上下限閘門 (:CheckLimit)。一般單步指令請直接於「💬 指令」內判讀。',
+      popExample: '例：:GetVal,"$gMAC" 比對 @*(sfMAC)，或 :CheckLimit,"*(VCC_3V3)","3.15","3.45","%f"'
     },
     {
       kind: 'prompt_box',
@@ -484,7 +484,7 @@
       case 'prompt_box':
         return Object.assign({}, base, { prompt_mode: 'yes_no', title: 'Operator Confirm', message: '請確認待測物藍燈是否正常亮起？', ok_label: '好(OK)', yes_label: 'Yes', no_label: 'No', no_policy: 'fail', var_name: 'ScanSub', min_len: '1', max_len: '32' });
       case 'var_check':
-        return Object.assign({}, base, { title: 'Check Limit', var_name: 'VCC_3V3', check_mode: 'limit', val_type: '%f', dl: '3.15', ul: '3.45', expect_str: 'PASS', use_ini_var: false });
+        return Object.assign({}, base, { title: 'Check Limit', check_preset: 'num_limit', var_name: 'VCC_3V3', check_mode: 'limit', val_type: '%f', dl: '3.15', ul: '3.45', expect_str: 'PASS', exact_match: false, use_ini_var: false });
       case 'inst':
         return Object.assign({}, base, {
           inst_mode: 'ni6009', inst_name: 'NI6008', title_name: 'Measure Voltage Test', dl_val: '3.15', ul_val: '3.45',
@@ -632,6 +632,7 @@
     chkRouteTechOpen: false,
     commMoreProtoOpen: false,
     fxDetailOpen: false,
+    varCheckTipOpen: false,
     livePreviewOpen: false,
     iniPreviewOpen: false,
     stripExpandGroups: false,
@@ -2349,6 +2350,31 @@
           out.push({ titleBase: '', hideTitle: true, overridePhase: '97', defRm: '0', defRt: '', send: `:Disconnect,"${fxAl}"`, reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
         }
       }
+    } else if (it.kind === 'var_check') {
+      const vn = String(c.var_name || 'VCC_3V3').replace(/^\$/, '').trim() || 'VCC_3V3';
+      const ttl = String(c.title || 'Check Limit').trim() || 'Check Limit';
+      const cm = String(c.check_mode || 'limit').toLowerCase();
+      const useIni = !!c.use_ini_var;
+      if (cm === 'string') {
+        const exp = String(c.expect_str != null ? c.expect_str : 'PASS').trim();
+        const tok = useIni ? `*$(${vn}_EXPECT)` : exp;
+        const rep = (c.exact_match || tok.startsWith('@')) ? tok : `@${tok}`;
+        const sExpr = String(c.send_expr || `$${vn}`).trim();
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:GetVal,"${sExpr}"`, reply: rep, ref: '', val: '', em: c.exec_mode || '0', tid: c.test_id || 'CACK182' });
+      } else if (cm === 'validation') {
+        const vt = (c.val_type === '%d' || c.val_type === '%s') ? c.val_type : '%f';
+        const dl = String(c.dl != null ? c.dl : '3.15').trim();
+        const ul = String(c.ul != null ? c.ul : '3.45').trim();
+        const valStr = vt === '%s'
+          ? `(${vn},%s,${String(c.expect_str || dl || '1').trim()},${String(c.expect_str || dl || '1').trim()});`
+          : `(${vn},${vt},${useIni ? `*$(${vn}_DL)` : dl},${useIni ? `*$(${vn}_UL)` : ul});`;
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: String(c.send || ':Delay,"0"'), reply: String(c.reply != null ? c.reply : '0'), ref: String(c.ref_expr || ''), val: valStr, em: c.exec_mode || '0', tid: c.test_id || 'CACK182' });
+      } else {
+        const vt = c.val_type === '%d' ? '%d' : '%f';
+        const dl = useIni ? `*$(${vn}_DL)` : String(c.dl != null ? c.dl : '3.15').trim();
+        const ul = useIni ? `*$(${vn}_UL)` : String(c.ul != null ? c.ul : '3.45').trim();
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:CheckLimit,"*(${vn})","${dl}","${ul}","${vt}"`, reply: '0', ref: '', val: '', em: c.exec_mode || '0', tid: c.test_id || 'CACK182' });
+      }
     } else if (it.kind === 'delay') {
       out.push({ titleBase: 'Delay', defRm: '0', defRt: '', send: `:Delay,"${c.ms || '2000'}"`, reply: '0', ref: '', val: '', em: c.exec_mode || '0', tid: c.test_id || 'B7PL025' });
     } else {
@@ -2367,7 +2393,7 @@
     if (!entry || !entry.item) return '';
     const item = entry.item;
     const parentGrp = entry.parentGroup;
-    const showPreview = (item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || (item.kind === 'fixture' && item.config && item.config.fixture_type !== 'none') || !!parentGrp);
+    const showPreview = (item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || item.kind === 'var_check' || (item.kind === 'fixture' && item.config && item.config.fixture_type !== 'none') || !!parentGrp);
     if (!showPreview) return '';
 
     const rows = [];
@@ -2446,6 +2472,22 @@
       style: 'margin-top:12px;'
     });
   }
+
+  window.bbSelectVarCheckPreset = function (idx, pid) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.check_preset = pid;
+    if (pid === 'sfis_cross') {
+      Object.assign(it.config, { check_mode: 'string', var_name: 'gMAC', expect_str: '*(sfMAC)', exact_match: false, use_ini_var: false, title: 'Check DUT vs SFIS MAC' });
+    } else if (pid === 'ini_ver') {
+      Object.assign(it.config, { check_mode: 'string', var_name: 'gMod', expect_str: 'OLYMPUS_EVT', exact_match: true, use_ini_var: true, title: 'Check FW Model' });
+    } else if (pid === 'num_limit') {
+      Object.assign(it.config, { check_mode: 'limit', var_name: 'VCC_3V3', val_type: '%f', dl: '3.15', ul: '3.45', use_ini_var: false, title: 'Check Limit' });
+    }
+    it.configured = true;
+    bbRender();
+  };
 
   window.bbSelectFixturePreset = function (idx, pid) {
     const it = window.bbGetBlockByNavIdx(idx);
@@ -4409,56 +4451,85 @@
           </div>
         `;
 
-      case 'var_check':
+      case 'var_check': {
+        const vcPreset = String(c.check_preset || (c.check_mode === 'string' ? 'sfis_cross' : 'num_limit'));
+        const vcMode = String(c.check_mode || 'limit');
+        const tipBody = `
+          <div style="font-size:0.93rem; color:#334155; line-height:1.55;">
+            <div>• <b>一般單步指令判讀</b>：請優先直接在「<b>💬 指令</b>」積木內設定 <code>Reply</code> 或 <code>Validation</code>，不需要另外拉這顆。</div>
+            <div>• <b>跨來源互比（最常用）</b>：例如前面用 <code>getSFIS</code> 抓到 <code>*(sfMAC)</code>、又從 DUT 讀回 <code>$gMAC</code>，可用這顆做 <code>:GetVal,"$gMAC"</code> 核對。</div>
+            <div>• <b>運算／工具後置檢查</b>：前面用「<b>🧮 運算</b>」或外部程式算出 <code>$變數</code> 後，再用 <code>:CheckLimit</code> 設最後一道 PASS/FAIL 門檻。</div>
+          </div>
+        `;
         return `
           <div class="bb-step-stack">
-            ${_bbStepBox('STEP 1', '指定目標變數與判斷方式', `
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
-                <label style="font-weight:800; font-size:0.93rem;">要檢查的變數名稱 (免打 $)
-                  <input value="${_esc(c.var_name || 'VCC_3V3')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+            ${_bbStepBox('STEP 1', '選擇比對情境與目標變數（來源為前面步驟抓到的 $變數）', `
+              <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                <span style="font-weight:800; color:#475569;">Peter 實戰情境：</span>
+                ${[
+                  ['sfis_cross', '🔍 核對 SFIS 欄位 (DUT vs SFIS)'],
+                  ['ini_ver', '📋 核對 INI 標準版號 / Model'],
+                  ['num_limit', '📊 數值上下限閘門 (DL ~ UL)'],
+                  ['custom', '自訂']
+                ].map(([pid, plbl]) => `
+                  <button type="button" onclick="bbSelectVarCheckPreset(${idx},'${pid}')" class="bb-opt-pill ${vcPreset === pid ? 'active' : ''}" style="padding:4px 10px; font-size:0.92rem;">${plbl}</button>
+                `).join('')}
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-bottom:10px;">
+                <label style="font-weight:800; font-size:0.93rem;">前面已抓到的變數名稱 (免打 $)
+                  <input value="${_esc(c.var_name || 'VCC_3V3')}" oninput="bbUpdateField(${idx},'var_name',this.value); bbUpdateField(${idx},'check_preset','custom',false); bbRefreshLiveScriptPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
                 <label style="font-weight:800; font-size:0.93rem;">判斷方式
                   <select onchange="bbUpdateField(${idx},'check_mode',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
-                    <option value="limit" ${c.check_mode !== 'string' && c.check_mode !== 'validation' ? 'selected' : ''}>數值範圍 (:CheckLimit DL ~ UL)</option>
-                    <option value="string" ${c.check_mode === 'string' ? 'selected' : ''}>字串比對 (:GetVal Reply=@字)</option>
-                    <option value="validation" ${c.check_mode === 'validation' ? 'selected' : ''}>純 Validation 門檻表檢查 (:Delay,"0")</option>
+                    <option value="string" ${vcMode === 'string' ? 'selected' : ''}>字串交叉比對 (:GetVal Reply)</option>
+                    <option value="limit" ${vcMode !== 'string' && vcMode !== 'validation' ? 'selected' : ''}>數值範圍 (:CheckLimit DL ~ UL)</option>
+                    <option value="validation" ${vcMode === 'validation' ? 'selected' : ''}>純 Validation 門檻表檢查 (:Delay,"0")</option>
                   </select>
                 </label>
                 <label style="font-weight:800; font-size:0.93rem;">測項標題 (Title)
-                  <input value="${_esc(c.title || 'Check Limit')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  <input value="${_esc(c.title || 'Check Limit')}" oninput="bbUpdateField(${idx},'title',this.value); bbRefreshLiveScriptPreview(${idx});" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
               </div>
+              ${_bbRenderStyleCAccordion('varCheckTipOpen', '<span style="font-weight:900; color:#334155;">💡 什麼時候需要用到這顆積木？</span>', '一般指令直接內建判讀；跨來源互比或運算後檢查才用此積木', tipBody, { accentClass: 'accent-slate' })}
             `)}
-            ${_bbStepBox('STEP 2', '設定合格標準與 INI 連動', `
-              ${c.check_mode === 'string' ? `
-                <label style="font-weight:800; font-size:0.93rem;">預期相等字串
-                  <input value="${_esc(c.expect_str || 'PASS')}" oninput="bbUpdateField(${idx},'expect_str',this.value)" class="mono" style="width:220px; margin-left:6px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
-                </label>
+            ${_bbStepBox('STEP 2', '設定合格標準（固定值 / 另一變數 / INI 門檻）', `
+              ${vcMode === 'string' ? `
+                <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
+                  <label style="font-weight:800; font-size:0.93rem; flex:1; min-width:260px;">預期相等目標值（可填固定字，或填 <code class="mono">*(變數)</code> / <code class="mono">*$(INI變數)</code> 互比）
+                    <input value="${_esc(c.expect_str || 'PASS')}" placeholder="例：*(sfMAC)、*$(FW_Model) 或 IN" oninput="bbUpdateField(${idx},'expect_str',this.value); bbRefreshLiveScriptPreview(${idx});" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                  <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; color:#1E293B; cursor:pointer; padding-bottom:6px;">
+                    <input type="checkbox" ${c.exact_match ? 'checked' : ''} onchange="bbUpdateField(${idx},'exact_match',this.checked,true)"> 精確完全相等（不加 <code class="mono">@</code> 包含前綴）
+                  </label>
+                </div>
               ` : `
-                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
                   <label style="font-weight:800; font-size:0.93rem;">格式
                     <select onchange="bbUpdateField(${idx},'val_type',this.value,true)" class="mono" style="display:block; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
                       <option value="%f" ${c.val_type !== '%d' && c.val_type !== '%s' ? 'selected' : ''}>%f (浮點數)</option>
                       <option value="%d" ${c.val_type === '%d' ? 'selected' : ''}>%d (整數)</option>
-                      ${c.check_mode === 'validation' ? `<option value="%s" ${c.val_type === '%s' ? 'selected' : ''}>%s (字串)</option>` : ''}
+                      ${vcMode === 'validation' ? `<option value="%s" ${c.val_type === '%s' ? 'selected' : ''}>%s (字串)</option>` : ''}
                     </select>
                   </label>
                   <label style="font-weight:800; font-size:0.93rem;">${c.val_type === '%s' ? '預期字串' : '下限 DL'}
-                    <input value="${_esc(c.dl ?? '3.15')}" oninput="bbUpdateField(${idx},'dl',this.value)" class="mono" style="display:block; width:120px; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                    <input value="${_esc(c.dl ?? '3.15')}" oninput="bbUpdateField(${idx},'dl',this.value); bbRefreshLiveScriptPreview(${idx});" class="mono" style="display:block; width:120px; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
                   </label>
                   ${c.val_type !== '%s' ? `
                     <label style="font-weight:800; font-size:0.93rem;">上限 UL
-                      <input value="${_esc(c.ul ?? '3.45')}" oninput="bbUpdateField(${idx},'ul',this.value)" class="mono" style="display:block; width:120px; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
+                      <input value="${_esc(c.ul ?? '3.45')}" oninput="bbUpdateField(${idx},'ul',this.value); bbRefreshLiveScriptPreview(${idx});" class="mono" style="display:block; width:120px; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
                     </label>
                   ` : ''}
                 </div>
               `}
-              <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.93rem; font-weight:800; cursor:pointer; color:#1E293B;">
-                <input type="checkbox" ${c.use_ini_var ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_ini_var',this.checked)"> 抽出門檻至 Global.ini [Scripts]
-              </label>
+              <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:8px 11px;">
+                <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.93rem; font-weight:800; cursor:pointer; color:#1E293B;">
+                  <input type="checkbox" ${c.use_ini_var ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_ini_var',this.checked,true)"> 將門檻／目標值抽出至 <code class="mono">Global.ini [Scripts]</code>（產線換料號／版號只需改 INI，不必改腳本）
+                </label>
+              </div>
             `, { tinted: true })}
           </div>
         `;
+      }
 
       case 'inst': {
         const insts = BB_STATE.catalogInsts || [];

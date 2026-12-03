@@ -4609,6 +4609,47 @@ def run_all_verifications():
                           "v0.8.129 治具 Hex CharMode 與動態 COM (:AddAttribute + :Parameter) 實測 0 Error 通過",
                           f"errs={v129_hex_ar.get('errors')}")
 
+                    # [v0.8.130] var_check (比對) 移至進階區 + Peter 實戰情境快選 + 即時腳本列預覽 + 跨變數互比無重複 @@ 前綴
+                    check("kind: 'var_check'" in cb_107
+                          and "tier: 'advanced'" in cb_107.split("kind: 'var_check'", 1)[1].split("}", 1)[0]
+                          and "varCheckTipOpen: false" in cb_107
+                          and "bbSelectVarCheckPreset" in cb_107
+                          and "item.kind === 'var_check'" in cb_107,
+                          "v0.8.130 比對積木降階進階區、Peter情境快選、Style C 提示摺疊與預覽支援前端檢查通過")
+
+                    v130_res = post_json("/api/generate_new_standalone", {
+                        "project_name": "V130_VARCHK_CROSS",
+                        "station_name": "MB",
+                        "dut_count": 1,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": 6, "isn_pattern": "[0-9A-Z]"},
+                        "builder_sequence": [
+                            {"uid": "s0", "kind": "start", "config": {"project": "V130_VARCHK_CROSS", "station": "MB", "dut_count": 1}},
+                            {"uid": "s1", "kind": "isn", "config": {"enable_scan": True, "isn_len": 6, "isn_pattern": "[0-9A-Z]"}},
+                            {"uid": "s2", "kind": "var_check", "config": {
+                                "check_mode": "string", "var_name": "gMAC", "expect_str": "@*(sfMAC)",
+                                "exact_match": False, "use_ini_var": False, "title": "Check DUT vs SFIS MAC"
+                            }},
+                            {"uid": "s3", "kind": "var_check", "config": {
+                                "check_mode": "string", "var_name": "gMod", "expect_str": "OLYMPUS_EVT",
+                                "exact_match": True, "use_ini_var": True, "title": "Check FW Model"
+                            }},
+                            {"uid": "s4", "kind": "teardown", "config": {"teardown_mode": "97_only"}},
+                            {"uid": "s5", "kind": "end", "config": {}},
+                        ],
+                    })
+                    v130_ws = _parse_v50(v130_res["excel_path"])
+                    v130_st = v130_ws.get("stations", {}).get("MB") or []
+                    v130_scr = (v130_ws.get("global_ini") or {}).get("Scripts") or {}
+                    v130_ar = v130_res.get("audit_report") or {}
+                    check(any(str(r.get("Send") or "") == ':GetVal,"$gMAC"' and str(r.get("Reply") or "") == "@*(sfMAC)" for r in v130_st)
+                          and any(str(r.get("Send") or "") == ':GetVal,"$gMod"' and str(r.get("Reply") or "") == "*$(gMod_EXPECT)" for r in v130_st)
+                          and str(v130_scr.get("gMod_EXPECT") or "") == "OLYMPUS_EVT"
+                          and v130_ar.get("error_count") == 0,
+                          "v0.8.130 比對積木跨變數 @*(sfMAC)(不重複@@) 與 INI *$(gMod_EXPECT) 實測 0 Error 通過",
+                          f"errs={v130_ar.get('errors')}")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

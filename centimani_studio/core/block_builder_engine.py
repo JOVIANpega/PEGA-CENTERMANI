@@ -1059,11 +1059,12 @@ def build_workspace_from_sequence(
                     _register_ini_tokens(expect_s, g_scr, "0")
                     tok = expect_s
                 send_v = str(cfg.get("send_expr") or f"${var_nm}").strip()
+                rep_val = tok if (exact_m or str(tok).startswith("@")) else f"@{tok}"
                 steps.append(_step(
                     phase=ph,
                     title=f"0,{title_lbl}",
                     send=f':GetVal,"{send_v}"',
-                    reply=tok if exact_m else f"@{tok}",
+                    reply=rep_val,
                     waiting=str(cfg.get("waiting") or "").strip(),
                     exec_mode="0",
                     description=f"PC#-#Compare {var_nm} == {expect_s}",
