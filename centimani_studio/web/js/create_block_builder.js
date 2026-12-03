@@ -1940,6 +1940,100 @@
       : { channel: String(ch), bw, mcs: '7', antenna: '1', target_pwr: is5G ? '14' : '15', pwr_min: is5G ? '12' : '13', pwr_max: is5G ? '16' : '17', evm_min: '-50', evm_max: '-28' };
   }
 
+  function _rfNormalizeRows(c) {
+    const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    const dedupeSort = (arr, isRx) => {
+      const seen = new Set();
+      const out = [];
+      (Array.isArray(arr) ? arr : []).forEach(r => {
+        const ch = _rfInputToCh(r && r.channel != null ? r.channel : '6');
+        if (seen.has(ch)) return;
+        seen.add(ch);
+        const def = _rfMakeDefaultRow(rfEng, isRx, ch);
+        out.push(Object.assign({}, def, r, { channel: ch }));
+      });
+      out.sort((a, b) => (Number(a.channel) || 0) - (Number(b.channel) || 0));
+      return out;
+    };
+    c.tx_tests = dedupeSort(c.tx_tests, false);
+    c.rx_tests = dedupeSort(c.rx_tests, true);
+  }
+
+  window.bbRfSwitchEngine = function (idx, newEng) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const c = it.config;
+    c.rf_engine = (newEng === 'mt7682_xelm8') ? 'mt7682_xelm8' : 'iqxel';
+    if (c.rf_engine === 'iqxel' && (!c.settings_str || /XelM8_PathLoss\.ini/i.test(c.settings_str))) {
+      c.settings_str = '192.168.100.254,1,2,1,60000,PathLoss.ini';
+    }
+    if (c.rf_engine === 'mt7682_xelm8') {
+      c.tx_tests = (c.tx_tests || []).map(r => Object.assign(_rfMakeDefaultRow('mt7682_xelm8', false, r.channel || '7'), { channel: r.channel || '7' }));
+      c.rx_tests = (c.rx_tests || []).map(r => Object.assign(_rfMakeDefaultRow('mt7682_xelm8', true, r.channel || '6'), { channel: r.channel || '6' }));
+    } else {
+      c.tx_tests = (c.tx_tests || []).map(r => Object.assign(_rfMakeDefaultRow('iqxel', false, r.channel || '6'), { channel: r.channel || '6' }));
+      c.rx_tests = (c.rx_tests || []).map(r => Object.assign(_rfMakeDefaultRow('iqxel', true, r.channel || '6'), { channel: r.channel || '6' }));
+    }
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRfApplyMentorCombo = function (idx, comboKey) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const c = it.config;
+    const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    if (comboKey === 'smoke_1ch') {
+      c.tx_tests = [_rfMakeDefaultRow(rfEng, false, rfEng === 'mt7682_xelm8' ? '7' : '6')];
+      c.rx_tests = [];
+    } else if (comboKey === 'starter_24g') {
+      const chs = (rfEng === 'mt7682_xelm8') ? ['1', '7', '13'] : ['1', '6', '11'];
+      c.tx_tests = chs.map(ch => _rfMakeDefaultRow(rfEng, false, ch));
+      c.rx_tests = [_rfMakeDefaultRow(rfEng, true, '6')];
+    } else if (comboKey === 'dual_band') {
+      c.tx_tests = ['1', '6', '11', '36', '100', '149'].map(ch => _rfMakeDefaultRow(rfEng, false, ch));
+      c.rx_tests = ['6', '36'].map(ch => _rfMakeDefaultRow(rfEng, true, ch));
+    }
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRfToggleFreq = function (idx, freqRaw, modeArg) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const c = it.config;
+    c.tx_tests = Array.isArray(c.tx_tests) ? c.tx_tests : [];
+    c.rx_tests = Array.isArray(c.rx_tests) ? c.rx_tests : [];
+    const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    const mode = String(modeArg || c.rf_quick_mode || 'tx').toLowerCase();
+    const ch = _rfInputToCh(freqRaw);
+    const toggleOne = (listKey, isRx) => {
+      const pos = c[listKey].findIndex(r => _rfInputToCh(r.channel) === ch);
+      if (pos >= 0) c[listKey].splice(pos, 1);
+      else c[listKey].push(_rfMakeDefaultRow(rfEng, isRx, ch));
+    };
+    if (mode === 'both' || mode === 'tx_rx') {
+      const hasBoth = c.tx_tests.some(r => _rfInputToCh(r.channel) === ch) && c.rx_tests.some(r => _rfInputToCh(r.channel) === ch);
+      if (hasBoth) {
+        c.tx_tests = c.tx_tests.filter(r => _rfInputToCh(r.channel) !== ch);
+        c.rx_tests = c.rx_tests.filter(r => _rfInputToCh(r.channel) !== ch);
+      } else {
+        if (!c.tx_tests.some(r => _rfInputToCh(r.channel) === ch)) c.tx_tests.push(_rfMakeDefaultRow(rfEng, false, ch));
+        if (!c.rx_tests.some(r => _rfInputToCh(r.channel) === ch)) c.rx_tests.push(_rfMakeDefaultRow(rfEng, true, ch));
+      }
+    } else if (mode === 'rx') {
+      toggleOne('rx_tests', true);
+    } else {
+      toggleOne('tx_tests', false);
+    }
+    _rfNormalizeRows(c);
+    it.configured = true;
+    bbRender();
+  };
+
   window.bbRfAddPreset = function (idx, presetKey) {
     const it = window.bbGetBlockByNavIdx(idx);
     if (!it) return;
@@ -1948,22 +2042,28 @@
     c.tx_tests = Array.isArray(c.tx_tests) ? c.tx_tests : [];
     c.rx_tests = Array.isArray(c.rx_tests) ? c.rx_tests : [];
     const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    const pushUnique = (listKey, isRx, ch) => {
+      if (!c[listKey].some(r => _rfInputToCh(r.channel) === String(ch))) {
+        c[listKey].push(_rfMakeDefaultRow(rfEng, isRx, ch));
+      }
+    };
     if (presetKey === '24g_combo') {
-      ['1', '6', '11'].forEach(ch => c.tx_tests.push(_rfMakeDefaultRow(rfEng, false, ch)));
-      c.rx_tests.push(_rfMakeDefaultRow(rfEng, true, '6'));
+      ['1', '6', '11'].forEach(ch => pushUnique('tx_tests', false, ch));
+      pushUnique('rx_tests', true, '6');
     } else if (presetKey === '24g_tx') {
-      (rfEng === 'mt7682_xelm8' ? ['1', '7', '13'] : ['1', '6', '11']).forEach(ch => c.tx_tests.push(_rfMakeDefaultRow(rfEng, false, ch)));
+      (rfEng === 'mt7682_xelm8' ? ['1', '7', '13'] : ['1', '6', '11']).forEach(ch => pushUnique('tx_tests', false, ch));
     } else if (presetKey === '5g_tx') {
-      ['36', '100', '149'].forEach(ch => c.tx_tests.push(_rfMakeDefaultRow(rfEng, false, ch)));
+      ['36', '100', '149'].forEach(ch => pushUnique('tx_tests', false, ch));
     } else if (presetKey === 'add_tx') {
       c.tx_tests.push(_rfMakeDefaultRow(rfEng, false, rfEng === 'mt7682_xelm8' ? '7' : '6'));
     } else if (presetKey === '24g_rx') {
-      (rfEng === 'mt7682_xelm8' ? ['1', '6', '11'] : ['6']).forEach(ch => c.rx_tests.push(_rfMakeDefaultRow(rfEng, true, ch)));
+      (rfEng === 'mt7682_xelm8' ? ['1', '6', '11'] : ['6']).forEach(ch => pushUnique('rx_tests', true, ch));
     } else if (presetKey === '5g_rx') {
-      c.rx_tests.push(_rfMakeDefaultRow(rfEng, true, '36'));
+      pushUnique('rx_tests', true, '36');
     } else if (presetKey === 'add_rx') {
       c.rx_tests.push(_rfMakeDefaultRow(rfEng, true, '6'));
     }
+    _rfNormalizeRows(c);
     it.configured = true;
     bbRender();
   };
@@ -1979,14 +2079,20 @@
     const mode = String(modeArg || c.rf_quick_mode || 'tx').toLowerCase();
     const rawStr = String(freqRaw != null ? freqRaw : (document.getElementById(`bbRfFreqInput_${idx}`)?.value || '2412')).trim();
     const ch = _rfInputToCh(rawStr);
+    const pushUnique = (listKey, isRx) => {
+      if (!c[listKey].some(r => _rfInputToCh(r.channel) === ch)) {
+        c[listKey].push(_rfMakeDefaultRow(rfEng, isRx, ch));
+      }
+    };
     if (mode === 'both' || mode === 'tx_rx') {
-      c.tx_tests.push(_rfMakeDefaultRow(rfEng, false, ch));
-      c.rx_tests.push(_rfMakeDefaultRow(rfEng, true, ch));
+      pushUnique('tx_tests', false);
+      pushUnique('rx_tests', true);
     } else if (mode === 'rx') {
-      c.rx_tests.push(_rfMakeDefaultRow(rfEng, true, ch));
+      pushUnique('rx_tests', true);
     } else {
-      c.tx_tests.push(_rfMakeDefaultRow(rfEng, false, ch));
+      pushUnique('tx_tests', false);
     }
+    _rfNormalizeRows(c);
     it.configured = true;
     bbRender();
   };
@@ -5679,161 +5785,270 @@
             const txList = Array.isArray(c.tx_tests) ? c.tx_tests : [];
             const rxList = Array.isArray(c.rx_tests) ? c.rx_tests : [];
             const qMode = String(c.rf_quick_mode || 'tx').toLowerCase();
+            const showFullLimits = !!c.rf_edit_limits;
             const totalRfRows = txList.length + rxList.length;
+
+            const freqChipHas = (freqStr) => {
+              const ch = _rfInputToCh(freqStr);
+              const hasTx = txList.some(r => _rfInputToCh(r.channel) === ch);
+              const hasRx = rxList.some(r => _rfInputToCh(r.channel) === ch);
+              if (qMode === 'both') return hasTx && hasRx;
+              if (qMode === 'rx') return hasRx;
+              return hasTx;
+            };
+
             const rfVisualCard = isMt8870
-              ? `<img src="/images/MT8870A.png" alt="${_esc(selectedName)}" style="width:100%; max-height:92px; object-fit:contain;">`
+              ? `<img src="/images/MT8870A.png" alt="${_esc(selectedName)}" style="width:100%; max-height:112px; object-fit:contain;">`
               : `
-                <svg viewBox="0 0 210 78" style="width:100%; max-height:84px; background:#0F172A; border-radius:6px; border:1px solid #334155;">
-                  <rect x="6" y="7" width="198" height="64" rx="5" fill="#1E293B" stroke="#475569" stroke-width="1"/>
-                  <text x="14" y="22" fill="#38BDF8" font-size="9.5" font-weight="bold">LitePoint ${_esc(selectedName)}</text>
-                  <rect x="14" y="34" width="22" height="16" rx="2" fill="#334155" stroke="#94A3B8"/>
-                  <text x="25" y="45" fill="#F8FAFC" font-size="7.2" text-anchor="middle">LAN</text>
-                  <text x="25" y="61" fill="#93C5FD" font-size="7" text-anchor="middle">接PC</text>
-                  <circle cx="96" cy="42" r="9" fill="#0F172A" stroke="#FBBF24" stroke-width="2"/>
-                  <circle cx="96" cy="42" r="3" fill="#FBBF24"/>
-                  <text x="96" y="61" fill="#FDE68A" font-size="7.5" text-anchor="middle" font-weight="bold">RF1A</text>
-                  <circle cx="136" cy="42" r="9" fill="#0F172A" stroke="#FBBF24" stroke-width="2"/>
-                  <circle cx="136" cy="42" r="3" fill="#FBBF24"/>
-                  <text x="136" y="61" fill="#FDE68A" font-size="7.5" text-anchor="middle" font-weight="bold">RF2A</text>
-                  <rect x="164" y="32" width="30" height="18" rx="3" fill="#064E3B" stroke="#34D399"/>
-                  <text x="179" y="44" fill="#6EE7B7" font-size="7.5" text-anchor="middle" font-weight="bold">DUT</text>
-                  <line x1="145" y1="42" x2="164" y2="42" stroke="#FBBF24" stroke-width="1.8"/>
+                <svg viewBox="0 0 260 112" style="width:100%; max-height:118px; background:#0F172A; border-radius:8px; border:1.5px solid #334155;">
+                  <rect x="6" y="6" width="248" height="100" rx="6" fill="#1E293B" stroke="#475569"/>
+                  <text x="14" y="21" fill="#38BDF8" font-size="9.5" font-weight="bold">三線接法圖解：${_esc(selectedName)}</text>
+                  <!-- 線1 LAN -->
+                  <rect x="12" y="30" width="44" height="24" rx="3" fill="#334155" stroke="#93C5FD"/>
+                  <text x="34" y="45" fill="#FFFFFF" font-size="8" text-anchor="middle" font-weight="bold">PC 電腦</text>
+                  <line x1="56" y1="42" x2="88" y2="42" stroke="#60A5FA" stroke-width="2.2"/>
+                  <text x="72" y="37" fill="#93C5FD" font-size="7" text-anchor="middle" font-weight="bold">① LAN</text>
+                  <!-- 儀器 -->
+                  <rect x="88" y="28" width="68" height="28" rx="4" fill="#0F172A" stroke="#38BDF8" stroke-width="1.4"/>
+                  <text x="122" y="40" fill="#FDE047" font-size="8" text-anchor="middle" font-weight="bold">${_esc(selectedName)}</text>
+                  <text x="122" y="51" fill="#CBD5E1" font-size="7" text-anchor="middle">${_esc(rfPortText)}</text>
+                  <!-- 線2 SMA -->
+                  <line x1="156" y1="42" x2="188" y2="42" stroke="#FBBF24" stroke-width="2.4"/>
+                  <text x="172" y="37" fill="#FDE68A" font-size="7" text-anchor="middle" font-weight="bold">② SMA</text>
+                  <!-- DUT 屏蔽箱 -->
+                  <rect x="188" y="26" width="58" height="32" rx="4" fill="#064E3B" stroke="#34D399" stroke-dasharray="3 2" stroke-width="1.3"/>
+                  <text x="217" y="39" fill="#6EE7B7" font-size="7.5" text-anchor="middle" font-weight="bold">屏蔽箱 DUT</text>
+                  <text x="217" y="51" fill="#A7F3D0" font-size="6.8" text-anchor="middle">天線座鎖緊</text>
+                  <!-- 線3 控板 -->
+                  <path d="M 34 54 L 34 80 L 217 80 L 217 58" fill="none" stroke="#4ADE80" stroke-width="1.8" stroke-dasharray="4 2"/>
+                  <text x="125" y="75" fill="#86EFAC" font-size="7.5" text-anchor="middle" font-weight="bold">③ 控板線 (${rfEng === 'mt7682_xelm8' ? 'DutMT7682 COM' : 'LAN@wl / UART'})：叫板子發包/數包</text>
+                  <text x="130" y="96" fill="#FDE68A" font-size="7.2" text-anchor="middle">★ 接線要領：高頻頭轉緊勿折彎 ＋ 進屏蔽箱隔離雜訊 ＋ 設定 PathLoss.ini</text>
                 </svg>
               `;
 
+            const mentorGuideBody = `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px; font-size:0.88rem; color:#334155; line-height:1.55;">
+                <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:7px; padding:9px;">
+                  <div style="font-weight:900; color:#1E3A8A; margin-bottom:4px;">📐 一、新手怎麼測（30 秒搞懂原理）</div>
+                  <div>• <b>TX (測發射)</b>：電腦叫待測板一直發射訊號 ➔ 儀器接住並檢查「功率 dBm 夠不夠、訊號 EVM 乾不乾淨」。</div>
+                  <div>• <b>RX (測接收)</b>：儀器發送固定的微弱測試包（如 <code>-59 dBm</code>）➔ 最後問待測板「收到幾包 (`RxOK`)」。</div>
+                  <div>• <b>試跑黃金順序</b>：第一次調機先按 <b>「🧪 最小試跑」</b> 只測 1 個頻率，通了再改標準 3 頻，能大幅省下除錯時間。</div>
+                </div>
+                <div style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:7px; padding:9px;">
+                  <div style="font-weight:900; color:#92400E; margin-bottom:4px;">🔌 二、現場接線 4 大技巧（最常造成誤判）</div>
+                  <div>• <b>1. 線損補償 (`PathLoss.ini`)</b>：線材、轉接頭與箱體會吃掉 <b>1.5 ~ 4 dB</b>；沒設定補償時量到的功率會整組偏低。</div>
+                  <div>• <b>2. SMA 接頭勿折直角、鎖緊但別鎖死</b>：接觸不良會造成每次重測跳動 <b>3 ~ 10 dB</b>。</div>
+                  <div>• <b>3. 確認實接埠位</b>：線接在儀器 <code>RF1A</code> 還是 <code>RF2A</code>，要與下方的天線 <code>Chain / Port</code> 一致。</div>
+                  <div>• <b>4. 關好屏蔽箱門</b>：測 RX 靈敏度若沒進屏蔽箱，外部 Wi-Fi 雜訊會讓封包數忽高忽低。</div>
+                </div>
+                <div style="background:#ECFDF5; border:1px solid #A7F3D0; border-radius:7px; padding:9px;">
+                  <div style="font-weight:900; color:#065F46; margin-bottom:4px;">🧭 三、關鍵名詞白話翻譯</div>
+                  <div>• <b>頻率 MHz / CH</b>：<code>2412 MHz = CH1</code>、<code>2437 = CH6</code>、<code>2462 = CH11</code>；<code>5180 = CH36</code>（系統會自動換算）。</div>
+                  <div>• <b>EVM 上限 (dB)</b>：訊號歪斜誤差，<b>負值越大越乾淨</b>（例：量到 <code>-32</code> 優於門檻 <code>-28</code> 即 PASS）。</div>
+                  <div>• <b>VSG 電平 (dBm)</b>：RX 時儀器發給板子的音量（越負代表測試距離越遠、門檻越嚴苛）。</div>
+                </div>
+              </div>
+            `;
+
             const step1Body = `
-              <div style="display:flex; flex-direction:column; gap:12px;">
-                <div style="display:grid; grid-template-columns:minmax(180px, 225px) 1fr; gap:12px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; padding:10px; align-items:center;">
-                  <div style="text-align:center;">
-                    ${rfVisualCard}
-                    <div class="mono" style="font-size:0.86rem; font-weight:900; color:#1E293B; margin-top:4px;">${_esc(selectedName)} · 埠位 ${_esc(rfPortText)}</div>
-                  </div>
-                  <div style="display:flex; flex-direction:column; gap:6px; font-size:0.9rem; color:#334155; line-height:1.5;">
-                    <div style="font-weight:900; color:#1E3A8A;">操作流程對照（只要填「測 TX / RX」＋「頻率」）：</div>
-                    <div><b>1. 選方向</b>：測 <b>TX 發射功率</b>（待測板發 ➔ 儀器收），或測 <b>RX 接收靈敏度</b>（儀器發 ➔ 待測板數封包）。</div>
-                    <div><b>2. 選頻率</b>：點擊下方常用頻率按鈕，或自行輸入 MHz 頻率（如 <code>2412</code> / <code>5180</code>）加入下方清單。</div>
-                    <div><b>3. 產出</b>：設定完成後點「下一步 / 匯出」，系統會寫入主表並自動建立 <code>Marco</code> 子頁。</div>
+              <div style="display:flex; flex-direction:column; gap:11px;">
+                <div style="display:grid; grid-template-columns:minmax(220px, 270px) 1fr; gap:12px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; padding:10px; align-items:center;">
+                  <div>${rfVisualCard}</div>
+                  <div style="display:flex; flex-direction:column; gap:8px;">
+                    <div style="font-weight:900; color:#1E3A8A; font-size:0.95rem;">新手建議點法：先選「組合範本」，再微調單一頻率開關</div>
+                    <div style="display:flex; gap:7px; flex-wrap:wrap;">
+                      <button type="button" class="bb-hmi-btn" data-pop-tip="初次接機測試推薦：僅建立 1 筆中頻 CH6 (2437 MHz) TX，快速確認 PC 控板與儀器讀值是否通暢" style="padding:6px 11px; background:#FFFBEB; border-color:#F59E0B; color:#92400E;" onclick="bbRfApplyMentorCombo(${idx},'smoke_1ch')">🧪 最小試跑（只測 2437 MHz TX）</button>
+                      <button type="button" class="bb-hmi-btn" data-pop-tip="產線 2.4G 標準設定：自動排入低/中/高 3 頻 TX ＋ 中頻 RX，並自動去除重複頻率" style="padding:6px 11px; background:#ECFDF5; border-color:#10B981; color:#065F46;" onclick="bbRfApplyMentorCombo(${idx},'starter_24g')">🌿 新手推薦：標準 2.4G 入門（TX 3頻 + RX 1頻）</button>
+                      ${rfEng === 'iqxel' ? `<button type="button" class="bb-hmi-btn" data-pop-tip="同時測試 2.4G 與 5G 雙頻機器，一鍵配置 6 TX + 2 RX" style="padding:6px 11px; background:#EFF6FF; border-color:#60A5FA; color:#1E3A8A;" onclick="bbRfApplyMentorCombo(${idx},'dual_band')">🚀 雙頻全套（2.4G ＋ 5G）</button>` : ''}
+                    </div>
+                    <div style="font-size:0.84rem; color:#475569;">提示：上方組合鈕會<b>直接取代</b>為乾淨名單；若只要手動加減某幾個頻率，請使用下方開關。</div>
                   </div>
                 </div>
 
-                <!-- 1A. 先選我要測 TX / RX，再點選頻率 -->
+                ${_bbRenderStyleCAccordion(
+                  'rfMentorGuideOpen',
+                  '<span style="font-weight:900; color:#0F766E; font-size:0.94rem;">🎓 新手 RF 實戰教室：原理怎麼測、現場接線 4 技巧、名詞白話解說</span>',
+                  '點開查看 TX/RX 原理、PathLoss 線損補償與屏蔽箱接線重點',
+                  mentorGuideBody,
+                  { accentClass: 'accent-blue', defaultOpen: false }
+                )}
+
+                <!-- 開關式頻率點選區（不會重複堆疊！） -->
                 <div style="background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:9px;">
                   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                    <span style="font-weight:900; color:#1E3A8A;">① 先選測試方向：</span>
+                    <span style="font-weight:900; color:#1E3A8A;">① 切換要編輯的方向：</span>
                     ${[
-                      ['tx', '📤 只加 TX 發射測項'],
-                      ['rx', '📥 只加 RX 接收測項'],
-                      ['both', '🔁 同時加 TX ＋ RX']
-                    ].map(([mk, mlbl]) => `
-                      <button type="button" class="bb-opt-pill ${qMode === mk ? 'active' : ''}" style="padding:5px 12px; font-size:0.9rem;" onclick="bbUpdateField(${idx},'rf_quick_mode','${mk}',true)">${mlbl}</button>
+                      ['tx', '📤 編輯 TX 發射頻率', '點選下方頻率按鈕時，切換 TX 發射測試項目的開關'],
+                      ['rx', '📥 編輯 RX 接收頻率', '點選下方頻率按鈕時，切換 RX 靈敏度測試項目的開關'],
+                      ['both', '🔁 同時開關 TX ＋ RX', '點一下同時加入該頻率的 TX 與 RX 測項']
+                    ].map(([mk, mlbl, mtip]) => `
+                      <button type="button" class="bb-opt-pill ${qMode === mk ? 'active' : ''}" data-pop-tip="${mtip}" style="padding:5px 12px; font-size:0.9rem;" onclick="bbUpdateField(${idx},'rf_quick_mode','${mk}',true)">${mlbl}</button>
                     `).join('')}
                   </div>
                   <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                    <span style="font-weight:900; color:#1E3A8A;">② 點頻率直接加入清單：</span>
+                    <span style="font-weight:900; color:#1E3A8A;">② 點頻率開關（✓ 已選 · 再點取消）：</span>
                     ${[
                       ['2412', '2412 MHz (CH1)'],
                       ['2437', '2437 MHz (CH6)'],
                       ['2462', '2462 MHz (CH11)'],
                       ...(rfEng === 'iqxel' ? [['5180', '5180 MHz (CH36)'], ['5500', '5500 MHz (CH100)'], ['5745', '5745 MHz (CH149)']] : [['2472', '2472 MHz (CH13)']])
-                    ].map(([fVal, fLbl]) => `
-                      <button type="button" class="bb-hmi-btn" style="padding:4px 10px; font-size:0.86rem; background:#FFFFFF;" onclick="bbRfQuickAddFreq(${idx},'${fVal}')">+ ${fLbl}</button>
-                    `).join('')}
+                    ].map(([fVal, fLbl]) => {
+                      const isOn = freqChipHas(fVal);
+                      return `
+                        <button type="button" class="bb-hmi-btn ${isOn ? 'active' : ''}" style="padding:4px 10px; font-size:0.86rem; ${isOn ? 'background:#1D4ED8; color:#FFFFFF; border-color:#1E40AF;' : 'background:#FFFFFF;'}" onclick="bbRfToggleFreq(${idx},'${fVal}')">${isOn ? '✓ ' : ''}${fLbl}</button>
+                      `;
+                    }).join('')}
                   </div>
                   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; border-top:1px dashed #93C5FD; padding-top:8px;">
-                    <span style="font-weight:800; font-size:0.88rem; color:#334155;">或輸入任意頻率 (MHz) / 頻道 CH：</span>
-                    <input id="bbRfFreqInput_${idx}" type="text" value="2412" placeholder="例：2412 或 CH6 或 5180" class="mono" style="width:140px; padding:5px 8px; border:1.5px solid #60A5FA; border-radius:6px; background:#FFFFFF; font-weight:800;">
-                    <button type="button" class="btn btn-primary-blue" style="padding:5px 12px; font-size:0.88rem;" onclick="bbRfQuickAddFreq(${idx})">➕ 加入此頻率到清單</button>
-                    <span style="color:#64748B;">|</span>
-                    <button type="button" class="bb-hmi-btn" style="padding:4px 10px; font-size:0.85rem; background:#FFFBEB; border-color:#F59E0B; color:#92400E;" onclick="bbRfAddPreset(${idx},'24g_combo')">⚡ 一鍵填入 2.4G 全套 (TX CH1/6/11 ＋ RX CH6)</button>
+                    <span style="font-weight:800; font-size:0.86rem; color:#334155;">其他特殊頻道（輸入 MHz 或 CH）：</span>
+                    <input id="bbRfFreqInput_${idx}" type="text" value="2422" placeholder="例：2422 或 CH3" class="mono" style="width:125px; padding:4px 8px; border:1.5px solid #60A5FA; border-radius:6px; background:#FFFFFF; font-weight:800;">
+                    <button type="button" class="btn btn-primary-blue" style="padding:4px 11px; font-size:0.86rem;" onclick="bbRfQuickAddFreq(${idx})">➕ 加入自訂頻率</button>
                   </div>
                 </div>
               </div>
             `;
 
+            const combinedRows = [
+              ...txList.map((t, ti) => ({ kind: 'TX', row: t, rIdx: ti, listKey: 'tx_tests' })),
+              ...rxList.map((r, ri) => ({ kind: 'RX', row: r, rIdx: ri, listKey: 'rx_tests' }))
+            ];
+
             const step2Body = `
               <div style="display:flex; flex-direction:column; gap:10px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                  <span style="font-size:0.88rem; font-weight:800; color:#334155;">已排入項目：<b style="color:#1D4ED8;">TX 發射 ${txList.length} 筆</b> · <b style="color:#047857;">RX 接收 ${rxList.length} 筆</b>（點擊上方按鈕即會新增到這裡）</span>
+                  <span style="font-size:0.9rem; font-weight:800; color:#334155;">
+                    目前共 <b style="color:#1D4ED8;">TX ${txList.length} 筆</b> · <b style="color:#047857;">RX ${rxList.length} 筆</b>（已自動過濾重複頻率）
+                  </span>
                   <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button type="button" class="bb-hmi-btn" style="padding:3px 9px; font-size:0.84rem;" onclick="bbRfAddPreset(${idx},'24g_tx')">+ 2.4G TX 3頻</button>
-                    ${rfEng === 'iqxel' ? `<button type="button" class="bb-hmi-btn" style="padding:3px 9px; font-size:0.84rem;" onclick="bbRfAddPreset(${idx},'5g_tx')">+ 5G TX 3頻</button>` : ''}
-                    <button type="button" class="bb-hmi-btn" style="padding:3px 9px; font-size:0.84rem;" onclick="bbRfAddPreset(${idx},'24g_rx')">+ 2.4G RX</button>
-                    ${totalRfRows > 0 ? `<button type="button" class="bb-hmi-btn" style="padding:3px 9px; font-size:0.84rem; color:#B91C1C; border-color:#FCA5A5;" onclick="bbRfClearList(${idx},'all')">🗑️ 清空重選</button>` : ''}
+                    <button type="button" class="bb-hmi-btn ${showFullLimits ? 'active' : ''}" data-pop-tip="平時預設顯示精簡好讀的白話條件；若要細調目標功率 dBm、EVM 上限、MCS 或天線 Chain，點此展開全部欄位" style="padding:4px 10px; font-size:0.85rem;" onclick="bbUpdateField(${idx},'rf_edit_limits',${!showFullLimits},true)">
+                      ${showFullLimits ? '📋 切回新手精簡檢視' : '🔧 展開詳細門檻微調'}
+                    </button>
+                    ${totalRfRows > 0 ? `<button type="button" class="bb-hmi-btn" style="padding:4px 10px; font-size:0.85rem; color:#B91C1C; border-color:#FCA5A5;" onclick="bbRfClearList(${idx},'all')">🗑️ 清空清單</button>` : ''}
                   </div>
                 </div>
 
-                <!-- TX 發射測試項目表 -->
-                <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:9px;">
-                  <div style="font-weight:900; font-size:0.92rem; color:#0F172A; margin-bottom:5px;">📤 TX 發射功率 &amp; EVM 測試項目（待測板發射 ➔ 儀器檢驗）</div>
-                  <div style="overflow-x:auto;">
-                    <table class="meas-table" style="width:100%; font-size:0.85rem;">
-                      <thead><tr><th>頻道 / 頻率(MHz)</th><th>${rfEng === 'mt7682_xelm8' ? 'Rate 速率' : '頻寬 BW'}</th><th>${rfEng === 'mt7682_xelm8' ? 'Tag 標籤' : 'MCS 調變'}</th>${rfEng === 'iqxel' ? '<th>天線 Chain</th>' : ''}<th>目標功率(dBm)</th><th>下限 Min</th><th>上限 Max</th><th>EVM 上限</th><th>刪</th></tr></thead>
+                ${!showFullLimits ? `
+                  <!-- 新手友善精簡檢視（只有 4 欄，免看 100 格數字） -->
+                  <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:9px; overflow-x:auto;">
+                    <table class="meas-table" style="width:100%; font-size:0.88rem;">
+                      <thead>
+                        <tr><th>類型</th><th>頻率 / 頻道</th><th>PASS 判定標準（白話說明）</th><th>操作</th></tr>
+                      </thead>
                       <tbody>
-                        ${txList.map((t, ti) => {
-                          const mhzTxt = _rfChToMhz(t.channel || '6') || '自訂';
+                        ${combinedRows.map(itemRow => {
+                          const rw = itemRow.row || {};
+                          const chStr = String(rw.channel || '6');
+                          const mhzTxt = _rfChToMhz(chStr) || `CH${chStr}`;
+                          const isTx = itemRow.kind === 'TX';
+                          const desc = isTx
+                            ? `期望 <b>${_esc(rw.target_pwr || (rfEng === 'mt7682_xelm8' ? '19' : '15'))} dBm</b>（須介於 <b>${_esc(rw.pwr_min || '13')} ～ ${_esc(rw.pwr_max || '17')} dBm</b> · EVM ≤ <b>${_esc(rw.evm_max || '-28')} dB</b>）`
+                            : `儀器發小訊號 <b>${_esc(rw.rx_level || '-59')} dBm</b>${rfEng === 'mt7682_xelm8' ? ` · 至少收滿 <b>≥ ${_esc(rw.rx_min_ok || '900')}</b> 封` : ' · 檢查收包封數達標'}`;
                           return `
-                          <tr>
-                            <td style="white-space:nowrap;">
-                              <input value="${_esc(t.channel || '6')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'channel',this.value)" title="可輸入頻道數字(如 6)或頻率 MHz(如 2437)" class="mono" style="width:42px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;">
-                              <span id="bbRfMhz_${idx}_tx_tests_${ti}" class="mono" style="font-size:0.78rem; color:#1D4ED8; font-weight:800; margin-left:3px;">${_esc(mhzTxt)}</span>
-                            </td>
-                            <td>${rfEng === 'mt7682_xelm8'
-                              ? `<input value="${_esc(t.rate || '11ag_54')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'rate',this.value)" class="mono" style="width:74px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;">`
-                              : `<select onchange="bbRfSetRowField(${idx},'tx_tests',${ti},'bw',this.value)" style="padding:3px;border:1px solid #94A3B8;border-radius:4px;"><option value="20" ${(t.bw||'20')==='20'?'selected':''}>20 MHz</option><option value="40" ${t.bw==='40'?'selected':''}>40 MHz</option><option value="80" ${t.bw==='80'?'selected':''}>80 MHz</option></select>`}</td>
-                            <td><input value="${_esc(rfEng === 'mt7682_xelm8' ? (t.tag || 'Mid_OFDM-54') : (t.mcs || '7'))}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'${rfEng === 'mt7682_xelm8' ? 'tag' : 'mcs'}',this.value)" class="mono" style="width:${rfEng === 'mt7682_xelm8' ? '98px' : '40px'};padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
-                            ${rfEng === 'iqxel' ? `<td><input value="${_esc(t.antenna || '1')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'antenna',this.value)" class="mono" style="width:38px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>` : ''}
-                            <td><input value="${_esc(t.target_pwr || '15')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'target_pwr',this.value)" class="mono" style="width:44px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
-                            <td><input value="${_esc(t.pwr_min || '13')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'pwr_min',this.value)" class="mono" style="width:44px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
-                            <td><input value="${_esc(t.pwr_max || '17')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'pwr_max',this.value)" class="mono" style="width:44px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
-                            <td><input value="${_esc(t.evm_max || '-28')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'evm_max',this.value)" class="mono" style="width:46px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
-                            <td><button type="button" class="bb-hmi-btn" style="padding:2px 7px; color:#DC2626;" onclick="bbRfDelRow(${idx},'tx_tests',${ti})">✕</button></td>
-                          </tr>
+                            <tr>
+                              <td style="white-space:nowrap; font-weight:900; color:${isTx ? '#1D4ED8' : '#047857'};">${isTx ? '📤 TX 發射' : '📥 RX 接收'}</td>
+                              <td class="mono" style="white-space:nowrap; font-weight:800; color:#0F172A;">${_esc(mhzTxt)} <span style="color:#64748B;">(CH${_esc(chStr)})</span></td>
+                              <td style="color:#334155;">${desc}</td>
+                              <td style="white-space:nowrap;">
+                                <button type="button" class="bb-hmi-btn" style="padding:2px 8px; font-size:0.82rem;" onclick="bbUpdateField(${idx},'rf_edit_limits',true,true)">✏️ 調數值</button>
+                                <button type="button" class="bb-hmi-btn" style="padding:2px 7px; font-size:0.82rem; color:#DC2626;" onclick="bbRfDelRow(${idx},'${itemRow.listKey}',${itemRow.rIdx})">✕</button>
+                              </td>
+                            </tr>
                           `;
-                        }).join('') || '<tr><td colspan="9" style="text-align:center;color:#B45309;background:#FFFBEB;font-weight:700;padding:8px;">尚未加入 TX 測項 — 請於上方 STEP 1 點選「📤 只加 TX」＋ 頻率按鈕加入</td></tr>'}
+                        }).join('') || '<tr><td colspan="4" style="text-align:center;color:#B45309;background:#FFFBEB;font-weight:800;padding:12px;">目前尚無測項 — 請到上方 STEP 1 點「🧪 最小試跑」或任一頻率開關</td></tr>'}
                       </tbody>
                     </table>
                   </div>
-                </div>
+                ` : `
+                  <!-- 進階詳細微調表 -->
+                  <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:9px;">
+                    <div style="font-weight:900; font-size:0.92rem; color:#0F172A; margin-bottom:5px;">📤 TX 發射功率 &amp; EVM 參數微調</div>
+                    <div style="overflow-x:auto;">
+                      <table class="meas-table" style="width:100%; font-size:0.85rem;">
+                        <thead><tr>
+                          <th>頻道 / 頻率(MHz)</th>
+                          <th>${rfEng === 'mt7682_xelm8' ? 'Rate 速率' : '頻寬 BW'}</th>
+                          <th>${rfEng === 'mt7682_xelm8' ? 'Tag 標籤' : 'MCS'}</th>
+                          ${rfEng === 'iqxel' ? '<th data-pop-tip="天線埠位編號（單天線填 1；接 RF2A/第2根天線改填 2）">Chain</th>' : ''}
+                          <th data-pop-tip="告訴待測板預計要發射多大的功率 (dBm)，常見 2.4G 約 15~19 dBm">目標(dBm)</th>
+                          <th data-pop-tip="實測功率最低不可低於此數值，建議比目標小 2 dB">下限 Min</th>
+                          <th data-pop-tip="實測功率最高不可超過此數值，建議比目標大 2 dB">上限 Max</th>
+                          <th data-pop-tip="調變誤差 EVM 上限 (dB)，負越多訊號越乾淨，如 -28 表示必須小於等於 -28 dB">EVM 上限</th>
+                          <th>刪</th>
+                        </tr></thead>
+                        <tbody>
+                          ${txList.map((t, ti) => {
+                            const mhzTxt = _rfChToMhz(t.channel || '6') || '自訂';
+                            return `
+                            <tr>
+                              <td style="white-space:nowrap;">
+                                <input value="${_esc(t.channel || '6')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'channel',this.value)" class="mono" style="width:42px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;">
+                                <span id="bbRfMhz_${idx}_tx_tests_${ti}" class="mono" style="font-size:0.78rem; color:#1D4ED8; font-weight:800; margin-left:3px;">${_esc(mhzTxt)}</span>
+                              </td>
+                              <td>${rfEng === 'mt7682_xelm8'
+                                ? `<input value="${_esc(t.rate || '11ag_54')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'rate',this.value)" class="mono" style="width:78px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;">`
+                                : `<select onchange="bbRfSetRowField(${idx},'tx_tests',${ti},'bw',this.value)" style="padding:3px;border:1px solid #94A3B8;border-radius:4px;"><option value="20" ${(t.bw||'20')==='20'?'selected':''}>20 MHz</option><option value="40" ${t.bw==='40'?'selected':''}>40 MHz</option><option value="80" ${t.bw==='80'?'selected':''}>80 MHz</option></select>`}</td>
+                              <td><input value="${_esc(rfEng === 'mt7682_xelm8' ? (t.tag || 'Mid_OFDM-54') : (t.mcs || '7'))}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'${rfEng === 'mt7682_xelm8' ? 'tag' : 'mcs'}',this.value)" class="mono" style="width:${rfEng === 'mt7682_xelm8' ? '122px' : '42px'};padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                              ${rfEng === 'iqxel' ? `<td><input value="${_esc(t.antenna || '1')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'antenna',this.value)" class="mono" style="width:38px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>` : ''}
+                              <td><input value="${_esc(t.target_pwr || '15')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'target_pwr',this.value)" class="mono" style="width:46px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                              <td><input value="${_esc(t.pwr_min || '13')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'pwr_min',this.value)" class="mono" style="width:46px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                              <td><input value="${_esc(t.pwr_max || '17')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'pwr_max',this.value)" class="mono" style="width:46px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                              <td><input value="${_esc(t.evm_max || '-28')}" oninput="bbRfSetRowField(${idx},'tx_tests',${ti},'evm_max',this.value)" class="mono" style="width:48px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                              <td><button type="button" class="bb-hmi-btn" style="padding:2px 7px; color:#DC2626;" onclick="bbRfDelRow(${idx},'tx_tests',${ti})">✕</button></td>
+                            </tr>
+                            `;
+                          }).join('') || '<tr><td colspan="9" style="text-align:center;color:#64748B;padding:8px;">無 TX 測項</td></tr>'}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
 
-                <!-- RX 靈敏度測試項目表 -->
-                <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:9px;">
-                  <div style="font-weight:900; font-size:0.92rem; color:#0F172A; margin-bottom:5px;">📥 RX 接收靈敏度 (PER) 測試項目（儀器送小信號 ➔ 待測板數封包）</div>
-                  <div style="overflow-x:auto;">
-                    <table class="meas-table" style="width:100%; font-size:0.85rem;">
-                      <thead><tr><th>頻道 / 頻率(MHz)</th><th>${rfEng === 'mt7682_xelm8' ? 'Rate 速率' : '頻寬 BW'}</th><th>${rfEng === 'mt7682_xelm8' ? 'Tag 標籤' : 'MCS 調變'}</th>${rfEng === 'iqxel' ? '<th>天線 Chain</th>' : ''}<th>VSG 電平 (dBm)</th>${rfEng === 'mt7682_xelm8' ? '<th>最小 OK 包數</th>' : ''}<th>刪</th></tr></thead>
-                      <tbody>
-                        ${rxList.map((r, ri) => {
-                          const mhzTxt = _rfChToMhz(r.channel || '6') || '自訂';
-                          return `
-                          <tr>
-                            <td style="white-space:nowrap;">
-                              <input value="${_esc(r.channel || '6')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'channel',this.value)" title="可輸入頻道數字(如 6)或頻率 MHz(如 2437)" class="mono" style="width:44px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;">
-                              <span id="bbRfMhz_${idx}_rx_tests_${ri}" class="mono" style="font-size:0.78rem; color:#047857; font-weight:800; margin-left:3px;">${_esc(mhzTxt)}</span>
-                            </td>
-                            <td>${rfEng === 'mt7682_xelm8'
-                              ? `<input value="${_esc(r.rate || '11ag_54')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'rate',this.value)" class="mono" style="width:74px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;">`
-                              : `<select onchange="bbRfSetRowField(${idx},'rx_tests',${ri},'bw',this.value)" style="padding:3px;border:1px solid #94A3B8;border-radius:4px;"><option value="20" ${(r.bw||'20')==='20'?'selected':''}>20 MHz</option><option value="40" ${r.bw==='40'?'selected':''}>40 MHz</option><option value="80" ${r.bw==='80'?'selected':''}>80 MHz</option></select>`}</td>
-                            <td><input value="${_esc(rfEng === 'mt7682_xelm8' ? (r.tag || 'CH1_OFDM-54') : (r.mcs || '7'))}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'${rfEng === 'mt7682_xelm8' ? 'tag' : 'mcs'}',this.value)" class="mono" style="width:${rfEng === 'mt7682_xelm8' ? '98px' : '40px'};padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
-                            ${rfEng === 'iqxel' ? `<td><input value="${_esc(r.antenna || '1')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'antenna',this.value)" class="mono" style="width:38px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>` : ''}
-                            <td><input value="${_esc(r.rx_level || '-59')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'rx_level',this.value)" class="mono" style="width:62px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
-                            ${rfEng === 'mt7682_xelm8' ? `<td><input value="${_esc(r.rx_min_ok || '900')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'rx_min_ok',this.value)" class="mono" style="width:58px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>` : ''}
-                            <td><button type="button" class="bb-hmi-btn" style="padding:2px 7px; color:#DC2626;" onclick="bbRfDelRow(${idx},'rx_tests',${ri})">✕</button></td>
-                          </tr>
-                          `;
-                        }).join('') || '<tr><td colspan="7" style="text-align:center;color:#64748B;padding:8px;">目前無 RX 測項（僅測 TX 可留空；需要測 RX 請從上方 STEP 1 加入）</td></tr>'}
-                      </tbody>
-                    </table>
+                  <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:9px;">
+                    <div style="font-weight:900; font-size:0.92rem; color:#0F172A; margin-bottom:5px;">📥 RX 接收靈敏度 (PER) 參數微調</div>
+                    <div style="overflow-x:auto;">
+                      <table class="meas-table" style="width:100%; font-size:0.85rem;">
+                        <thead><tr>
+                          <th>頻道 / 頻率(MHz)</th>
+                          <th>${rfEng === 'mt7682_xelm8' ? 'Rate 速率' : '頻寬 BW'}</th>
+                          <th>${rfEng === 'mt7682_xelm8' ? 'Tag 標籤' : 'MCS'}</th>
+                          ${rfEng === 'iqxel' ? '<th>Chain</th>' : ''}
+                          <th data-pop-tip="儀器端送出的微弱訊號強度 (dBm)，越負越難收到（常用 -59 到 -75 dBm）">VSG 電平 (dBm)</th>
+                          ${rfEng === 'mt7682_xelm8' ? '<th>最小 OK 包數</th>' : ''}
+                          <th>刪</th>
+                        </tr></thead>
+                        <tbody>
+                          ${rxList.map((r, ri) => {
+                            const mhzTxt = _rfChToMhz(r.channel || '6') || '自訂';
+                            return `
+                            <tr>
+                              <td style="white-space:nowrap;">
+                                <input value="${_esc(r.channel || '6')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'channel',this.value)" class="mono" style="width:44px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;">
+                                <span id="bbRfMhz_${idx}_rx_tests_${ri}" class="mono" style="font-size:0.78rem; color:#047857; font-weight:800; margin-left:3px;">${_esc(mhzTxt)}</span>
+                              </td>
+                              <td>${rfEng === 'mt7682_xelm8'
+                                ? `<input value="${_esc(r.rate || '11ag_54')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'rate',this.value)" class="mono" style="width:78px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;">`
+                                : `<select onchange="bbRfSetRowField(${idx},'rx_tests',${ri},'bw',this.value)" style="padding:3px;border:1px solid #94A3B8;border-radius:4px;"><option value="20" ${(r.bw||'20')==='20'?'selected':''}>20 MHz</option><option value="40" ${r.bw==='40'?'selected':''}>40 MHz</option><option value="80" ${r.bw==='80'?'selected':''}>80 MHz</option></select>`}</td>
+                              <td><input value="${_esc(rfEng === 'mt7682_xelm8' ? (r.tag || 'CH1_OFDM-54') : (r.mcs || '7'))}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'${rfEng === 'mt7682_xelm8' ? 'tag' : 'mcs'}',this.value)" class="mono" style="width:${rfEng === 'mt7682_xelm8' ? '122px' : '42px'};padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                              ${rfEng === 'iqxel' ? `<td><input value="${_esc(r.antenna || '1')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'antenna',this.value)" class="mono" style="width:38px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>` : ''}
+                              <td><input value="${_esc(r.rx_level || '-59')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'rx_level',this.value)" class="mono" style="width:62px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>
+                              ${rfEng === 'mt7682_xelm8' ? `<td><input value="${_esc(r.rx_min_ok || '900')}" oninput="bbRfSetRowField(${idx},'rx_tests',${ri},'rx_min_ok',this.value)" class="mono" style="width:58px;padding:3px 5px;border:1px solid #94A3B8;border-radius:4px;"></td>` : ''}
+                              <td><button type="button" class="bb-hmi-btn" style="padding:2px 7px; color:#DC2626;" onclick="bbRfDelRow(${idx},'rx_tests',${ri})">✕</button></td>
+                            </tr>
+                            `;
+                          }).join('') || '<tr><td colspan="7" style="text-align:center;color:#64748B;padding:8px;">無 RX 測項</td></tr>'}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                </div>
+                `}
               </div>
             `;
 
             const step3Body = `
               <div style="display:flex; flex-direction:column; gap:10px;">
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                  <span style="font-weight:900; color:#334155;">待測板控制方式：</span>
-                  <button type="button" class="bb-hmi-btn ${rfEng === 'iqxel' ? 'active' : ''}" onclick="bbUpdateField(${idx},'rf_engine','iqxel',true)">📡 Broadcom (wl 指令 + WIFI Tx/Rx MCS 子頁)</button>
-                  <button type="button" class="bb-hmi-btn ${rfEng === 'mt7682_xelm8' ? 'active' : ''}" onclick="bbUpdateField(${idx},'rf_engine','mt7682_xelm8',true)">🔥 MT7682 (DutMT7682.dll · Peter 02. RF 實戰)</button>
+                  <span style="font-weight:900; color:#334155;">待測板晶片控制模式：</span>
+                  <button type="button" class="bb-hmi-btn ${rfEng === 'iqxel' ? 'active' : ''}" data-pop-tip="大多數 Linux / Broadcom 機種：電腦透過 LAN@wl 下指令控板，配合標準 WIFI Tx/Rx MCS 子表" onclick="bbRfSwitchEngine(${idx},'iqxel')">📡 Broadcom / 通用 Wi-Fi (wl 指令)</button>
+                  <button type="button" class="bb-hmi-btn ${rfEng === 'mt7682_xelm8' ? 'active' : ''}" data-pop-tip="聯發科 MT7682 方案（對照 Peter 實戰範例）：使用 DutMT7682.dll + XelM8-A/B（含 TX-Cal eFuse 校準）" onclick="bbRfSwitchEngine(${idx},'mt7682_xelm8')">🔥 MT7682 + XelM8 (Peter 實戰)</button>
                 </div>
 
                 ${rfEng === 'mt7682_xelm8' ? `
@@ -5858,7 +6073,7 @@
                   </div>
                 ` : `
                   <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:10px;">
-                    <label style="font-weight:700;">儀器連線設定 (IP, 機型, 介面, 埠位, Timeout, 線損檔)
+                    <label style="font-weight:700;" data-pop-tip="格式：儀器IP,機型代碼,介面,Port,逾時ms,線損補償檔名。量產時務必把實際量過線損的 PathLoss.ini 放進 System 資料夾">儀器連線與線損設定 (IP, 機型, 介面, 埠位, Timeout, PathLoss)
                       <input value="${_esc(c.settings_str || '192.168.100.254,1,2,1,60000,PathLoss.ini')}" oninput="bbUpdateField(${idx},'settings_str',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                     </label>
                     <label style="font-weight:700;">群組測項名稱 (Title)
@@ -5870,8 +6085,8 @@
                 <div style="background:#ECFDF5; border:1.5px solid #10B981; border-radius:8px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                   <div style="font-size:0.9rem; color:#065F46; font-weight:800;">
                     ${totalRfRows > 0
-                      ? `✅ 已排好 <b>TX ${txList.length} 筆 + RX ${rxList.length} 筆</b>（展開下方「即時 Excel 腳本列預覽」可查看產出表格，匯出時會自動附帶 Marco 子頁）。`
-                      : `⚠️ 目前清單為空 — 請回上方 STEP 1 點選至少 1 個頻率，才能產出 RF 測試列。`}
+                      ? `✅ 已就緒：<b>TX ${txList.length} 筆 + RX ${rxList.length} 筆</b>（匯出時會寫入主表並自動建立完整 Marco 子頁）。`
+                      : `⚠️ 尚無測項 — 請回上方 STEP 1 選「🧪 最小試跑」或點選至少 1 個頻率開關。`}
                   </div>
                   <button type="button" class="btn btn-primary-green" style="padding:6px 15px; font-weight:900;" onclick="bbGoView('export')">🚀 完成設定，前往「一鍵產出 Excel」 ▶</button>
                 </div>
@@ -5880,13 +6095,13 @@
 
             hmiHtml = `
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-                <span style="font-weight:900; color:#6D28D9; font-size:1.05rem;">📶 ${_esc(selectedName)} RF 無線測試導引面板（選 TX/RX ➔ 選頻率 ➔ 產出 Excel）</span>
+                <span style="font-weight:900; color:#6D28D9; font-size:1.05rem;">📶 ${_esc(selectedName)} RF 無線測試精靈（選 TX/RX ➔ 選頻率 ➔ 產出 Excel）</span>
                 <button type="button" class="bb-hmi-btn" style="padding:4px 10px; background:#F5F3FF; border-color:#C4B5FD; color:#5B21B6;" onclick="bbSelectBuilderInst(${idx},'FC6000')">📻 改測 433MHz Sub-G？切至 FC6000</button>
               </div>
               <div class="bb-step-stack">
-                ${_bbStepBox('STEP 1', '決定要測 TX (發射) 或 RX (接收)，並點選頻率加入清單', step1Body)}
-                ${_bbStepBox('STEP 2', '檢視並微調排入清單的頻率與 PASS 上下限', step2Body, { tinted: true })}
-                ${_bbStepBox('STEP 3', '控板晶片方案設定、接線說明與產出 Excel', step3Body)}
+                ${_bbStepBox('STEP 1', '決定要測 TX / RX 並選擇頻率（含新手實戰接線教學）', step1Body)}
+                ${_bbStepBox('STEP 2', '檢視已排定的 RF 測項清單（預設白話簡表，可切換展開微調）', step2Body, { tinted: true })}
+                ${_bbStepBox('STEP 3', '確認待測板晶片控制模式並產出 Excel', step3Body)}
               </div>
             `;
           }
