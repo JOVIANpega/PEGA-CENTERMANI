@@ -4514,6 +4514,11 @@ def run_all_verifications():
                           "v0.8.127 治具自訂通道 FUART/38400/Fixture_in 指令與 @Fixture_in_ok 回覆實測 0 Error 通過",
                           f"errs={v127_ar.get('errors')}")
 
+                    # [v0.8.128] 左側積木庫預設滿版整齊 3 欄無右空白帶
+                    check("repeat(3, minmax(calc(82px * var(--app-scale, 1)), 1fr))" in cb_107
+                          and ".bb-poker-grid .bb-poker-card { width:100%; min-width:0; }" in cb_107,
+                          "v0.8.128 左側積木庫預設滿版均分 3 欄無右餘白檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

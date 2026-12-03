@@ -743,7 +743,8 @@
         .bb-splitter-bar { width:3px; height:44px; border-radius:999px; background:#94A3B8; }
         .bb-right-pane { flex:1 1 0%; min-width:260px; background:#FAF5FF; border:1.5px dashed #C084FC; border-radius:10px; padding:12px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; height:100%; overflow-y:auto; }
         /* 直立積木方格（左欄 3 列網格 & 右欄橫向串接共用完全相同尺寸，隨 --app-scale 等比縮放） */
-        .bb-poker-grid { display:grid; grid-template-columns:repeat(auto-fill, calc(88px * var(--app-scale, 1))); gap:7px; justify-content:start; }
+        .bb-poker-grid { display:grid; grid-template-columns:repeat(3, minmax(calc(82px * var(--app-scale, 1)), 1fr)); gap:8px; justify-content:stretch; }
+        .bb-poker-grid .bb-poker-card { width:100%; min-width:0; }
         .bb-poker-track { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
         .bb-poker-card { width:calc(88px * var(--app-scale, 1)); height:calc(108px * var(--app-scale, 1)); min-width:calc(88px * var(--app-scale, 1)); min-height:calc(108px * var(--app-scale, 1)); box-sizing:border-box; border-radius:9px; padding:5px 5px 5px 5px; border:1.5px solid #CBD5E1; border-top:4px solid #3B82F6; background:#FFFFFF; display:flex; flex-direction:column; align-items:center; justify-content:space-between; text-align:center; transition:all 0.14s ease; user-select:none; position:relative; }
         .bb-poker-card.palette-card { cursor:grab; }
