@@ -4659,11 +4659,10 @@ def run_all_verifications():
                           and "_bbDefaultInspectorHtml" in cb_107
                           and "#bbPopWindow { display:none !important; }" in cb_107
                           and "點擊執行「" not in idx_131
-                          and "left: 50%;" in css_131
-                          and "background: #F0F9FF;" in css_131,
-                          "v0.8.131 方案 A 全站取消追蹤黑框與重複廢話提示、改為下方固定提示欄檢查通過")
+                          and "background: #FFFBEB;" in css_131,
+                          "v0.8.131 方案 A 全站取消追蹤黑框與重複廢話提示、改為固定提示欄檢查通過")
 
-                    # [v0.8.132] 其他頁面常駐顯示底部固定提示欄 + 既有腳本編修/Log分析真實 data-pop-tip + .has-popup 改由底欄呈現
+                    # [v0.8.132] 其他頁面常駐顯示固定提示欄 + 既有腳本編修/Log分析真實 data-pop-tip + .has-popup 改由固定欄呈現
                     check("window._syncAppFooterBar = renderIdleFooter" in idx_131
                           and "readPopupCardTip" in idx_131
                           and "選擇要編修的 TestFlow.xlsx" in idx_131
@@ -4671,7 +4670,20 @@ def run_all_verifications():
                           and ".has-popup .popup-card" in css_131
                           and "display: none !important;" in css_131
                           and "_syncAppFooterBar()" in cb_107,
-                          "v0.8.132 所有非積木頁常駐底部固定提示欄 + 既有編修/Log 按鈕實質提示 + 撤除 .has-popup 彈框檢查通過")
+                          "v0.8.132 所有非積木頁常駐固定提示欄 + 既有編修/Log 按鈕實質提示 + 撤除 .has-popup 彈框檢查通過")
+
+                    # [v0.8.133] 方案 A3 花俏卡通動畫版：頂部置頂 2.5D 漫畫說明泡泡 + SVG 動態虛線指向引線 + 積木區同步套用
+                    check("position: sticky;" in css_131
+                          and "0 4px 0 #D97706" in css_131
+                          and "appComicAnts" in css_131
+                          and "appComicWiggle" in css_131
+                          and 'id="appComicHookSvg"' in idx_131
+                          and "window._drawComicHook" in idx_131
+                          and "★ 功能說明泡泡" in idx_131
+                          and "★ 積木說明泡泡" in cb_107
+                          and "is-comic-pop" in cb_107
+                          and "_drawComicHook(cardEl, bar)" in cb_107,
+                          "v0.8.133 方案 A3 全站置頂 2.5D 漫畫泡泡、動態虛線指向引線與積木區同步升級檢查通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Centimani Studio V2.4 — 智慧腳本健檢修復與母體產生工作台</title>
-<link rel="stylesheet" href="/css/app.css?v=0.8.132">
+<link rel="stylesheet" href="/css/app.css?v=0.8.133">
 <script>
 (function(){
   try {
@@ -31,7 +31,7 @@
 <div class="top-header">
   <div class="brand-group" style="flex-wrap:wrap; align-items:center; gap:10px;">
     <span class="brand-title">Centimani Studio V2.4</span>
-    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.132</span>
+    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.133</span>
     <div class="top-nav-pills">
       <button id="topNavHome" class="top-nav-pill active" onclick="switchTab('home')">🏠 首頁</button>
       <button id="topNavAudit" class="top-nav-pill" style="display:none;" onclick="switchTab('audit')">🔍 01 腳本健檢</button>
@@ -86,6 +86,7 @@
 @keyframes spinLoading { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 </style>
   <div id="loadingTimerBar" style="display:none; align-items:center; gap:10px; background:#EFF6FF; border:1.5px solid #3B82F6; color:#1E3A8A; border-radius:6px; padding:8px 12px; margin-bottom:10px; font-weight:700; font-size:0.9rem;"></div>
+  <div id="appGlobalBtnPop" class="app-btn-popup"></div>
   <div id="panelHome" style="display:block;">
     <div style="margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #CBD5E1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
       <div>
@@ -2038,18 +2039,26 @@
 </div>
 
 <div id="mtpWizardModal" class="modal-backdrop" onclick="if(event.target===this && typeof closeMtpWizardModal==='function') closeMtpWizardModal()"></div>
-<div id="appGlobalBtnPop" class="app-btn-popup"></div>
-<script src="/js/inst_hmi.js?v=0.8.132"></script>
-<script src="/js/audit_editors.js?v=0.8.132"></script>
-<script src="/js/flow_guide.js?v=0.8.132"></script>
-<script src="/js/block_sorter.js?v=0.8.132"></script>
-<script src="/js/script_qa.js?v=0.8.132"></script>
-<script src="/js/sfis_hmi.js?v=0.8.132"></script>
-<script src="/js/template_sku_wizard.js?v=0.8.132"></script>
-<script src="/js/create_block_builder.js?v=0.8.132"></script>
-<script src="/js/mtp_wizard.js?v=0.8.132"></script>
+<svg id="appComicHookSvg" aria-hidden="true">
+  <defs>
+    <marker id="appComicArrowHead" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 10.5 6 L 1 10.5 z" fill="#D97706" stroke="#78350F" stroke-width="1"></path>
+    </marker>
+  </defs>
+  <rect id="appComicRing" x="0" y="0" width="0" height="0" rx="10" fill="none" stroke="#D97706" stroke-width="2.4" stroke-dasharray="6 4" opacity="0"></rect>
+  <path id="appComicHookPath" class="app-comic-hook-path" d="" fill="none" stroke="#D97706" stroke-width="2.6" stroke-dasharray="7 4" stroke-linecap="round" marker-end="url(#appComicArrowHead)" opacity="0"></path>
+</svg>
+<script src="/js/inst_hmi.js?v=0.8.133"></script>
+<script src="/js/audit_editors.js?v=0.8.133"></script>
+<script src="/js/flow_guide.js?v=0.8.133"></script>
+<script src="/js/block_sorter.js?v=0.8.133"></script>
+<script src="/js/script_qa.js?v=0.8.133"></script>
+<script src="/js/sfis_hmi.js?v=0.8.133"></script>
+<script src="/js/template_sku_wizard.js?v=0.8.133"></script>
+<script src="/js/create_block_builder.js?v=0.8.133"></script>
+<script src="/js/mtp_wizard.js?v=0.8.133"></script>
 <script>
-// 方案 A：全站常駐底端固定說明欄（所有其他頁面常駐顯示；積木編排頁已有 #bbInspectorHelpBar 時自動讓位，絕不跳遮擋黑框）
+// 方案 A3：頂部 2.5D 漫畫說明泡泡 ＋ 動態虛線指向引線（非積木頁置頂固定，積木頁與 #bbInspectorHelpBar 連動）
 (function initGlobalButtonPopup() {
   const escH = (s) => String(s || '').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
   let activeEl = null;
@@ -2058,29 +2067,81 @@
     const bbBar = document.getElementById('bbInspectorHelpBar');
     return !!(bbBar && bbBar.offsetParent !== null);
   };
+  window._clearComicHook = function () {
+    const ring = document.getElementById('appComicRing');
+    const path = document.getElementById('appComicHookPath');
+    if (ring) ring.setAttribute('opacity', '0');
+    if (path) {
+      path.setAttribute('d', '');
+      path.setAttribute('opacity', '0');
+    }
+  };
+  window._drawComicHook = function (srcEl, bubEl) {
+    const ring = document.getElementById('appComicRing');
+    const path = document.getElementById('appComicHookPath');
+    if (!ring || !path || !srcEl || !bubEl || srcEl.closest('.modal-backdrop.open')) {
+      window._clearComicHook();
+      return;
+    }
+    const sr = srcEl.getBoundingClientRect();
+    const br = bubEl.getBoundingClientRect();
+    if (!sr.width || !sr.height || !br.width || !br.height) {
+      window._clearComicHook();
+      return;
+    }
+    ring.setAttribute('x', (sr.left - 3).toFixed(1));
+    ring.setAttribute('y', (sr.top - 3).toFixed(1));
+    ring.setAttribute('width', (sr.width + 6).toFixed(1));
+    ring.setAttribute('height', (sr.height + 6).toFixed(1));
+    ring.setAttribute('opacity', '1');
+
+    let d = '';
+    if (sr.right < br.left - 14) {
+      const sx = sr.right + 4;
+      const sy = sr.top + sr.height / 2;
+      const tx = br.left - 5;
+      const ty = Math.max(br.top + 16, Math.min(br.bottom - 16, sy));
+      const cx = (sx + tx) / 2;
+      const cy = Math.min(sy, ty) - 24;
+      d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+    } else if (sr.top >= br.bottom + 6) {
+      const sx = sr.left + sr.width / 2;
+      const sy = sr.top - 4;
+      const tx = Math.max(br.left + 32, Math.min(br.right - 32, sx));
+      const ty = br.bottom + 6;
+      const dx = (tx - sx) * 0.35;
+      const cy = (sy + ty) / 2;
+      d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${(sx + dx).toFixed(1)} ${cy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+    } else if (sr.bottom <= br.top - 6) {
+      const sx = sr.left + sr.width / 2;
+      const sy = sr.bottom + 4;
+      const tx = Math.max(br.left + 32, Math.min(br.right - 32, sx));
+      const ty = br.top - 6;
+      const dx = (tx - sx) * 0.35;
+      const cy = (sy + ty) / 2;
+      d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${(sx + dx).toFixed(1)} ${cy.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+    }
+    if (d) {
+      path.setAttribute('d', d);
+      path.setAttribute('opacity', '0.95');
+    } else {
+      path.setAttribute('d', '');
+      path.setAttribute('opacity', '0');
+    }
+  };
   const renderIdleFooter = () => {
+    window._clearComicHook();
     const pop = getPop();
     if (!pop) return;
-    pop.style.top = 'auto';
-    pop.style.bottom = '8px';
+    pop.classList.remove('is-comic-pop');
     if (isBbInspectorOn()) {
       pop.style.display = 'none';
       return;
     }
     pop.style.display = 'flex';
-    pop.innerHTML = '<span style="font-weight:900; color:#0369A1; white-space:nowrap;">💡 操作提示列：</span><span style="color:#475569; font-weight:700;">將游標移到上方按鈕或功能圖示，此處會即時顯示用途說明（0 遮擋設計）</span>';
+    pop.innerHTML = '<span class="app-comic-badge">★ 功能說明泡泡</span><span style="color:#78350F; font-weight:700;">將游標移到下方任一按鈕，即刻以卡通虛線指向顯示用途說明（0 遮擋設計）</span>';
   };
   window._syncAppFooterBar = renderIdleFooter;
-  const posPop = (pop, evt) => {
-    const cy = evt ? (evt.clientY || 0) : 0;
-    if (cy >= window.innerHeight - 92) {
-      pop.style.top = '56px';
-      pop.style.bottom = 'auto';
-    } else {
-      pop.style.top = 'auto';
-      pop.style.bottom = '8px';
-    }
-  };
   const readPopupCardTip = (el) => {
     const hp = el && el.closest ? el.closest('.has-popup') : null;
     const pc = hp ? hp.querySelector('.popup-card') : null;
@@ -2119,16 +2180,12 @@
       renderIdleFooter();
       return;
     }
-    pop.innerHTML = (rawLbl && !cleanTip.startsWith(rawLbl))
-      ? `<span style="font-weight:900; color:#0369A1; white-space:nowrap;">💡 ${escH(rawLbl)}：</span><span style="color:#0F172A; font-weight:700;">${escH(cleanTip)}</span>`
-      : `<span style="color:#0F172A; font-weight:700;">💡 ${escH(cleanTip)}</span>`;
+    pop.innerHTML = `<span class="app-comic-badge">★ 功能說明泡泡</span><span style="font-weight:800; color:#0F172A;">${escH(cleanTip)}</span>`;
     pop.style.display = 'flex';
-    posPop(pop, e);
-  });
-  document.addEventListener('mousemove', (e) => {
-    if (!activeEl) return;
-    const pop = getPop();
-    if (pop && pop.style.display !== 'none') posPop(pop, e);
+    pop.classList.remove('is-comic-pop');
+    void pop.offsetWidth;
+    pop.classList.add('is-comic-pop');
+    window._drawComicHook(target, pop);
   });
   document.addEventListener('mouseout', (e) => {
     if (!activeEl) return;
@@ -2141,6 +2198,8 @@
     activeEl = null;
     renderIdleFooter();
   });
+  document.addEventListener('scroll', () => window._clearComicHook(), true);
+  document.addEventListener('pointerdown', () => window._clearComicHook(), true);
   document.addEventListener('click', () => { setTimeout(renderIdleFooter, 40); }, true);
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', renderIdleFooter);

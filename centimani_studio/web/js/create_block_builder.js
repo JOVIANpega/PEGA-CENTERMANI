@@ -809,7 +809,8 @@
         .bb-step-pill.active { filter:none !important; opacity:1 !important; transform:translateY(-2px); border:2px solid #2563EB; background:#DBEAFE; box-shadow:0 4px 12px rgba(37,99,235,0.22); }
         .bb-step-pill.active.is-red { border-color:#DC2626; background:#FEE2E2; box-shadow:0 4px 12px rgba(220,38,38,0.22); }
         #bbPopWindow { display:none !important; }
-        .bb-inspector-bar { background:#F8FAFC; border:1.5px solid #BAE6FD; border-left:5px solid #0284C7; border-radius:9px; padding:9px 13px; margin-top:12px; min-height:74px; display:flex; flex-direction:column; justify-content:center; gap:4px; }
+        .bb-inspector-bar { background:#FFFBEB; border:2px solid #78350F; border-radius:12px; padding:10px 14px; margin-top:14px; min-height:78px; display:flex; flex-direction:column; justify-content:center; gap:5px; box-shadow:0 4px 0 #D97706, 0 8px 16px rgba(180,83,9,0.09); }
+        .bb-inspector-bar.is-comic-pop { animation:appComicPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1); }
         /* 方案 B 儀器設定頁（左側可摺疊垂直清單 ＋ 右側人機介面優先） */
         .bb-inst-split { display:flex; gap:12px; align-items:stretch; min-height:420px; }
         .bb-inst-list-col { flex:0 0 calc(300px * var(--app-scale, 1)); width:calc(300px * var(--app-scale, 1)); max-width:44%; display:flex; flex-direction:column; gap:8px; background:#FFFFFF; border:1.5px solid #FECACA; border-radius:10px; padding:10px; box-sizing:border-box; }
@@ -972,8 +973,11 @@
 
   function _bbDefaultInspectorHtml() {
     return `
-      <div style="font-weight:900; font-size:0.95rem; color:#0369A1;">💡 積木用途與實戰說明欄（0 遮擋設計）</div>
-      <div style="font-size:0.9rem; color:#475569; font-weight:700;">將游標移到左側「積木庫」或上方「已排定執行序列」的任一積木，此處會即時顯示用途與寫入範例，不再跳出黑框遮擋按鈕。</div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span class="app-comic-badge">★ 積木說明泡泡</span>
+        <span style="font-weight:900; font-size:0.95rem; color:#78350F;">游標移到上方／左側任一積木，即刻彈出卡通虛線指向與範例</span>
+      </div>
+      <div style="font-size:0.9rem; color:#475569; font-weight:700;">卡片與按鈕保持 0 遮擋，拖曳與點擊 ◀ ✔ ▶ 不被干擾。</div>
     `;
   }
 
@@ -984,24 +988,36 @@
     const meta = META_BY_KIND[kind];
     const bar = document.getElementById('bbInspectorHelpBar');
     if (!meta || !bar) return;
+    const cardEl = evt && evt.target && evt.target.closest ? evt.target.closest('.bb-poker-card') : null;
+    if (cardEl && typeof window._drawComicHook === 'function') {
+      window._drawComicHook(cardEl, bar);
+    }
     if (bar.dataset.activeKind === String(kind)) return;
     bar.dataset.activeKind = String(kind);
     bar.innerHTML = `
       <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
-        <span style="font-weight:900; font-size:0.96rem; color:${meta.exclusivePage ? '#991B1B' : '#0369A1'};">${_esc(meta.icon || '')} ${_esc(meta.popTitle || meta.name)}</span>
-        <span style="font-size:0.84rem; font-weight:800; color:#64748B;">${meta.tier === 'advanced' ? '🔮 進階專用' : '🧱 常用積木'}</span>
+        <span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="app-comic-badge">★ 積木說明泡泡</span>
+          <span style="font-weight:900; font-size:0.96rem; color:${meta.exclusivePage ? '#991B1B' : '#78350F'};">${_esc(meta.icon || '')} ${_esc(meta.popTitle || meta.name)}</span>
+        </span>
+        <span style="font-size:0.84rem; font-weight:800; color:#92400E; background:#FEF3C7; border:1px solid #F59E0B; border-radius:999px; padding:1px 8px;">${meta.tier === 'advanced' ? '🔮 進階專用' : '🧱 常用積木'}</span>
       </div>
-      <div style="font-size:0.9rem; color:#334155; font-weight:700; line-height:1.45;">${_esc(meta.popDesc || '')}</div>
-      ${meta.popExample ? `<div class="mono" style="background:#EFF6FF; border:1px solid #BFDBFE; color:#1E3A8A; padding:4px 8px; border-radius:6px; font-size:0.88rem; font-weight:700;">${_esc(meta.popExample)}</div>` : ''}
+      <div style="font-size:0.9rem; color:#0F172A; font-weight:700; line-height:1.45;">${_esc(meta.popDesc || '')}</div>
+      ${meta.popExample ? `<div class="mono" style="background:#FFFFFF; border:1.5px solid #F59E0B; color:#78350F; padding:4px 9px; border-radius:6px; font-size:0.88rem; font-weight:800;">${_esc(meta.popExample)}</div>` : ''}
     `;
+    bar.classList.remove('is-comic-pop');
+    void bar.offsetWidth;
+    bar.classList.add('is-comic-pop');
   };
 
   window.bbHidePop = function () {
     const pop = document.getElementById('bbPopWindow');
     if (pop) pop.style.display = 'none';
+    if (typeof window._clearComicHook === 'function') window._clearComicHook();
     const bar = document.getElementById('bbInspectorHelpBar');
     if (bar && bar.dataset.activeKind) {
       bar.dataset.activeKind = '';
+      bar.classList.remove('is-comic-pop');
       bar.innerHTML = _bbDefaultInspectorHtml();
     }
   };
