@@ -4898,6 +4898,20 @@ def run_all_verifications():
                           "v0.8.143 IQxel-M 前後面板實機接孔圖 + FC6000 Mini-Circuits 圖卡 + 系統設定移至語法小抄隔壁檢查通過",
                           f"iqF={iq_f_sz}, iqB={iq_b_sz}, gap={pos_set_143 - pos_qa_143}")
 
+                    # [v0.8.144] 左側 RF 清單切換為 4 大功能分類視覺卡牌 (Wi-Fi/BT 綜測 + 純功率計 + Sub-G/頻譜 + RF Switch)
+                    cb_144 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
+                    rf_4c_st = cb_144.find("function _buildRf4CategoryCardsHtml(")
+                    rf_4c_en = cb_144.find("function _renderQaBody(", rf_4c_st)
+                    rf_4c_slice = cb_144[rf_4c_st:rf_4c_en]
+                    check(cb_144.count("function _buildRf4CategoryCardsHtml(") == 1
+                          and "(activeFilter === 'RF' && !q)" in cb_144
+                          and "Wi-Fi / BT 無線綜合測試儀" in rf_4c_slice
+                          and "純 RF 功率計 (Power Meter)" in rf_4c_slice
+                          and "Sub-G 頻偏計 / 頻譜儀" in rf_4c_slice
+                          and "RF 射頻切換開關 (Switch)" in rf_4c_slice
+                          and "MT8870A" in rf_4c_slice and "U2004A" in rf_4c_slice and "FC6000" in rf_4c_slice and "OSP120" in rf_4c_slice,
+                          "v0.8.144 左欄 RF 改為 4 大功能分類視覺卡牌（含實拍縮圖、用途口訣與實機/缺DLL標籤）檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

@@ -4614,6 +4614,103 @@
     `;
   }
 
+  function _buildRf4CategoryCardsHtml(idx, insts, selectedName) {
+    const instMap = {};
+    (insts || []).forEach(i => { if (i && i.Name) instMap[i.Name] = i; });
+    const groups = [
+      {
+        id: 'rf_tester',
+        title: '① 📶 Wi-Fi / BT 無線綜合測試儀',
+        badge: '最常用',
+        desc: '同時測 TX 發射功率 / EVM ＋ RX 接收靈敏度',
+        bg: '#EFF6FF', border: '#60A5FA', hdrColor: '#1E3A8A',
+        thumbs: ['/images/InstIQApiA.png', '/images/MT8870A.png'],
+        models: [
+          ['InstIQApiA', 'LitePoint A路'],
+          ['XelM8-A', 'LitePoint MT7682'],
+          ['IQFlex-A', 'LitePoint IQFlex'],
+          ['XelM8-B', 'LitePoint B路'],
+          ['MT8870A', 'Anritsu 安立知'],
+        ],
+      },
+      {
+        id: 'rf_pmeter',
+        title: '② ⚡ 純 RF 功率計 (Power Meter)',
+        badge: '單量 dBm',
+        desc: '只量發射總功率 dBm（無 EVM 與 RX 功能）',
+        bg: '#FFFBEB', border: '#F59E0B', hdrColor: '#92400E',
+        thumbs: ['/images/U2004A.png'],
+        models: [
+          ['U2004A', 'Keysight USB'],
+          ['E4418B', 'Agilent GPIB'],
+        ],
+      },
+      {
+        id: 'rf_subg_sa',
+        title: '③ 📻 Sub-G 頻偏計 / 頻譜儀',
+        badge: 'Sub-G / 雜散',
+        desc: '測 433MHz Sub-G 頻偏、單音頻率或頻譜 Mask',
+        bg: '#F5F3FF', border: '#A78BFA', hdrColor: '#5B21B6',
+        thumbs: ['/images/FC6000-1.png'],
+        models: [
+          ['FC6000', 'Mini-Circuits 433MHz'],
+          ['SAn9000', 'Keysight N9000 頻譜'],
+        ],
+      },
+      {
+        id: 'rf_switch',
+        title: '④ 🔀 RF 射頻切換開關 (Switch)',
+        badge: '分路切換',
+        desc: '多天線或多槽位分路切換（本身不量測數值）',
+        bg: '#F8FAFC', border: '#94A3B8', hdrColor: '#334155',
+        thumbs: ['/images/OSP120.png'],
+        models: [
+          ['OSP120', 'R&S Switch'],
+          ['vnxRFSW', 'Vaunix USB Switch'],
+        ],
+      },
+    ];
+
+    return `
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <div style="font-size:0.79rem; font-weight:800; color:#475569; padding:2px 4px;">按功能挑選 1 類，再點下方型號按鈕：</div>
+        ${groups.map(g => {
+          const hasSelected = g.models.some(([nm]) => nm === selectedName);
+          return `
+            <div style="background:${g.bg}; border:${hasSelected ? '2px' : '1.5px'} solid ${hasSelected ? '#DC2626' : g.border}; border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:6px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                <span style="font-weight:900; font-size:0.86rem; color:${g.hdrColor};">${g.title}</span>
+                <span style="font-size:0.72rem; font-weight:800; padding:1px 6px; border-radius:999px; background:#FFFFFF; border:1px solid ${g.border}; color:${g.hdrColor}; white-space:nowrap;">${g.badge}</span>
+              </div>
+              <div style="font-size:0.78rem; color:#475569; line-height:1.35;">${g.desc}</div>
+              <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
+                ${(g.thumbs || []).map(src => `<img src="${src}" alt="" style="height:28px; max-width:56px; object-fit:contain; background:#FFFFFF; border:1px solid #CBD5E1; border-radius:4px; padding:1px;">`).join('')}
+              </div>
+              <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                ${g.models.map(([nm, roleHint]) => {
+                  const metaObj = instMap[nm] || {};
+                  const isSel = (selectedName === nm);
+                  const missDll = (metaObj.dll_exists === false);
+                  const tagText = isSel ? '✓已選' : (missDll ? '缺DLL' : '實機');
+                  const tagColor = isSel ? '#FFFFFF' : (missDll ? '#B91C1C' : '#15803D');
+                  return `
+                    <button type="button" class="bb-hmi-btn"
+                      data-pop-tip="${_esc(nm)}（${_esc(roleHint)}）— ${_esc(metaObj.Desc || g.desc)}｜點擊切換為此儀器"
+                      style="padding:3px 7px; font-size:0.78rem; background:${isSel ? '#DC2626' : (missDll ? '#FEF2F2' : '#FFFFFF')}; color:${isSel ? '#FFFFFF' : '#0F172A'}; border-color:${isSel ? '#991B1B' : (missDll ? '#FCA5A5' : '#94A3B8')}; display:inline-flex; align-items:center; gap:4px;"
+                      onclick="bbSelectBuilderInst(${idx},'${_esc(nm)}')">
+                      <span class="mono" style="font-weight:900;">${_esc(nm)}</span>
+                      <span style="font-size:0.7rem; color:${tagColor}; font-weight:800;">${tagText}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
   function _renderQaBody(item, idx) {
     const c = item.config || {};
     const _qaEnt = _resolveNavEntry(idx);
@@ -5522,7 +5619,7 @@
           if (cat === 'POWER') return /IPOWER|IPRO|PPH|PSS1503|PS2005|Chroma|KEITHLEY23|Keithley2380/i.test(nm);
           if (cat === 'AUDIO') return /^RST$|NI4461|HXTaudio|SAu3751/i.test(nm);
           if (cat === 'LED') return /Feasa|LED/i.test(nm);
-          if (cat === 'RF') return /IQ|XelM8|MT8870|RFSW|OSP|SAn|SFE|FC6000/i.test(nm);
+          if (cat === 'RF') return /IQ|XelM8|MT8870|U2004|E4418|RFSW|OSP|SAn|SFE|FC6000/i.test(nm);
           return true;
         };
         let filtered = insts;
@@ -6261,28 +6358,30 @@
                     `).join('')}
                   </div>
                   <div class="bb-inst-list-wrap">
-                    ${filtered.map(inst => {
-                      const nm = inst.Name || '';
-                      const isSel = (selectedName === nm);
-                      const missingDll = (inst.dll_exists === false);
-                      const missingDrv = !!inst.driver_missing;
-                      const statusColor = isSel ? '#DC2626' : (missingDll ? '#B91C1C' : (missingDrv ? '#B45309' : '#15803D'));
-                      const statusText = isSel ? '✓已選' : (missingDll ? '缺DLL' : (missingDrv ? '⚠️缺驅動' : '實機'));
-                      return `
-                        <button type="button" class="bb-inst-list-row ${isSel ? 'selected' : ''} ${(missingDll || missingDrv) ? 'missing-dll' : ''}"
-                          onclick="bbSelectBuilderInst(${idx},'${_esc(nm)}')"
-                          title="${_esc((inst.driver_note ? inst.driver_note + '｜' : '') + (inst.Desc || inst.Functions || nm))}">
-                          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; width:100%;">
-                            <span class="mono" style="font-weight:900; font-size:0.98rem; color:#0F172A;">${_esc(nm)}</span>
-                            <span style="display:inline-flex; gap:4px; align-items:center; flex-shrink:0;">
-                              <span style="font-size:0.86rem; font-weight:800; padding:1px 6px; border-radius:999px; background:${missingDll ? '#FEE2E2' : (missingDrv ? '#FEF3C7' : '#EEF2FF')}; color:${missingDll ? '#B91C1C' : (missingDrv ? '#92400E' : '#3730A3')};">${catBadge(nm)}</span>
-                              <span style="font-size:0.86rem; font-weight:900; color:${statusColor};">${statusText}</span>
-                            </span>
-                          </div>
-                          <div style="font-size:0.9rem; color:#64748B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(inst.driver_note || inst.Desc || inst.Functions || '')}</div>
-                        </button>
-                      `;
-                    }).join('') || '<div style="text-align:center; padding:16px; color:#64748B;">找不到符合的儀器，請清除搜尋字或點「全部」</div>'}
+                    ${(activeFilter === 'RF' && !q)
+                      ? _buildRf4CategoryCardsHtml(idx, insts, selectedName)
+                      : (filtered.map(inst => {
+                          const nm = inst.Name || '';
+                          const isSel = (selectedName === nm);
+                          const missingDll = (inst.dll_exists === false);
+                          const missingDrv = !!inst.driver_missing;
+                          const statusColor = isSel ? '#DC2626' : (missingDll ? '#B91C1C' : (missingDrv ? '#B45309' : '#15803D'));
+                          const statusText = isSel ? '✓已選' : (missingDll ? '缺DLL' : (missingDrv ? '⚠️缺驅動' : '實機'));
+                          return `
+                            <button type="button" class="bb-inst-list-row ${isSel ? 'selected' : ''} ${(missingDll || missingDrv) ? 'missing-dll' : ''}"
+                              onclick="bbSelectBuilderInst(${idx},'${_esc(nm)}')"
+                              title="${_esc((inst.driver_note ? inst.driver_note + '｜' : '') + (inst.Desc || inst.Functions || nm))}">
+                              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; width:100%;">
+                                <span class="mono" style="font-weight:900; font-size:0.98rem; color:#0F172A;">${_esc(nm)}</span>
+                                <span style="display:inline-flex; gap:4px; align-items:center; flex-shrink:0;">
+                                  <span style="font-size:0.86rem; font-weight:800; padding:1px 6px; border-radius:999px; background:${missingDll ? '#FEE2E2' : (missingDrv ? '#FEF3C7' : '#EEF2FF')}; color:${missingDll ? '#B91C1C' : (missingDrv ? '#92400E' : '#3730A3')};">${catBadge(nm)}</span>
+                                  <span style="font-size:0.86rem; font-weight:900; color:${statusColor};">${statusText}</span>
+                                </span>
+                              </div>
+                              <div style="font-size:0.9rem; color:#64748B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(inst.driver_note || inst.Desc || inst.Functions || '')}</div>
+                            </button>
+                          `;
+                        }).join('') || '<div style="text-align:center; padding:16px; color:#64748B;">找不到符合的儀器，請清除搜尋字或點「全部」</div>')}
                   </div>
                 </div>
               ` : ''}
