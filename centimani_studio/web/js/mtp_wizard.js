@@ -505,7 +505,7 @@
           <div style="font-weight:800; font-size:1rem;">${hdrTitle}</div>
           <button type="button" onclick="closeMtpWizardModal()" class="btn btn-modal-close" style="padding:4px 12px; font-size:0.84rem;">✕ 關閉</button>
         </div>
-        <div style="padding:14px 16px; display:flex; flex-direction:column; gap:12px; font-size:var(--app-font-size, 15px);">
+        <div style="padding:16px 18px; display:flex; flex-direction:column; gap:22px; font-size:var(--app-font-size, 15px);">
           ${bodyHtml}
         </div>
         <div style="display:flex; justify-content:flex-end; gap:8px; padding:10px 16px; background:#F1F5F9; border-top:1px solid #CBD5E1;">

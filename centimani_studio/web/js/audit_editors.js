@@ -487,7 +487,7 @@ function _renderGlobalHubAccordionHtml(ws, usedVars, usedInstRefs) {
   const totalIniMod = sModCount + gModCount;
   return `
     <!-- 區段 1：整份檔案共用設定（對全部測試站生效，不受站別下拉選單影響） -->
-    <div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; padding:12px 14px; margin-bottom:12px;">
+    <div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; padding:12px 14px; margin-bottom:26px;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
         <span style="font-weight:900; font-size:0.95rem; color:#1E293B;">🌐 整份檔案共用設定（對全部測試站生效）</span>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">

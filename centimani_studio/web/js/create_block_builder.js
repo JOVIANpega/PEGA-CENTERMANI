@@ -845,7 +845,7 @@
         .bb-hmi-btn { cursor:pointer; border-radius:8px; padding:7px 12px; font-size:0.92rem; font-weight:800; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#0F172A; transition:all 0.12s ease; }
         .bb-hmi-btn:hover { background:#E0F2FE; border-color:#38BDF8; }
         .bb-hmi-btn.active { background:#2563EB; border-color:#1D4ED8; color:#FFFFFF; }
-        .bb-step-stack { display:flex; flex-direction:column; gap:26px; }
+        .bb-step-stack { display:flex; flex-direction:column; gap:38px; /* v0.8.112 gap:26px -> v0.8.148 全站放大 STEP 框框垂直間距至 38px */ }
         .bb-chk-step-card { background:#FFFFFF; border:2px solid #94A3B8; border-radius:10px; overflow:hidden; box-shadow:0 2px 5px rgba(15,23,42,0.06); }
         .bb-chk-step-hdr { background:#F1F5F9; border-bottom:1.5px solid #CBD5E1; padding:8px 14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
         .bb-chk-step-body { padding:12px 14px; display:flex; flex-direction:column; gap:10px; background:#FFFFFF; }
@@ -4227,7 +4227,7 @@
     if (!tidHtml && !emHtml && !sfisExtraHtml) return '';
     const sm = _getAdvStepMeta(item);
     return `
-      <div class="bb-step-stack" style="margin-top:26px;">
+      <div class="bb-step-stack" style="margin-top:38px;">
         ${_bbStepBox(sm.label, '<span class="bb-adv-badge">⚙️ 進階設定</span> 錯誤碼 TestID 與 ExecMode 失敗處理', `
           <div class="bb-adv-box" style="padding:10px 12px; gap:10px;">
             ${sfisExtraHtml}
@@ -8272,7 +8272,7 @@
     allFlat.filter(b => b.kind === 'inst').forEach(b => hwChips.push((b.config && b.config.inst_name) || '儀器'));
 
     return `
-      <div style="background:#FFFFFF; border:2px solid #94A3B8; border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:18px;">
+      <div style="background:#FFFFFF; border:2px solid #94A3B8; border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:26px;">
         <!-- Style B2 晴空霧藍頂欄 -->
         <div class="bb-qa-title-bar" style="margin-bottom:0;">
           <div style="display:flex; align-items:center; gap:11px; min-width:0;">
@@ -8289,7 +8289,7 @@
           </div>
         </div>
 
-        <div class="bb-step-stack" style="gap:20px;">
+        <div class="bb-step-stack">
           ${_bbStepBox('STEP 1', '測試流程與積木摘要確認（依實際執行順序）', `
             ${_renderSnakeCardsHtml(true)}
             <div style="margin-top:8px; padding-top:9px; border-top:1px dashed #CBD5E1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; font-size:0.88rem; color:#334155;">

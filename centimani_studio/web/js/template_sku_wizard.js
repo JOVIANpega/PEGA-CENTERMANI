@@ -75,7 +75,7 @@
         .tsw-reason-btn.active { background:#EEF2FF; border-color:#4F46E5; color:#312E81; box-shadow:0 2px 6px rgba(79,70,229,0.18); }
         .tsw-btn-soft { cursor:pointer; padding:5px 11px; border-radius:6px; border:1px solid #CBD5E1; background:#F8FAFC; color:#1E293B; font-weight:700; font-size:0.82rem; transition:all 0.15s; }
         .tsw-btn-soft:hover { background:#E0F2FE; border-color:#38BDF8; color:#0369A1; }
-        .tsw-card { background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:10px; padding:12px 15px; margin-bottom:12px; }
+        .tsw-card { background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:10px; padding:12px 15px; margin-bottom:26px; }
         .tsw-tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.84rem; font-weight:800; }
         .tsw-guard-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px; font-size:0.8rem; font-weight:800; cursor:pointer; transition:all 0.14s; user-select:none; }
         .tsw-guard-chip.is-run { background:#DCFCE7; border:1.5px solid #4ADE80; color:#14532D; }

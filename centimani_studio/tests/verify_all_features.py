@@ -5047,6 +5047,22 @@ def run_all_verifications():
                           "v0.8.147 四天線 Wi-Fi TX/RX (Chain 1~4) + 雙天線 BT + 本機無 DLL 仍正常產出 0 Error 通過",
                           f"errs={v147_ar.get('errors')}, sends={[s for s in v147_sends if 'WIFI' in s or 'BT ' in s]}")
 
+                    # [v0.8.148] 全程式 STEP 1/2/3/4 框框與步驟卡片間距統一加寬（38px/26px）＋ AGENTS.md Rule #7 同步
+                    tsw_148 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "template_sku_wizard.js"), "r", encoding="utf-8").read()
+                    mtp_148 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "mtp_wizard.js"), "r", encoding="utf-8").read()
+                    ae_148 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "audit_editors.js"), "r", encoding="utf-8").read()
+                    idx_148 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "index.html"), "r", encoding="utf-8").read()
+                    ag_148 = open(os.path.join(PROJECT_ROOT, "AGENTS.md"), "r", encoding="utf-8").read()
+                    check("gap:38px;" in cb_147
+                          and '<div class="bb-step-stack" style="gap:20px;">' not in cb_147
+                          and 'style="margin-top:38px;"' in cb_147
+                          and "margin-bottom:26px;" in tsw_148
+                          and "gap:22px;" in mtp_148
+                          and "margin-bottom:26px;" in ae_148
+                          and "gap:28px;" in idx_148 and "gap:26px; margin-bottom:24px;" in idx_148
+                          and "gap: 38px" in ag_148,
+                          "v0.8.148 全程式 STEP 1/2/3/4 框框與卡片間距統一加寬至 26px~38px 與 AGENTS.md Rule #7 檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
