@@ -1974,6 +1974,44 @@ def _resolve_catalog_inst(catalog, inst_name):
     return None
 
 
+def _ensure_inst_prereqs(workspace, settings_str="", register_lan=False):
+    """確保儀器 Settings 內 *$(...) Global.ini 預設值與 DUTs LAN 連線註冊就緒（實測不中斷）。"""
+    g_set = workspace.setdefault("global_ini", {}).setdefault("Settings", {})
+    s_txt = str(settings_str or "")
+    ini_defaults = {
+        "IQ_IP": "192.168.100.254",
+        "IQapt": "1",
+        "U2004A-1": "USB0::0x2A8D::0x2D18::MY60030011::0::INSTR",
+        "DAQ_1": "Dev1",
+        "GPIB1503-1": "GPIB0::5::INSTR",
+        "GPIB2005": "GPIB0::6::INSTR",
+        "GPIBPPH1503": "GPIB0::7::INSTR",
+        "PCUART_P": "COM5",
+        "LED_AZ1": "COM17",
+        "LED_Light1": "01",
+    }
+    for k, v in ini_defaults.items():
+        if f"*$({k})" in s_txt:
+            g_set.setdefault(k, v)
+    if register_lan:
+        dut_list = workspace.get("duts") or []
+        for slot_idx, dut in enumerate(dut_list, 1):
+            g_set.setdefault(f"PCIP_{slot_idx}", "192.168.100.1")
+            g_set.setdefault(f"DUT_IP{slot_idx}", "192.168.100.10")
+            conns = [str(dut.get(f"Connection{ci}") or dut.get(f"Connection{ci} (Type,Name,ConnectString)") or dut.get(f"Connection{ci}(Type,Name,ConnectString)") or "") for ci in range(1, 11)]
+            if not any('"LAN"' in c for c in conns):
+                lan_str = f'"TCP","LAN","*$(PCIP_{slot_idx}),*$(DUT_IP{slot_idx}),23,60000,10000"'
+                for col_idx in range(1, 11):
+                    placed = False
+                    for key_cand in (f"Connection{col_idx} (Type,Name,ConnectString)", f"Connection{col_idx}(Type,Name,ConnectString)", f"Connection{col_idx}"):
+                        if key_cand in dut and not str(dut.get(key_cand) or "").strip():
+                            dut[key_cand] = lan_str
+                            placed = True
+                            break
+                    if placed:
+                        break
+
+
 def insert_instrument_title_block(workspace, sheet_name, inst_name, title_name, after_block_idx=-1, dl_val="", ul_val="", custom_steps=None, globals_patch=None, same_phase=False, use_ini_switch=False):
     """
     在既有測試站工作表中，以「獨立新 Title 區塊」插入指定儀器範本（嚴格插在既有 Title 區塊之後、Phase 97 之前），
@@ -2012,6 +2050,7 @@ def insert_instrument_title_block(workspace, sheet_name, inst_name, title_name, 
         new_inst = dict(inst_meta)
         new_inst["Mount"] = sheet_name
         ws_insts.append(new_inst)
+    _ensure_inst_prereqs(workspace, inst_meta.get("Settings", ""), register_lan=False)
 
     # 2. Determine next unused Phase (1..96)
     used_p = set()
@@ -2251,6 +2290,7 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
     }
     ws_insts = workspace.setdefault("instruments", [])
     existing = next((i for i in ws_insts if str(i.get("Name", "")).strip() == inst_name), None)
+    eff_settings = settings_str.strip() or str((existing or inst_meta).get("Settings") or "")
     if existing:
         cur_m = str(existing.get("Mount", "")).strip()
         m_list = [x.strip() for x in cur_m.split(",") if x.strip()]
@@ -2259,12 +2299,15 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
             existing["Mount"] = ",".join(m_list)
         if settings_str.strip():
             existing["Settings"] = settings_str.strip()
+        elif not str(existing.get("Settings") or "").strip() and inst_meta.get("Settings"):
+            existing["Settings"] = inst_meta["Settings"]
     else:
         new_inst = dict(inst_meta)
         new_inst["Mount"] = sheet_name
         if settings_str.strip():
             new_inst["Settings"] = settings_str.strip()
         ws_insts.append(new_inst)
+    _ensure_inst_prereqs(workspace, eff_settings, register_lan=True)
 
     # 2. Ensure WIFI Tx MCS / WIFI Rx MCS Marco sub-sheets exist
     rf_blk = next((b for b in STANDARD_BLOCKS if b.get("block_id") == "BLK_WIFI_RF_IQXEL"), None)
@@ -2711,6 +2754,7 @@ def insert_ni6009_block(workspace, sheet_name, mode="RSE", sample_ms="1000", dev
         new_inst = dict(inst_meta)
         new_inst["Mount"] = sheet_name
         ws_insts.append(new_inst)
+    _ensure_inst_prereqs(workspace, inst_meta.get("Settings", ""), register_lan=False)
 
     workspace.setdefault("global_ini", {}).setdefault("Settings", {})[daq_key] = str(dev_id or default_dev).strip()
 

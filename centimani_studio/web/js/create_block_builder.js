@@ -2178,7 +2178,7 @@
       }
     } else if (/iqapi|iqflex|xelm8|mt8870/i.test(base)) {
       it.config.inst_mode = 'rf';
-      if (/xelm8/i.test(base)) {
+      if (/xelm8/i.test(base) && /-a$/i.test(base)) {
         it.config.rf_engine = 'mt7682_xelm8';
         it.config.title_name = 'MT7682 WIFI RF Test';
         it.config.settings_str = '*$(IQ_IP),4,2,*$(IQapt),20000,XelM8_PathLoss.ini';
@@ -2189,9 +2189,15 @@
         it.config.use_slot_switch = (it.config.use_slot_switch !== false);
         it.config.tx_tests = [{ channel: '7', rate: '11ag_54', tag: 'Mid_OFDM-54', target_pwr: '19', pwr_min: '17', pwr_max: '21', evm_max: '-25' }];
       } else {
-        it.config.rf_engine = 'iqxel';
+        it.config.rf_engine = /xelm8/i.test(base) ? (it.config.rf_engine || 'iqxel') : 'iqxel';
         it.config.title_name = 'WIFI RF Test';
-        if (!it.config.settings_str || /XelM8_PathLoss\.ini/i.test(it.config.settings_str)) {
+        if (/mt8870/i.test(base)) {
+          it.config.settings_str = 'Ethernet,192.168.2.1,1,1,1,1,Device\\MT8870A_PathLoss.ini';
+        } else if (/iqflex/i.test(base)) {
+          it.config.settings_str = '*$(IQ_IP),0,0,3,60000,PathLoss.ini';
+        } else if (/xelm8-b/i.test(base)) {
+          it.config.settings_str = '*$(IQ_IP),1,2,*$(IQapt),60000,XelM8_PathLoss-B.ini';
+        } else {
           it.config.settings_str = '192.168.100.254,1,2,1,60000,PathLoss.ini';
         }
       }
@@ -6130,6 +6136,12 @@
               </div>
             `;
 
+            const _defRfSet = isMt8870
+              ? 'Ethernet,192.168.2.1,1,1,1,1,Device\\MT8870A_PathLoss.ini'
+              : (/iqflex/i.test(selectedName)
+                  ? '*$(IQ_IP),0,0,3,60000,PathLoss.ini'
+                  : (/xelm8-b/i.test(selectedName) ? '*$(IQ_IP),1,2,*$(IQapt),60000,XelM8_PathLoss-B.ini' : '192.168.100.254,1,2,1,60000,PathLoss.ini'));
+
             const step3Body = `
               <div style="display:flex; flex-direction:column; gap:10px;">
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
@@ -6160,14 +6172,22 @@
                   </div>
                 ` : `
                   <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:10px;">
-                    <label style="font-weight:700;" data-pop-tip="格式：儀器IP,機型代碼,介面,Port,逾時ms,線損補償檔名。量產時務必把實際量過線損的 PathLoss.ini 放進 System 資料夾">儀器連線與線損設定 (IP, 機型, 介面, 埠位, Timeout, PathLoss)
-                      <input value="${_esc(c.settings_str || '192.168.100.254,1,2,1,60000,PathLoss.ini')}" oninput="bbUpdateField(${idx},'settings_str',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    <label style="font-weight:700;" data-pop-tip="${isMt8870 ? 'MT8870A (InstAnritsu.dll)：Ethernet,儀器IP,Slot,Unit,Module,Port,線損檔' : 'IQxel (InstIQApi_A/B.dll)：儀器IP,機型代碼,介面,Port,逾時ms,線損補償檔名'}">儀器連線與線損設定 (Settings 寫入 Instrument 分頁)
+                      <input value="${_esc(c.settings_str || _defRfSet)}" oninput="bbUpdateField(${idx},'settings_str',this.value)" class="mono" style="width:100%; margin-top:3px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                     </label>
                     <label style="font-weight:700;">群組測項名稱 (Title)
                       <input value="${_esc(c.title_name || 'WIFI RF Test')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:3px; padding:5px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                     </label>
                   </div>
                 `}
+
+                <!-- 前導設定確認摘要（Instrument / DUTs / Global.ini / PathLoss） -->
+                <div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:7px; padding:8px 10px; font-size:0.84rem; color:#334155; line-height:1.5;">
+                  <div style="font-weight:900; color:#1E3A8A; margin-bottom:2px;">⚙️ 本機前導環境自動準備清單（匯出時同步寫入）</div>
+                  <div>• <b>Instrument 分頁</b>：自動掛載 <code>${_esc(selectedName)}</code> ➔ ControlDLL <code>${_esc(isMt8870 ? 'InstAnritsu.dll' : (/xelm8-b/i.test(selectedName) ? 'InstIQApi_B.dll' : 'InstIQApi_A.dll'))}</code></div>
+                  <div>• <b>DUTs / Global.ini 連動</b>：${rfEng === 'mt7682_xelm8' ? '自動註冊 <code>DLL:DutMT7682.dll (MT7682)</code> ＋ <code>IQ_IP / IQapt / DUT_MTKUR1</code>' : '自動註冊 <code>TCP "LAN"</code> (<code>PCIP_1 / DUT_IP1</code>) 供 <code>wl</code> 控板執行'}</div>
+                  <div>• <b>現場提醒</b>：請確認實際線損補償檔（如 <code>${_esc(isMt8870 ? 'Device\\MT8870A_PathLoss.ini' : 'PathLoss.ini')}</code>）已放置於輸出資料夾內。</div>
+                </div>
 
                 <div style="background:#ECFDF5; border:1.5px solid #10B981; border-radius:8px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                   <div style="font-size:0.9rem; color:#065F46; font-weight:800;">

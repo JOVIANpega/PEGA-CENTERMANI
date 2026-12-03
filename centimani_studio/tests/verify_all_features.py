@@ -4842,6 +4842,46 @@ def run_all_verifications():
                           "v0.8.140 IQxel 與 MT7682 之 TX / RX 各自獨立 Phase (+StopTx 置於 TX 尾端 RX 前) 0 Error 通過",
                           f"iqPh={iq_tx_row.get('Phase')}/{iq_rx_row.get('Phase')}, mtIdx={mt_tx_idx}<{mt_stop_idx}<{mt_rx_idx}, mtPh={mt_tx_phase}/{mt_rx_phase}")
 
+                    # [v0.8.142] RF 全系列儀器前導設定確認 (Settings/DLL/DUTs LAN 連線與 Global.ini 變數自動齊備)
+                    from core.golden_data import get_golden_mother as _gm_v142
+                    gm142 = {i["Name"]: i for i in _gm_v142().get("instruments", [])}
+                    check(all(str((gm142.get(k) or {}).get("Settings") or "").strip() != "" for k in ("XelM8-B", "MT8870A", "E4418B", "U2004A", "OSP120", "SAn9000"))
+                          and "MT8870A_PathLoss.ini" in str(gm142["MT8870A"].get("Settings") or "")
+                          and "*$(U2004A-1)" in str(gm142["U2004A"].get("Settings") or ""),
+                          "v0.8.142 目錄內全部 RF 儀器皆具備真實前導 Settings 與 DLL/PathLoss 設定",
+                          str({k: (gm142.get(k) or {}).get("Settings") for k in ("MT8870A", "XelM8-B", "U2004A", "E4418B", "OSP120")}))
+
+                    res_142_mt = post_json("/api/generate_new_standalone", {
+                        "project_name": "RF_142_MT8870",
+                        "station_name": "WIFI_RF",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "run_syntax_check": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": "", "isn_pattern": ""},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "RF_142_MT8870", "station": "WIFI_RF", "dut_count": 1}},
+                            {"kind": "inst", "config": {"inst_mode": "rf", "rf_engine": "iqxel", "inst_name": "MT8870A", "title_name": "MT8870A RF Test", "tx_tests": [{"channel": "6", "bw": "20", "mcs": "7", "antenna": "1", "target_pwr": "15", "pwr_min": "13", "pwr_max": "17", "evm_min": "-50", "evm_max": "-28"}], "rx_tests": [{"channel": "6", "bw": "20", "mcs": "7", "antenna": "1", "rx_level": "-59"}]}},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_98_99"}},
+                        ],
+                    })
+                    v142_ws = _parse_v50(res_142_mt["excel_path"])
+                    v142_ar = res_142_mt.get("audit_report") or {}
+                    v142_insts = {str(r.get("Name") or ""): r for r in (v142_ws.get("instruments") or [])}
+                    mt_meta_out = v142_insts.get("MT8870A") or {}
+                    v142_duts = v142_ws.get("duts") or []
+                    has_lan_conn = any('"LAN"' in str(d.get(k) or "") for d in v142_duts for k in d.keys() if "Connection" in k)
+                    check(res_142_mt.get("status") == "ok"
+                          and v142_ar.get("error_count") == 0
+                          and mt_meta_out.get("ControlDLL") == "InstAnritsu.dll"
+                          and "Ethernet,192.168.2.1" in str(mt_meta_out.get("Settings") or "")
+                          and has_lan_conn
+                          and bool((v142_ws.get("global_ini") or {}).get("Settings", {}).get("PCIP_1"))
+                          and bool((v142_ws.get("global_ini") or {}).get("Settings", {}).get("DUT_IP1")),
+                          "v0.8.142 MT8870A 產出含正確 InstAnritsu/Settings + DUTs TCP LAN 連線與 Global.ini 參數且 0 Error 通過",
+                          f"mt={mt_meta_out.get('Settings')}, has_lan={has_lan_conn}, errs={v142_ar.get('errors')}")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
