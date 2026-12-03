@@ -2372,7 +2372,7 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
         pmax = str(t.get("pwr_max", "17")).strip()
         emin = str(t.get("evm_min", "-50")).strip()
         emax = str(t.get("evm_max", "-28")).strip()
-        lbl = f"WIFI TX_CH{ch} MCS{mcs}_BW{bw}"
+        lbl = f"WIFI TX{ant}_CH{ch} MCS{mcs}_BW{bw}"
         is_first_tx = not tx_first_done
         tx_first_done = True
         block_rows.append({
@@ -2400,7 +2400,7 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
             continue
         seen_rx.add(rkey)
         rlvl = str(r.get("rx_level", "-59")).strip()
-        lbl = f"WIFI RX_CH{ch} MCS{mcs}_BW{bw}"
+        lbl = f"WIFI RX{ant}_CH{ch} MCS{mcs}_BW{bw}"
         is_first_rx = not rx_first_done
         rx_first_done = True
         rx_ph_val = "" if (same_phase or not is_first_rx) else rx_phase_val
@@ -2430,7 +2430,7 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
         tpwr = str(bt.get("target_pwr", "4")).strip()
         pmin = str(bt.get("pwr_min", "-2")).strip()
         pmax = str(bt.get("pwr_max", "10")).strip()
-        lbl = f"BT TX_{freq}MHz_{mode_tag}"
+        lbl = f"BT TX{ant}_{freq}MHz_{mode_tag}"
         is_first_bt_tx = not bt_tx_first_done
         bt_tx_first_done = True
         block_rows.append({
@@ -2457,7 +2457,7 @@ def insert_rf_iqxel_block(workspace, sheet_name, inst_name="InstIQApiA", title_n
             continue
         seen_bt_rx.add(bkey)
         rlvl = str(br.get("rx_level", "-75")).strip()
-        lbl = f"BT RX_{freq}MHz_{pkt}"
+        lbl = f"BT RX{ant}_{freq}MHz_{pkt}"
         is_first_bt_rx = not bt_rx_first_done
         bt_rx_first_done = True
         block_rows.append({

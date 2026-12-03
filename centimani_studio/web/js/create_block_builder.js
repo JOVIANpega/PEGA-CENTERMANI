@@ -1941,7 +1941,17 @@
     return '';
   }
 
-  function _rfMakeDefaultRow(rfEng, isRx, ch) {
+  function _rfGetWifiAnts(c) {
+    if (Array.isArray(c && c.wifi_antennas) && c.wifi_antennas.length) return c.wifi_antennas.map(String);
+    return ['1'];
+  }
+
+  function _rfGetBtAnts(c) {
+    if (Array.isArray(c && c.bt_antennas) && c.bt_antennas.length) return c.bt_antennas.map(String);
+    return ['1'];
+  }
+
+  function _rfMakeDefaultRow(rfEng, isRx, ch, ant = '1') {
     const chNum = Number(ch) || 6;
     const is5G = chNum >= 32;
     const bw = is5G ? '40' : '20';
@@ -1951,8 +1961,8 @@
         : { channel: String(ch), rate: '11ag_54', tag: `CH${ch}_OFDM-54`, target_pwr: '19', pwr_min: '17', pwr_max: '21', evm_max: '-25' };
     }
     return isRx
-      ? { channel: String(ch), bw, mcs: '7', antenna: '1', rx_level: '-59' }
-      : { channel: String(ch), bw, mcs: '7', antenna: '1', target_pwr: is5G ? '14' : '15', pwr_min: is5G ? '12' : '13', pwr_max: is5G ? '16' : '17', evm_min: '-50', evm_max: '-28' };
+      ? { channel: String(ch), bw, mcs: '7', antenna: String(ant || '1'), rx_level: '-59' }
+      : { channel: String(ch), bw, mcs: '7', antenna: String(ant || '1'), target_pwr: is5G ? '14' : '15', pwr_min: is5G ? '12' : '13', pwr_max: is5G ? '16' : '17', evm_min: '-50', evm_max: '-28' };
   }
 
   function _rfNormalizeRows(c) {
@@ -1962,17 +1972,99 @@
       const out = [];
       (Array.isArray(arr) ? arr : []).forEach(r => {
         const ch = _rfInputToCh(r && r.channel != null ? r.channel : '6');
-        if (seen.has(ch)) return;
-        seen.add(ch);
-        const def = _rfMakeDefaultRow(rfEng, isRx, ch);
-        out.push(Object.assign({}, def, r, { channel: ch }));
+        const ant = String((r && r.antenna) || '1');
+        const k = (rfEng === 'mt7682_xelm8') ? ch : `${ch}__ant${ant}`;
+        if (seen.has(k)) return;
+        seen.add(k);
+        const def = _rfMakeDefaultRow(rfEng, isRx, ch, ant);
+        out.push(Object.assign({}, def, r, { channel: ch, antenna: ant }));
       });
-      out.sort((a, b) => (Number(a.channel) || 0) - (Number(b.channel) || 0));
+      out.sort((a, b) => ((Number(a.channel) || 0) - (Number(b.channel) || 0)) || ((Number(a.antenna) || 1) - (Number(b.antenna) || 1)));
       return out;
     };
     c.tx_tests = dedupeSort(c.tx_tests, false);
     c.rx_tests = dedupeSort(c.rx_tests, true);
   }
+
+  function _rfSyncWifiRowsToAnts(c, rfEng) {
+    const ants = _rfGetWifiAnts(c);
+    const syncList = (arr, isRx) => {
+      const byCh = new Map();
+      (Array.isArray(arr) ? arr : []).forEach(r => {
+        const ch = _rfInputToCh(r && r.channel != null ? r.channel : '6');
+        if (!byCh.has(ch)) byCh.set(ch, r);
+      });
+      const out = [];
+      byCh.forEach((tmpl, ch) => {
+        ants.forEach(ant => {
+          const def = _rfMakeDefaultRow(rfEng, isRx, ch, ant);
+          out.push(Object.assign({}, def, tmpl, { channel: ch, antenna: ant }));
+        });
+      });
+      return out;
+    };
+    c.tx_tests = syncList(c.tx_tests, false);
+    c.rx_tests = syncList(c.rx_tests, true);
+    _rfNormalizeRows(c);
+  }
+
+  window.bbRfSetWifiAntCount = function (idx, count) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const c = it.config;
+    const n = Math.max(1, Math.min(4, parseInt(count, 10) || 1));
+    c.wifi_antennas = Array.from({ length: n }, (_, k) => String(k + 1));
+    const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    _rfSyncWifiRowsToAnts(c, rfEng);
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRfToggleWifiAnt = function (idx, antStr) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const c = it.config;
+    const cur = new Set(_rfGetWifiAnts(c));
+    const a = String(antStr || '1');
+    if (cur.has(a)) {
+      if (cur.size > 1) cur.delete(a);
+    } else {
+      cur.add(a);
+    }
+    c.wifi_antennas = Array.from(cur).sort((x, y) => Number(x) - Number(y));
+    const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    _rfSyncWifiRowsToAnts(c, rfEng);
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbRfSetBtAntMode = function (idx, modeKey) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const c = it.config;
+    c.bt_ant_mode = modeKey || 'ant1';
+    c.bt_antennas = (modeKey === 'dual') ? ['1', '2'] : (modeKey === 'ant2' ? ['2'] : ['1']);
+    const ants = _rfGetBtAnts(c);
+    const syncBt = (arr, isRx) => {
+      const byF = new Map();
+      (Array.isArray(arr) ? arr : []).forEach(r => {
+        const f = String(r.freq_mhz || '2402');
+        if (!byF.has(f)) byF.set(f, r);
+      });
+      const out = [];
+      byF.forEach((tmpl, f) => {
+        ants.forEach(ant => out.push(Object.assign({}, tmpl, { freq_mhz: f, antenna: ant })));
+      });
+      return out;
+    };
+    c.bt_tx_tests = syncBt(c.bt_tx_tests, false);
+    c.bt_rx_tests = syncBt(c.bt_rx_tests, true);
+    it.configured = true;
+    bbRender();
+  };
 
   window.bbRfSwitchEngine = function (idx, newEng) {
     const it = window.bbGetBlockByNavIdx(idx);
@@ -1987,8 +2079,8 @@
       c.tx_tests = (c.tx_tests || []).map(r => Object.assign(_rfMakeDefaultRow('mt7682_xelm8', false, r.channel || '7'), { channel: r.channel || '7' }));
       c.rx_tests = (c.rx_tests || []).map(r => Object.assign(_rfMakeDefaultRow('mt7682_xelm8', true, r.channel || '6'), { channel: r.channel || '6' }));
     } else {
-      c.tx_tests = (c.tx_tests || []).map(r => Object.assign(_rfMakeDefaultRow('iqxel', false, r.channel || '6'), { channel: r.channel || '6' }));
-      c.rx_tests = (c.rx_tests || []).map(r => Object.assign(_rfMakeDefaultRow('iqxel', true, r.channel || '6'), { channel: r.channel || '6' }));
+      c.tx_tests = (c.tx_tests || []).map(r => Object.assign(_rfMakeDefaultRow('iqxel', false, r.channel || '6', r.antenna || '1'), { channel: r.channel || '6', antenna: r.antenna || '1' }));
+      c.rx_tests = (c.rx_tests || []).map(r => Object.assign(_rfMakeDefaultRow('iqxel', true, r.channel || '6', r.antenna || '1'), { channel: r.channel || '6', antenna: r.antenna || '1' }));
     }
     it.configured = true;
     bbRender();
@@ -2000,16 +2092,22 @@
     it.config = it.config || {};
     const c = it.config;
     const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    const ants = (rfEng === 'mt7682_xelm8') ? ['1'] : _rfGetWifiAnts(c);
+    const makeRows = (chs, isRx) => {
+      const rows = [];
+      chs.forEach(ch => ants.forEach(ant => rows.push(_rfMakeDefaultRow(rfEng, isRx, ch, ant))));
+      return rows;
+    };
     if (comboKey === 'smoke_1ch') {
-      c.tx_tests = [_rfMakeDefaultRow(rfEng, false, rfEng === 'mt7682_xelm8' ? '7' : '6')];
+      c.tx_tests = makeRows([rfEng === 'mt7682_xelm8' ? '7' : '6'], false);
       c.rx_tests = [];
     } else if (comboKey === 'starter_24g') {
       const chs = (rfEng === 'mt7682_xelm8') ? ['1', '7', '13'] : ['1', '6', '11'];
-      c.tx_tests = chs.map(ch => _rfMakeDefaultRow(rfEng, false, ch));
-      c.rx_tests = [_rfMakeDefaultRow(rfEng, true, '6')];
+      c.tx_tests = makeRows(chs, false);
+      c.rx_tests = makeRows(['6'], true);
     } else if (comboKey === 'dual_band') {
-      c.tx_tests = ['1', '6', '11', '36', '100', '149'].map(ch => _rfMakeDefaultRow(rfEng, false, ch));
-      c.rx_tests = ['6', '36'].map(ch => _rfMakeDefaultRow(rfEng, true, ch));
+      c.tx_tests = makeRows(['1', '6', '11', '36', '100', '149'], false);
+      c.rx_tests = makeRows(['6', '36'], true);
     }
     it.configured = true;
     bbRender();
@@ -2023,12 +2121,16 @@
     c.tx_tests = Array.isArray(c.tx_tests) ? c.tx_tests : [];
     c.rx_tests = Array.isArray(c.rx_tests) ? c.rx_tests : [];
     const rfEng = (c.rf_engine === 'mt7682_xelm8' || (/xelm8/i.test(c.inst_name || '') && c.rf_engine !== 'iqxel')) ? 'mt7682_xelm8' : 'iqxel';
+    const ants = (rfEng === 'mt7682_xelm8') ? ['1'] : _rfGetWifiAnts(c);
     const mode = String(modeArg || c.rf_quick_mode || 'tx').toLowerCase();
     const ch = _rfInputToCh(freqRaw);
     const toggleOne = (listKey, isRx) => {
-      const pos = c[listKey].findIndex(r => _rfInputToCh(r.channel) === ch);
-      if (pos >= 0) c[listKey].splice(pos, 1);
-      else c[listKey].push(_rfMakeDefaultRow(rfEng, isRx, ch));
+      const hasAny = c[listKey].some(r => _rfInputToCh(r.channel) === ch);
+      if (hasAny) {
+        c[listKey] = c[listKey].filter(r => _rfInputToCh(r.channel) !== ch);
+      } else {
+        ants.forEach(ant => c[listKey].push(_rfMakeDefaultRow(rfEng, isRx, ch, ant)));
+      }
     };
     if (mode === 'both' || mode === 'tx_rx') {
       const hasBoth = c.tx_tests.some(r => _rfInputToCh(r.channel) === ch) && c.rx_tests.some(r => _rfInputToCh(r.channel) === ch);
@@ -2036,8 +2138,8 @@
         c.tx_tests = c.tx_tests.filter(r => _rfInputToCh(r.channel) !== ch);
         c.rx_tests = c.rx_tests.filter(r => _rfInputToCh(r.channel) !== ch);
       } else {
-        if (!c.tx_tests.some(r => _rfInputToCh(r.channel) === ch)) c.tx_tests.push(_rfMakeDefaultRow(rfEng, false, ch));
-        if (!c.rx_tests.some(r => _rfInputToCh(r.channel) === ch)) c.rx_tests.push(_rfMakeDefaultRow(rfEng, true, ch));
+        if (!c.tx_tests.some(r => _rfInputToCh(r.channel) === ch)) ants.forEach(ant => c.tx_tests.push(_rfMakeDefaultRow(rfEng, false, ch, ant)));
+        if (!c.rx_tests.some(r => _rfInputToCh(r.channel) === ch)) ants.forEach(ant => c.rx_tests.push(_rfMakeDefaultRow(rfEng, true, ch, ant)));
       }
     } else if (mode === 'rx') {
       toggleOne('rx_tests', true);
@@ -2184,16 +2286,19 @@
     c.bt_rx_tests = Array.isArray(c.bt_rx_tests) ? c.bt_rx_tests : [];
     const mode = String(modeArg || c.rf_quick_mode || 'tx').toLowerCase();
     const f = String(freqMhz || '2402').trim();
-    const ant = /[234]/.test(c.rf_port || '') ? ((c.rf_port || '').match(/\d/) || ['1'])[0] : '1';
+    const ants = _rfGetBtAnts(c);
     const defTxPwr = String(c.bt_def_tx_pwr || '4');
     const defRxLvl = String(c.bt_def_rx_lvl || '-75');
     const pkt = String(c.bt_pkt_type || '1LE');
     const toggleBt = (listKey, isRx) => {
-      const pos = c[listKey].findIndex(r => String(r.freq_mhz) === f);
-      if (pos >= 0) c[listKey].splice(pos, 1);
-      else c[listKey].push(isRx
-        ? { freq_mhz: f, antenna: ant, pkt_type: pkt, rx_level: defRxLvl }
-        : { freq_mhz: f, antenna: ant, mode: pkt === '1LE' ? 'BLE' : pkt, target_pwr: defTxPwr, pwr_min: String((Number(defTxPwr) || 4) - 6), pwr_max: String((Number(defTxPwr) || 4) + 6) });
+      const hasAny = c[listKey].some(r => String(r.freq_mhz) === f);
+      if (hasAny) {
+        c[listKey] = c[listKey].filter(r => String(r.freq_mhz) !== f);
+      } else {
+        ants.forEach(ant => c[listKey].push(isRx
+          ? { freq_mhz: f, antenna: ant, pkt_type: pkt, rx_level: defRxLvl }
+          : { freq_mhz: f, antenna: ant, mode: pkt === '1LE' ? 'BLE' : pkt, target_pwr: defTxPwr, pwr_min: String((Number(defTxPwr) || 4) - 6), pwr_max: String((Number(defTxPwr) || 4) + 6) }));
+      }
     };
     if (mode === 'both' || mode === 'tx_rx') {
       const hasBoth = c.bt_tx_tests.some(r => String(r.freq_mhz) === f) && c.bt_rx_tests.some(r => String(r.freq_mhz) === f);
@@ -2218,7 +2323,7 @@
     if (!it) return;
     it.config = it.config || {};
     const c = it.config;
-    const ant = /[234]/.test(c.rf_port || '') ? ((c.rf_port || '').match(/\d/) || ['1'])[0] : '1';
+    const ants = _rfGetBtAnts(c);
     const defTxPwr = String(c.bt_def_tx_pwr || '4');
     const pmin = String((Number(defTxPwr) || 4) - 6);
     const pmax = String((Number(defTxPwr) || 4) + 6);
@@ -2226,11 +2331,12 @@
     const pkt = String(c.bt_pkt_type || '1LE');
     const btMode = pkt === '1LE' ? 'BLE' : pkt;
     if (comboKey === 'ble_1ch') {
-      c.bt_tx_tests = [{ freq_mhz: '2402', antenna: ant, mode: btMode, target_pwr: defTxPwr, pwr_min: pmin, pwr_max: pmax }];
+      c.bt_tx_tests = ants.map(ant => ({ freq_mhz: '2402', antenna: ant, mode: btMode, target_pwr: defTxPwr, pwr_min: pmin, pwr_max: pmax }));
       c.bt_rx_tests = [];
     } else {
-      c.bt_tx_tests = ['2402', '2440', '2480'].map(f => ({ freq_mhz: f, antenna: ant, mode: btMode, target_pwr: defTxPwr, pwr_min: pmin, pwr_max: pmax }));
-      c.bt_rx_tests = [{ freq_mhz: '2440', antenna: ant, pkt_type: pkt, rx_level: defRxLvl }];
+      c.bt_tx_tests = [];
+      ['2402', '2440', '2480'].forEach(f => ants.forEach(ant => c.bt_tx_tests.push({ freq_mhz: f, antenna: ant, mode: btMode, target_pwr: defTxPwr, pwr_min: pmin, pwr_max: pmax })));
+      c.bt_rx_tests = ants.map(ant => ({ freq_mhz: '2440', antenna: ant, pkt_type: pkt, rx_level: defRxLvl }));
     }
     it.configured = true;
     bbRender();
@@ -3027,20 +3133,20 @@
           const bw = String(t.bw || '20').trim();
           const mcs = String(t.mcs || '7').trim();
           const ant = String(t.antenna || '1').trim();
-          const lbl = `WIFI TX_CH${ch} MCS${mcs}_BW${bw}`;
-          out.push({ titleBase: lbl, defRm: '0', defRt: '', send: `${ch},${bw},${mcs},${ant},${t.target_pwr || '15'},${t.pwr_min || '13'},${t.pwr_max || '17'},${t.evm_min || '-50'},${t.evm_max || '-28'},${lbl}`, reply: 'Marco: WIFI Tx MCS', ref: _rfChToMhz(ch), val: `MeasWIFI (${t.pwr_min || '13'}~${t.pwr_max || '17'} dBm)`, em: '1', tid: 'WFOT036' });
+          const lbl = `WIFI TX${ant}_CH${ch} MCS${mcs}_BW${bw}`;
+          out.push({ titleBase: lbl, defRm: '0', defRt: '', send: `${ch},${bw},${mcs},${ant},${t.target_pwr || '15'},${t.pwr_min || '13'},${t.pwr_max || '17'},${t.evm_min || '-50'},${t.evm_max || '-28'},${lbl}`, reply: 'Marco: WIFI Tx MCS', ref: _rfChToMhz(ch), val: `MeasWIFI Ant${ant} (${t.pwr_min || '13'}~${t.pwr_max || '17'} dBm)`, em: '1', tid: 'WFOT036' });
         });
         rxL.forEach((r, ri) => {
           const ch = String(r.channel || '6').trim();
           const bw = String(r.bw || '20').trim();
           const mcs = String(r.mcs || '7').trim();
           const ant = String(r.antenna || '1').trim();
-          const lbl = `WIFI RX_CH${ch} MCS${mcs}_BW${bw}`;
+          const lbl = `WIFI RX${ant}_CH${ch} MCS${mcs}_BW${bw}`;
           out.push({
             titleBase: lbl,
             overridePhase: (ri === 0 && txL.length > 0) ? '下一個 Phase (獨立 RX)' : '',
             defRm: '0', defRt: '', send: `${ch},${bw},${mcs},${ant},${r.rx_level || '-59'},${lbl}`,
-            reply: 'Marco: WIFI Rx MCS', ref: _rfChToMhz(ch), val: `GenWIFI (${r.rx_level || '-59'} dBm)`, em: '1', tid: 'WFOT036'
+            reply: 'Marco: WIFI Rx MCS', ref: _rfChToMhz(ch), val: `GenWIFI Ant${ant} (${r.rx_level || '-59'} dBm)`, em: '1', tid: 'WFOT036'
           });
         });
       }
@@ -3049,22 +3155,24 @@
       const lteL = Array.isArray(c.lte_tests) ? c.lte_tests : [];
       btTxL.forEach((bt, bi) => {
         const f = String(bt.freq_mhz || '2402');
-        const lbl = `BT TX_${f}MHz_${bt.mode || 'BLE'}`;
+        const ant = String(bt.antenna || '1');
+        const lbl = `BT TX${ant}_${f}MHz_${bt.mode || 'BLE'}`;
         out.push({
           titleBase: lbl,
           overridePhase: (bi === 0 && (txL.length > 0 || rxL.length > 0)) ? '下一個 Phase (獨立 BT TX)' : '',
-          defRm: '0', defRt: '', send: `${bt.antenna || '1'},${f},${bt.target_pwr || '4'},${bt.pwr_min || '-2'},${bt.pwr_max || '10'},${lbl}`,
-          reply: 'Marco: BT Tx LE', ref: `${f} MHz`, val: `MeasBT (${bt.pwr_min || '-2'}~${bt.pwr_max || '10'} dBm)`, em: '1', tid: 'WFOT036'
+          defRm: '0', defRt: '', send: `${ant},${f},${bt.target_pwr || '4'},${bt.pwr_min || '-2'},${bt.pwr_max || '10'},${lbl}`,
+          reply: 'Marco: BT Tx LE', ref: `${f} MHz`, val: `MeasBT Ant${ant} (${bt.pwr_min || '-2'}~${bt.pwr_max || '10'} dBm)`, em: '1', tid: 'WFOT036'
         });
       });
       btRxL.forEach((br, bi) => {
         const f = String(br.freq_mhz || '2440');
-        const lbl = `BT RX_${f}MHz_${br.pkt_type || '1LE'}`;
+        const ant = String(br.antenna || '1');
+        const lbl = `BT RX${ant}_${f}MHz_${br.pkt_type || '1LE'}`;
         out.push({
           titleBase: lbl,
           overridePhase: (bi === 0 && (txL.length > 0 || rxL.length > 0 || btTxL.length > 0)) ? '下一個 Phase (獨立 BT RX)' : '',
-          defRm: '0', defRt: '', send: `${br.antenna || '1'},${f},${br.pkt_type || '1LE'},${br.rx_level || '-75'},${lbl}`,
-          reply: 'Marco: BT Rx LE', ref: `${f} MHz`, val: `GenBT (${br.rx_level || '-75'} dBm)`, em: '1', tid: 'WFOT036'
+          defRm: '0', defRt: '', send: `${ant},${f},${br.pkt_type || '1LE'},${br.rx_level || '-75'},${lbl}`,
+          reply: 'Marco: BT Rx LE', ref: `${f} MHz`, val: `GenBT Ant${ant} (${br.rx_level || '-75'} dBm)`, em: '1', tid: 'WFOT036'
         });
       });
       lteL.forEach((lr, li) => {
@@ -4866,12 +4974,12 @@
       const metaObj = instMap[nm] || {};
       const isSel = (selectedName === nm);
       const missDll = (metaObj.dll_exists === false);
-      const tagText = isSel ? '✓已選' : (missDll ? '缺DLL' : '實機');
-      const tagColor = isSel ? '#FFFFFF' : (missDll ? '#B91C1C' : '#15803D');
+      const tagText = isSel ? '✓已選' : (missDll ? '可產檔(缺本機DLL)' : '實機');
+      const tagColor = isSel ? '#FFFFFF' : (missDll ? '#B45309' : '#15803D');
       return `
         <button type="button" class="bb-hmi-btn"
-          data-pop-tip="${_esc(nm)}（${_esc(roleHint)}）— ${_esc(metaObj.Desc || fallbackDesc)}｜點擊切換為此儀器並開啟大圖人機介面"
-          style="padding:5px 10px; font-size:0.83rem; background:${isSel ? '#DC2626' : (missDll ? '#FEF2F2' : '#FFFFFF')}; color:${isSel ? '#FFFFFF' : '#0F172A'}; border-color:${isSel ? '#991B1B' : (missDll ? '#FCA5A5' : '#94A3B8')}; display:inline-flex; align-items:center; gap:5px;"
+          data-pop-tip="${_esc(nm)}（${_esc(roleHint)}）— ${_esc(metaObj.Desc || fallbackDesc)}${missDll ? '｜【可正常產生 Excel Script】缺本機 DLL 僅表示本機尚未放驅動，產出至產線電腦即可跑' : ''}｜點擊切換為此儀器"
+          style="padding:5px 10px; font-size:0.83rem; background:${isSel ? '#DC2626' : (missDll ? '#FFFBEB' : '#FFFFFF')}; color:${isSel ? '#FFFFFF' : '#0F172A'}; border-color:${isSel ? '#991B1B' : (missDll ? '#F59E0B' : '#94A3B8')}; display:inline-flex; align-items:center; gap:5px;"
           onclick="bbSelectBuilderInst(${idx},'${_esc(nm)}')">
           <span class="mono" style="font-weight:900;">${_esc(nm)}</span>
           <span style="font-size:0.74rem; color:${tagColor}; font-weight:800;">${tagText}</span>
@@ -4913,7 +5021,10 @@
     return `
       <div style="display:flex; flex-direction:column; gap:12px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:8px; padding:8px 12px;">
-          <span style="font-size:0.92rem; font-weight:900; color:#1E3A8A;">📶 全系列 RF 射頻儀器大圖挑選牆 — 點下方任一型號立即進入「該儀器專屬大圖人機介面」</span>
+          <div>
+            <div style="font-size:0.92rem; font-weight:900; color:#1E3A8A;">📶 全系列 RF 射頻儀器大圖挑選牆 — 點下方任一型號立即進入「該儀器專屬大圖人機介面」</div>
+            <div style="font-size:0.79rem; color:#475569; margin-top:2px;">💡 註：標示 <b style="color:#B45309;">可產檔(缺本機DLL)</b> <b>一樣能正常產生 100% 正確 Excel Script</b>，僅提示本機 <code>Device\</code> 尚未放入該機台驅動（到產線電腦即可跑）。</div>
+          </div>
           <button type="button" class="bb-hmi-btn" style="padding:4px 10px; background:#FFFFFF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbToggleInstListCollapse()">🔼 直接看目前儀器設定（${_esc(selectedName)}）</button>
         </div>
 
@@ -6387,8 +6498,29 @@
                   </div>
                 </div>
 
-                ${(rfTech === 'wifi24' || rfTech === 'wifi5') ? `
+                    ${(rfTech === 'wifi24' || rfTech === 'wifi5') ? `
                   <div style="background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:9px; padding:11px; display:flex; flex-direction:column; gap:9px;">
+                    ${rfEng === 'iqxel' ? `
+                      <div style="background:#FFFFFF; border:1.5px solid #BFDBFE; border-radius:8px; padding:8px 10px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                          <span style="font-weight:900; color:#1E3A8A; font-size:0.93rem;">📡 產品 Wi-Fi 有幾根天線 (MIMO)：</span>
+                          ${(() => {
+                            const curAnts = _rfGetWifiAnts(c);
+                            const maxAnts = isIqFlex ? 2 : 4;
+                            const presets = [[1, '1 根 (1T1R)'], [2, '2 根 (2T2R)'], ...(isIqFlex ? [] : [[3, '3 根 (3T3R)'], [4, '4 根 (4T4R)']])];
+                            return presets.map(([cnt, lbl]) => {
+                              const isMatch = (curAnts.length === cnt && curAnts.every((a, k) => a === String(k + 1)));
+                              return `<button type="button" class="bb-opt-pill ${isMatch ? 'active' : ''}" data-pop-tip="自動為每組頻率產生 Ant 1~${cnt} 的獨立測試列（點選即自動展開現有清單）" style="padding:3px 10px; font-size:0.84rem;" onclick="bbRfSetWifiAntCount(${idx},${cnt})">${lbl}</button>`;
+                            }).join('') + `<span style="margin-left:6px; font-size:0.82rem; color:#475569; font-weight:700;">單選：</span>` +
+                            Array.from({ length: maxAnts }, (_, k) => String(k + 1)).map(a => {
+                              const on = curAnts.includes(a);
+                              return `<label style="display:inline-flex; align-items:center; gap:3px; cursor:pointer; font-size:0.83rem; font-weight:800; color:${on ? '#1D4ED8' : '#64748B'};"><input type="checkbox" ${on ? 'checked' : ''} onchange="bbRfToggleWifiAnt(${idx},'${a}')">Ant${a}</label>`;
+                            }).join('');
+                          })()}
+                        </div>
+                        <span style="font-size:0.78rem; font-weight:800; color:#0369A1;">每個頻段會自動對選定天線輪流量測 (Chain ${_rfGetWifiAnts(c).join('/')})</span>
+                      </div>
+                    ` : ''}
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                       <span style="font-weight:900; color:#1E3A8A; font-size:0.95rem;">② 一鍵快速加入 ${rfTech === 'wifi5' ? 'Wi-Fi 5G' : 'Wi-Fi 2.4G'} 常用組合：</span>
                       <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -6436,6 +6568,19 @@
                   </div>
                 ` : (rfTech === 'bt' ? `
                   <div style="background:#EFF6FF; border:1.5px solid #60A5FA; border-radius:9px; padding:11px; display:flex; flex-direction:column; gap:9px;">
+                    <div style="background:#FFFFFF; border:1.5px solid #BFDBFE; border-radius:8px; padding:8px 10px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <span style="font-weight:900; color:#1E3A8A; font-size:0.92rem;">🔵 BT 天線數（一般產品藍牙為 1 根）：</span>
+                        ${[
+                          ['ant1', '1 根 (標準 Ant 1)'],
+                          ['ant2', '1 根 (接在 Ant 2)'],
+                          ['dual', '雙天線 Diversity (Ant 1+2)']
+                        ].map(([mk, ml]) => `
+                          <button type="button" class="bb-opt-pill ${(c.bt_ant_mode || 'ant1') === mk ? 'active' : ''}" style="padding:3px 10px; font-size:0.84rem;" onclick="bbRfSetBtAntMode(${idx},'${mk}')">${ml}</button>
+                        `).join('')}
+                      </div>
+                      <span style="font-size:0.77rem; color:#475569; font-weight:700;">多數裝置 BT/BLE 為單天線 (Chain 1)，若共用第 2 天線可改選 Ant 2</span>
+                    </div>
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                       <span style="font-weight:900; color:#1E3A8A; font-size:0.95rem;">② 藍牙 BT / BLE 測試模式與頻段（一點就加入）：</span>
                       <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -6548,7 +6693,7 @@
                           }
                           return `
                             <tr>
-                              <td style="white-space:nowrap; font-weight:900; color:${itemRow.color};">${_esc(itemRow.kind)}</td>
+                              <td style="white-space:nowrap; font-weight:900; color:${itemRow.color};">${_esc(itemRow.kind)} <span style="display:inline-block; background:#F1F5F9; border:1px solid #CBD5E1; color:#334155; font-size:0.74rem; padding:0 5px; border-radius:999px; margin-left:3px;">Ant${_esc(rw.antenna || '1')}</span></td>
                               <td class="mono" style="white-space:nowrap; font-weight:800; color:#0F172A;">${freqLabel}</td>
                               <td style="color:#334155;">${desc}</td>
                               <td style="white-space:nowrap;">
@@ -6786,8 +6931,8 @@
                           const isSel = (selectedName === nm);
                           const missingDll = (inst.dll_exists === false);
                           const missingDrv = !!inst.driver_missing;
-                          const statusColor = isSel ? '#DC2626' : (missingDll ? '#B91C1C' : (missingDrv ? '#B45309' : '#15803D'));
-                          const statusText = isSel ? '✓已選' : (missingDll ? '缺DLL' : (missingDrv ? '⚠️缺驅動' : '實機'));
+                          const statusColor = isSel ? '#DC2626' : (missingDll ? '#B45309' : (missingDrv ? '#B45309' : '#15803D'));
+                          const statusText = isSel ? '✓已選' : (missingDll ? '可產檔(缺本機DLL)' : (missingDrv ? '⚠️缺驅動' : '實機'));
                           return `
                             <button type="button" class="bb-inst-list-row ${isSel ? 'selected' : ''} ${(missingDll || missingDrv) ? 'missing-dll' : ''}"
                               onclick="bbSelectBuilderInst(${idx},'${_esc(nm)}')"

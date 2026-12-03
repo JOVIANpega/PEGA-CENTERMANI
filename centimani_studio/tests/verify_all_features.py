@@ -5001,6 +5001,52 @@ def run_all_verifications():
                           "v0.8.146 IQFlex-A / BT (BT Tx LE + BT Rx LE 獨立 Phase) 與 LTE 多頻段 Excel 產出 0 Error 通過",
                           f"errs={v146_ar.get('errors')}, marcos={sorted(v146_marcos)}, btPh={bt_tx_r.get('Phase')}/{bt_rx_r.get('Phase')}")
 
+                    # [v0.8.147] Wi-Fi 1~4 根天線 (1T1R~4T4R) 與 BT 單/雙天線多鏈產出 + 「可產檔(缺本機DLL)」提示優化
+                    cb_147 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
+                    check("window.bbRfSetWifiAntCount = function" in cb_147
+                          and "window.bbRfToggleWifiAnt = function" in cb_147
+                          and "window.bbRfSetBtAntMode = function" in cb_147
+                          and "`${ch}__ant${ant}`" in cb_147
+                          and "可產檔(缺本機DLL)" in cb_147
+                          and "產品 Wi-Fi 有幾根天線 (MIMO)" in cb_147
+                          and "BT 天線數（一般產品藍牙為 1 根）" in cb_147,
+                          "v0.8.147 多天線 (1~4T Wi-Fi / 單雙天線 BT) 前端選擇器與可產檔 DLL 提示優化檢查通過")
+
+                    res_147_mimo = post_json("/api/generate_new_standalone", {
+                        "project_name": "RF_147_4T4R_MT8870A",
+                        "station_name": "RF_4T4R",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "run_syntax_check": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": "", "isn_pattern": ""},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "RF_147_4T4R_MT8870A", "station": "RF_4T4R", "dut_count": 1}},
+                            {"kind": "inst", "config": {
+                                "inst_mode": "rf", "rf_engine": "iqxel", "inst_name": "MT8870A",
+                                "wifi_antennas": ["1", "2", "3", "4"],
+                                "tx_tests": [{"channel": "6", "bw": "20", "mcs": "7", "antenna": a, "target_pwr": "15", "pwr_min": "13", "pwr_max": "17", "evm_min": "-50", "evm_max": "-28"} for a in ("1", "2", "3", "4")],
+                                "rx_tests": [{"channel": "6", "bw": "20", "mcs": "7", "antenna": a, "rx_level": "-59"} for a in ("1", "2", "3", "4")],
+                                "bt_tx_tests": [{"freq_mhz": "2402", "antenna": a, "mode": "BLE", "target_pwr": "4", "pwr_min": "-2", "pwr_max": "10"} for a in ("1", "2")],
+                            }},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_98_99"}},
+                        ],
+                    })
+                    v147_ws = _parse_v50(res_147_mimo["excel_path"])
+                    v147_ar = res_147_mimo.get("audit_report") or {}
+                    v147_rows = v147_ws.get("stations", {}).get("RF_4T4R") or []
+                    v147_sends = [str(r.get("Send") or "") for r in v147_rows]
+                    check(res_147_mimo.get("status") == "ok"
+                          and v147_ar.get("error_count") == 0
+                          and all(any(f"6,20,7,{a},15," in s for s in v147_sends) for a in ("1", "2", "3", "4"))
+                          and all(any(f"6,20,7,{a},-59," in s for s in v147_sends) for a in ("1", "2", "3", "4"))
+                          and all(any(f"WIFI TX{a}_CH6" in s for s in v147_sends) for a in ("1", "2", "3", "4"))
+                          and any("BT TX1_2402MHz_BLE" in s for s in v147_sends)
+                          and any("BT TX2_2402MHz_BLE" in s for s in v147_sends),
+                          "v0.8.147 四天線 Wi-Fi TX/RX (Chain 1~4) + 雙天線 BT + 本機無 DLL 仍正常產出 0 Error 通過",
+                          f"errs={v147_ar.get('errors')}, sends={[s for s in v147_sends if 'WIFI' in s or 'BT ' in s]}")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
