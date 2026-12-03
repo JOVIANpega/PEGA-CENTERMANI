@@ -2026,6 +2026,35 @@
     bbRender();
   };
 
+  window.bbRfWizardUpdate = function (idx, key, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config[key] = val;
+    window.bbRfGenerateComboWizard(idx);
+  };
+
+  window.bbRfWizardSetWifiAnt = function (idx, count) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const c = it.config;
+    const n = Math.max(1, Math.min(16, parseInt(count, 10) || 1));
+    c.wifi_antennas = Array.from({ length: n }, (_, k) => String(k + 1));
+    if (n > 1) c.rf_engine = 'iqxel';
+    window.bbRfGenerateComboWizard(idx);
+  };
+
+  window.bbRfWizardSetBtAnt = function (idx, modeKey) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const c = it.config;
+    c.bt_ant_mode = modeKey || 'ant1';
+    c.bt_antennas = (modeKey === 'dual') ? ['1', '2'] : (modeKey === 'ant2' ? ['2'] : ['1']);
+    window.bbRfGenerateComboWizard(idx);
+  };
+
   window.bbRfGenerateComboWizard = function (idx) {
     const it = window.bbGetBlockByNavIdx(idx);
     if (!it) return;
@@ -6570,35 +6599,38 @@
             const wizBtRxEst = (wizBt && (wizDir === 'both' || wizDir === 'rx')) ? ((wizScope === 'all' ? 3 : 1) * wizBtAnts.length) : 0;
             const wizLteEst = wizLte ? 4 : 0;
             const wizTotalEst = wizWifiRowsEst + wizBtTxEst + wizBtRxEst + wizLteEst;
+            const wizIsSynced = (totalRfRows === wizTotalEst && wizTotalEst > 0);
 
             const step1Body = `
               <div style="display:flex; flex-direction:column; gap:14px;">
                 <!-- ⚡ 一鍵組合精靈：你要測試什麼？＋幾根天線？ -->
                 <div style="background:linear-gradient(135deg,#F0FDF4 0%,#EFF6FF 100%); border:2px solid #3B82F6; border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:10px;">
                   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                    <div style="font-weight:900; color:#0F172A; font-size:0.99rem;">⚡ 一鍵組合精靈：先勾「你要測什麼」與「幾根天線」，直接產出 Wi-Fi ＋ BT</div>
-                    <span style="font-size:0.8rem; font-weight:800; color:#1E40AF; background:#DBEAFE; padding:2px 9px; border-radius:999px;">預估將產生 ${wizTotalEst} 筆測項</span>
+                    <div style="font-weight:900; color:#0F172A; font-size:0.99rem;">⚡ 一鍵組合精靈：點選「你要測什麼」與「幾根天線」，立即同步產生 Wi-Fi ＋ BT 至 STEP 2</div>
+                    <span style="font-size:0.82rem; font-weight:900; color:${wizIsSynced ? '#065F46' : '#92400E'}; background:${wizIsSynced ? '#D1FAE5' : '#FEF3C7'}; border:1px solid ${wizIsSynced ? '#34D399' : '#F59E0B'}; padding:2px 10px; border-radius:999px;">
+                      ${wizIsSynced ? `✅ STEP 2 已同步：共 ${totalRfRows} 筆測項` : `⚠️ 目前 STEP 2 僅 ${totalRfRows} 筆（尚未套用下方 ${wizTotalEst} 筆）`}
+                    </span>
                   </div>
 
                   <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; background:#FFFFFF; border:1px solid #BFDBFE; border-radius:8px; padding:8px 10px;">
                     <span style="font-weight:900; color:#1E3A8A; font-size:0.9rem;">① 你要測試什麼：</span>
                     <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; padding:4px 10px; border-radius:7px; border:1.5px solid ${wiz24 ? '#2563EB' : '#CBD5E1'}; background:${wiz24 ? '#EFF6FF' : '#F8FAFC'}; font-weight:800; font-size:0.87rem; color:${wiz24 ? '#1D4ED8' : '#64748B'};">
-                      <input type="checkbox" ${wiz24 ? 'checked' : ''} onchange="bbUpdateField(${idx},'rf_wiz_wifi24',this.checked,true)">Wi-Fi 2.4G
+                      <input type="checkbox" ${wiz24 ? 'checked' : ''} onchange="bbRfWizardUpdate(${idx},'rf_wiz_wifi24',this.checked)">Wi-Fi 2.4G
                     </label>
                     <label style="display:inline-flex; align-items:center; gap:5px; cursor:${(isIqFlex || rfEng === 'mt7682_xelm8') ? 'not-allowed' : 'pointer'}; padding:4px 10px; border-radius:7px; border:1.5px solid ${wiz5 ? '#2563EB' : '#CBD5E1'}; background:${wiz5 ? '#EFF6FF' : '#F8FAFC'}; font-weight:800; font-size:0.87rem; color:${wiz5 ? '#1D4ED8' : '#64748B'}; opacity:${(isIqFlex || rfEng === 'mt7682_xelm8') ? '0.5' : '1'};">
-                      <input type="checkbox" ${wiz5 ? 'checked' : ''} ${(isIqFlex || rfEng === 'mt7682_xelm8') ? 'disabled' : ''} onchange="bbUpdateField(${idx},'rf_wiz_wifi5',this.checked,true)">Wi-Fi 5G
+                      <input type="checkbox" ${wiz5 ? 'checked' : ''} ${(isIqFlex || rfEng === 'mt7682_xelm8') ? 'disabled' : ''} onchange="bbRfWizardUpdate(${idx},'rf_wiz_wifi5',this.checked)">Wi-Fi 5G
                     </label>
                     <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; padding:4px 10px; border-radius:7px; border:1.5px solid ${wizBt ? '#4338CA' : '#CBD5E1'}; background:${wizBt ? '#EEF2FF' : '#F8FAFC'}; font-weight:800; font-size:0.87rem; color:${wizBt ? '#4338CA' : '#64748B'};">
-                      <input type="checkbox" ${wizBt ? 'checked' : ''} onchange="bbUpdateField(${idx},'rf_wiz_bt',this.checked,true)">藍牙 BT / BLE
+                      <input type="checkbox" ${wizBt ? 'checked' : ''} onchange="bbRfWizardUpdate(${idx},'rf_wiz_bt',this.checked)">藍牙 BT / BLE
                     </label>
                     ${isMt8870 ? `
                       <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; padding:4px 10px; border-radius:7px; border:1.5px solid ${wizLte ? '#D97706' : '#CBD5E1'}; background:${wizLte ? '#FFFBEB' : '#F8FAFC'}; font-weight:800; font-size:0.87rem; color:${wizLte ? '#B45309' : '#64748B'};">
-                        <input type="checkbox" ${wizLte ? 'checked' : ''} onchange="bbUpdateField(${idx},'rf_wiz_lte',this.checked,true)">LTE (MT8870A)
+                        <input type="checkbox" ${wizLte ? 'checked' : ''} onchange="bbRfWizardUpdate(${idx},'rf_wiz_lte',this.checked)">LTE (MT8870A)
                       </label>
                     ` : ''}
                     <span style="margin-left:6px; font-weight:900; color:#334155; font-size:0.86rem;">測項：</span>
                     ${[['both', 'TX ＋ RX 全測'], ['tx', '只測 TX'], ['rx', '只測 RX']].map(([dk, dl]) => `
-                      <button type="button" class="bb-opt-pill ${wizDir === dk ? 'active' : ''}" style="padding:3px 10px; font-size:0.84rem;" onclick="bbUpdateField(${idx},'rf_wiz_dir','${dk}',true)">${dl}</button>
+                      <button type="button" class="bb-opt-pill ${wizDir === dk ? 'active' : ''}" style="padding:3px 10px; font-size:0.84rem;" onclick="bbRfWizardUpdate(${idx},'rf_wiz_dir','${dk}')">${dl}</button>
                     `).join('')}
                   </div>
 
@@ -6607,14 +6639,14 @@
                     <span style="font-size:0.83rem; font-weight:800; color:#334155;">Wi-Fi：</span>
                     ${[1, 2, 3, 4, 5, 6, 7, 8].map(cnt => {
                       const isMatch = (wizWifiAnts.length === cnt && wizWifiAnts.every((a, k) => a === String(k + 1)));
-                      return `<button type="button" class="bb-opt-pill ${isMatch ? 'active' : ''}" style="padding:3px 9px; font-size:0.84rem;" onclick="bbRfSetWifiAntCount(${idx},${cnt})">${cnt} 根</button>`;
+                      return `<button type="button" class="bb-opt-pill ${isMatch ? 'active' : ''}" style="padding:3px 9px; font-size:0.84rem;" onclick="bbRfWizardSetWifiAnt(${idx},${cnt})">${cnt} 根</button>`;
                     }).join('')}
                     <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.82rem; font-weight:800; color:#475569; margin-left:4px;">自訂:
-                      <input type="number" min="1" max="16" value="${wizWifiAnts.length}" class="mono" style="width:46px; padding:2px 4px; border:1px solid #94A3B8; border-radius:5px; text-align:center;" onchange="bbRfSetWifiAntCount(${idx},this.value)">
+                      <input type="number" min="1" max="16" value="${wizWifiAnts.length}" class="mono" style="width:46px; padding:2px 4px; border:1px solid #94A3B8; border-radius:5px; text-align:center;" onchange="bbRfWizardSetWifiAnt(${idx},this.value)">
                     </label>
                     <span style="margin-left:8px; font-size:0.83rem; font-weight:800; color:#334155;">BT：</span>
                     ${[['ant1', '1 根 (Ant1)'], ['dual', '2 根 (Ant1+2)']].map(([bk, bl]) => `
-                      <button type="button" class="bb-opt-pill ${(c.bt_ant_mode || 'ant1') === bk ? 'active' : ''}" style="padding:3px 9px; font-size:0.83rem;" onclick="bbRfSetBtAntMode(${idx},'${bk}')">${bl}</button>
+                      <button type="button" class="bb-opt-pill ${(c.bt_ant_mode || 'ant1') === bk ? 'active' : ''}" style="padding:3px 9px; font-size:0.83rem;" onclick="bbRfWizardSetBtAnt(${idx},'${bk}')">${bl}</button>
                     `).join('')}
                     ${isIqFlex && wizWifiAnts.length > 2 ? `<span style="font-size:0.78rem; color:#B45309; font-weight:800;">（註：IQflex 實體為 RF1/RF2 兩孔，選 3+ 根請搭配外接切換盒）</span>` : ''}
                   </div>
@@ -6622,11 +6654,11 @@
                   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                     <div style="display:flex; align-items:center; flex-wrap:wrap; gap:7px;">
                       <span style="font-weight:900; color:#1E3A8A; font-size:0.88rem;">③ 頻率範圍：</span>
-                      <button type="button" class="bb-opt-pill ${wizScope === 'std' ? 'active' : ''}" data-pop-tip="產線預設：2.4G 取 CH1/6/11，5G 取各 Band 代表頻點 (CH36/48/64/100/149/165)，兼顧覆蓋率與節拍時間" style="padding:4px 11px; font-size:0.85rem;" onclick="bbUpdateField(${idx},'rf_wiz_wifi_scope','std',true)">🌿 方案 A：標準高/中/低及 5G 代表頻點（預設）</button>
-                      <button type="button" class="bb-opt-pill ${wizScope === 'all' ? 'active' : ''}" data-pop-tip="DVT 掃描進階選項：展開 2.4G CH1~CH11 全部頻道與 5G 全部 25 個頻道（含 BT 3 頻 TX+RX）" style="padding:4px 11px; font-size:0.85rem;" onclick="bbUpdateField(${idx},'rf_wiz_wifi_scope','all',true)">📡 進階：展開所有 CH1~CH11 / 全 5G 頻道</button>
+                      <button type="button" class="bb-opt-pill ${wizScope === 'std' ? 'active' : ''}" data-pop-tip="產線預設：2.4G 取 CH1/6/11，5G 取各 Band 代表頻點 (CH36/48/64/100/149/165)，兼顧覆蓋率與節拍時間" style="padding:4px 11px; font-size:0.85rem;" onclick="bbRfWizardUpdate(${idx},'rf_wiz_wifi_scope','std')">🌿 方案 A：標準高/中/低及 5G 代表頻點（預設）</button>
+                      <button type="button" class="bb-opt-pill ${wizScope === 'all' ? 'active' : ''}" data-pop-tip="DVT 掃描進階選項：展開 2.4G CH1~CH11 全部頻道與 5G 全部 25 個頻道（含 BT 3 頻 TX+RX）" style="padding:4px 11px; font-size:0.85rem;" onclick="bbRfWizardUpdate(${idx},'rf_wiz_wifi_scope','all')">📡 進階：展開所有 CH1~CH11 / 全 5G 頻道</button>
                     </div>
-                    <button type="button" class="btn btn-primary-blue" data-pop-tip="依上方勾選的技術、Wi-Fi 1~8 根天線與頻率範圍，立即在下方 STEP 2 產生完整測試清單" style="padding:7px 16px; font-size:0.93rem; font-weight:900; box-shadow:0 2px 6px rgba(37,99,235,0.28);" onclick="bbRfGenerateComboWizard(${idx})">
-                      ⚡ 一鍵產生組合（${wizTotalEst} 筆）
+                    <button type="button" class="btn" data-pop-tip="依上方勾選的技術、Wi-Fi 1~8 根天線與頻率範圍，立即重新產生完整測試清單至 STEP 2" style="padding:8px 16px; font-size:0.93rem; font-weight:900; border:none; border-radius:7px; color:#FFFFFF; background:${wizIsSynced ? '#15803D' : '#1D4ED8'}; box-shadow:0 2px 8px rgba(15,23,42,0.22); cursor:pointer;" onclick="bbRfGenerateComboWizard(${idx})">
+                      ${wizIsSynced ? `✅ 已同步產生 ${totalRfRows} 筆測項（可按此重置）` : `⚡ 立即產生全部 ${wizTotalEst} 筆測項 ➔ 寫入 STEP 2`}
                     </button>
                   </div>
                 </div>
@@ -6954,10 +6986,10 @@
                   </div>
                 `}
 
-                <div style="background:#ECFDF5; border:1.5px solid #10B981; border-radius:8px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                  <div style="font-size:0.9rem; color:#065F46; font-weight:800;">
+                <div style="background:${BB_STATE.exportOpts.no_hw_phase_pause ? '#FFFBEB' : '#ECFDF5'}; border:1.5px solid ${BB_STATE.exportOpts.no_hw_phase_pause ? '#F59E0B' : '#10B981'}; border-radius:8px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                  <div style="font-size:0.9rem; color:${BB_STATE.exportOpts.no_hw_phase_pause ? '#92400E' : '#065F46'}; font-weight:800;">
                     ${totalRfRows > 0
-                      ? `✅ 已就緒：<b>共 ${totalRfRows} 筆測項</b>（匯出時會依 Wi-Fi / BT / LTE 自動分開 Phase 寫入主表並建立 Marco 子頁）。`
+                      ? `✅ 已就緒：<b>共 ${totalRfRows} 筆測項</b>（匯出時會依 Wi-Fi / BT / LTE 自動分開 Phase 寫入主表並建立 Marco 子頁）。${BB_STATE.exportOpts.no_hw_phase_pause ? '<br><span style="color:#B45309;">⚠️ 注意：目前開啟「無硬體試跑 (Phase = -1)」，匯出主表會將 Phase 設為 <code>-1</code> 暫停；實際上機量測時請於下一頁取消勾選。</span>' : ''}`
                       : `⚠️ 尚無測項 — 請在上方挑選技術並點選至少 1 個頻段。`}
                   </div>
                   <button type="button" class="btn btn-primary-green" style="padding:6px 15px; font-weight:900;" onclick="bbGoView('export')">🚀 完成設定，前往「一鍵產出 Excel」 ▶</button>

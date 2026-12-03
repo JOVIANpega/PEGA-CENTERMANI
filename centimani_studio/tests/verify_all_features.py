@@ -5118,6 +5118,15 @@ def run_all_verifications():
                           "v0.8.150 8 根天線 Wi-Fi (2.4G+5G TX/RX Ant1~8) + BT 組合 Excel 產出 0 Error 通過",
                           f"errs={v150_ar.get('errors')}, wifi8_tx={[s for s in v150_sends if 'TX8_CH149' in s]}")
 
+                    # [v0.8.151] RF 一鍵組合精靈點選即同步寫入 STEP 2 (防呆漏按) + Phase=-1 無硬體試跑明顯提示
+                    cb_151 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
+                    check("window.bbRfWizardUpdate = function" in cb_151
+                          and "window.bbRfWizardSetWifiAnt = function" in cb_151
+                          and "window.bbRfWizardSetBtAnt = function" in cb_151
+                          and "STEP 2 已同步：共" in cb_151
+                          and "目前開啟「無硬體試跑 (Phase = -1)」" in cb_151,
+                          "v0.8.151 RF 一鍵精靈即時同步寫入 STEP 2 與 Phase=-1 實機提醒檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
