@@ -17,34 +17,6 @@ const SFIS_FACTORY_PRESETS = [
     weblink: 'http://10.176.33.13/SFISWebService/SFISTSPWebService.asmx,2,ErrorMapping.el',
     alt_weblink: 'http://10.176.33.13/SFISWebService/SFISTSPWebService.asmx,2',
     site: 'PTB'
-  },
-  {
-    id: 'PCQ_CHONGQING',
-    label: '🇨🇳 重慶廠 PCQ (172.18.125.49/...,2,ErrorMapping.el)',
-    weblink: 'http://172.18.125.49/SFISWebService/SFISTSPWebService.asmx,2,ErrorMapping.el',
-    alt_weblink: 'http://172.18.125.49/SFISWebService/SFISTSPWebService.asmx,2',
-    site: 'PCQ'
-  },
-  {
-    id: 'PSZ_SUZHOU_1',
-    label: '🇨🇳 蘇州廠-1 PSZ (172.24.248.17/...,2,ErrorMapping.el)',
-    weblink: 'http://172.24.248.17/SFISWebService/SFISTSPWebService.asmx,2,ErrorMapping.el',
-    alt_weblink: 'http://172.24.248.17/SFISWebService/SFISTSPWebService.asmx,2',
-    site: 'PSZ'
-  },
-  {
-    id: 'PSZ_SUZHOU_2',
-    label: '🇨🇳 蘇州廠-2 PSZ (172.24.255.113/...,2,ErrorMapping.el)',
-    weblink: 'http://172.24.255.113/SFISWebService/SFISTSPWebService.asmx,2,ErrorMapping.el',
-    alt_weblink: 'http://172.24.255.113/SFISWebService/SFISTSPWebService.asmx,2',
-    site: 'PSZ'
-  },
-  {
-    id: 'PSZ_SUZHOU_LOT5',
-    label: '🇨🇳 蘇州廠 Lot5 PSZ (172.24.248.15/...,2,ErrorMapping.el)',
-    weblink: 'http://172.24.248.15/SFISWebService/SFISTSPWebService.asmx,2,ErrorMapping.el',
-    alt_weblink: 'http://172.24.248.15/SFISWebService/SFISTSPWebService.asmx,2',
-    site: 'PSZ'
   }
 ];
 
@@ -664,43 +636,45 @@ function _renderSystemIniFullPageHtml(ws) {
   const sEntries = _collectIniDiffEntries(STATE.origSystemIni, ws.system_ini, 'System.ini');
   const sChangedCount = sEntries.filter(e => e.isChanged).length;
 
-  const mkSysCheckbox = (key, title, subHint, onVal = '1', offVal = '0') => {
+  const mkSysCheckbox = (key, title, subHint, onVal = '1', offVal = '0', popTip = '') => {
     const cur = String(sys[key] !== undefined ? sys[key] : offVal).trim();
     const orig = String(origSys[key] !== undefined ? origSys[key] : cur).trim();
     const checked = (cur === onVal);
     const isMod = (cur !== orig);
+    const tipAttr = popTip ? ` data-pop-tip="${_escAttr(popTip)}"` : '';
     return `
-      <label style="cursor:pointer; display:flex; align-items:flex-start; gap:8px; padding:10px 12px; border-radius:7px; border:1.5px solid ${isMod ? '#EAB308' : (checked ? '#86EFAC' : '#CBD5E1')}; background:${isMod ? '#FEF9C3' : (checked ? '#F0FDF4' : '#F8FAFC')}; user-select:none;">
+      <label${tipAttr} style="cursor:pointer; display:flex; align-items:flex-start; gap:8px; padding:10px 12px; border-radius:7px; border:1.5px solid ${isMod ? '#EAB308' : (checked ? '#86EFAC' : '#CBD5E1')}; background:${isMod ? '#FEF9C3' : (checked ? '#F0FDF4' : '#F8FAFC')}; user-select:none;">
         <input type="checkbox" ${checked ? 'checked' : ''}
           onchange="setSystemIniValueLive('${key}', this.checked ? '${onVal}' : '${offVal}', true)"
           style="width:18px; height:18px; margin-top:2px; cursor:pointer; accent-color:#16A34A;">
         <div style="flex:1; min-width:0;">
-          <div style="font-weight:800; font-size:0.9rem; color:#0F172A; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <div style="font-weight:800; font-size:0.93rem; color:#0F172A; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <span>${title}</span>
-            <span class="mono" style="font-size:0.85rem; color:${checked ? '#15803D' : '#64748B'};">(${key}=${cur})</span>
-            ${isMod ? `<span style="background:#FEF08A; color:#854D0E; border:1px solid #FACC15; font-size:0.82rem; padding:0 5px; border-radius:4px;">原本: ${_escAttr(orig)}</span>` : ''}
+            <span class="mono" style="font-size:0.86rem; color:${checked ? '#15803D' : '#64748B'};">(${key}=${cur})</span>
+            ${isMod ? `<span style="background:#FEF08A; color:#854D0E; border:1px solid #FACC15; font-size:0.84rem; padding:0 5px; border-radius:4px;">原本: ${_escAttr(orig)}</span>` : ''}
           </div>
-          <div style="font-size:0.8rem; color:#475569; margin-top:3px;">${subHint}</div>
+          <div style="font-size:0.86rem; color:#475569; margin-top:3px;">${subHint}</div>
         </div>
       </label>
     `;
   };
 
-  const mkSysText = (sec, key, label, widthPx = 135) => {
+  const mkSysText = (sec, key, label, widthPx = 145, popTip = '') => {
     const cur = String(sys[key] !== undefined ? sys[key] : '').trim();
     const orig = String(origSys[key] !== undefined ? origSys[key] : cur).trim();
     const isMod = (cur !== orig);
+    const tipAttr = popTip ? ` data-pop-tip="${_escAttr(popTip)}"` : '';
     return `
-      <div style="background:${isMod ? '#FEF9C3' : '#F8FAFC'}; border:1.5px solid ${isMod ? '#EAB308' : '#CBD5E1'}; border-radius:7px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <div${tipAttr} style="background:${isMod ? '#FEF9C3' : '#F8FAFC'}; border:1.5px solid ${isMod ? '#EAB308' : '#CBD5E1'}; border-radius:7px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <div>
-          <div style="font-weight:800; font-size:0.83rem; color:#0F172A;">
+          <div style="font-weight:800; font-size:0.90rem; color:#0F172A;">
             ${label}
-            ${isMod ? `<span style="background:#FEE2E2; color:#B91C1C; font-size:0.82rem; padding:0 5px; border-radius:4px; text-decoration:line-through; margin-left:4px;">原本: ${_escAttr(orig)}</span>` : ''}
+            ${isMod ? `<span style="background:#FEE2E2; color:#B91C1C; font-size:0.84rem; padding:0 5px; border-radius:4px; text-decoration:line-through; margin-left:4px;">原本: ${_escAttr(orig)}</span>` : ''}
           </div>
-          <div class="mono" style="font-size:0.82rem; color:#5B21B6;">[${sec}] ${key}</div>
+          <div class="mono" style="font-size:0.86rem; color:#5B21B6;">[${sec}] ${key}</div>
         </div>
         <input value="${_escAttr(cur)}" onchange="setSystemIniValueLive('${_escAttr(key)}', this.value, true)" class="mono"
-          style="width:${widthPx}px; padding:5px 8px; font-size:0.87rem; font-weight:${isMod ? '800' : '600'}; border-radius:5px; border:1.5px solid ${isMod ? '#16A34A' : '#94A3B8'}; background:${isMod ? '#DCFCE7' : '#FFFFFF'}; color:#0F172A;">
+          style="width:calc(${widthPx}px * var(--app-scale, 1)); max-width:100%; padding:5px 8px; font-size:0.90rem; font-weight:${isMod ? '800' : '600'}; border-radius:5px; border:1.5px solid ${isMod ? '#16A34A' : '#94A3B8'}; background:${isMod ? '#DCFCE7' : '#FFFFFF'}; color:#0F172A; box-sizing:border-box;">
       </div>
     `;
   };
@@ -720,7 +694,7 @@ function _renderSystemIniFullPageHtml(ws) {
   const advSysMod = siteMod || ['DeviceSemaphore', 'RobotMode', 'CSVReport_Enable', 'IpFinder_Enable', 'iPLAS_ConvertErrorCode', 'iPLAS_ShowDialog', 'Python_Enable', 'TestItemCodeFile'].some(k =>
     String(sys[k] !== undefined ? sys[k] : '') !== String(origSys[k] !== undefined ? origSys[k] : (sys[k] !== undefined ? sys[k] : ''))
   );
-  const siteOptions = ['DC', 'PTB', 'PSZ', 'PCQ', 'CNS', 'PTSN', 'XD', 'PVN', 'PMX'];
+  const siteOptions = ['PTB', 'DC', 'TY3'];
   if (curSite && !siteOptions.includes(curSite)) siteOptions.unshift(curSite);
 
   const advChanged = ['SFIS_TSP', 'iPLAS_ProjectName', 'iPLAS_Site', 'RetryCount'].some(k =>
@@ -789,31 +763,31 @@ function _renderSystemIniFullPageHtml(ws) {
 
       <!-- 4. 說明書細項分類摺疊引導區（平時免動，需要改細項再點開） -->
       <details ${advSysMod ? 'open' : ''} style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; padding:10px 14px;">
-        <summary style="cursor:pointer; font-weight:800; font-size:0.87rem; color:#334155;">
-          📖 進階細項：iPLAS 廠區代碼、CSV 報表與測試代碼表設定（點此依說明書分類微調）
+        <summary style="cursor:pointer; font-weight:800; font-size:0.94rem; color:#334155;">
+          📖 進階細項：iPLAS 廠區代碼、CSV 報表與測試代碼表設定（點此依說明書分類微調 · 滑鼠移至各選項看說明泡泡）
         </summary>
-        <div style="font-size:0.8rem; color:#64748B; margin:6px 0 10px 0;">
-          💡 說明書補充：一般只需在上方切換「出廠廠區」與「重測次數」；若需單獨調整 iPLAS 廠區簡碼、關閉 CSV 報表或指定 TestItemCode 檔名，可在此修改。
+        <div style="font-size:0.88rem; color:#475569; margin:6px 0 10px 0;">
+          💡 一般工程建檔只需在上方切「出廠廠區（台灣／巴淡）」與「失敗重測次數」，下列多為工廠治具／機械手臂／iPLAS 細調參數，滑鼠停在任一張卡片上即可看用途說明。
         </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px;">
-          <div style="background:${siteMod ? '#FEF9C3' : '#FFFFFF'}; border:1.5px solid ${siteMod ? '#EAB308' : '#CBD5E1'}; border-radius:7px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(245px, 1fr)); gap:10px;">
+          <div data-pop-tip="上傳 iPLAS 數據時標記的廠區代碼：台灣通常用 DC 或 TY3、巴淡用 PTB；於上方「出廠廠區」下拉切換時會自動跟著帶入。" style="background:${siteMod ? '#FEF9C3' : '#FFFFFF'}; border:1.5px solid ${siteMod ? '#EAB308' : '#CBD5E1'}; border-radius:7px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div>
-              <div style="font-weight:800; font-size:0.83rem; color:#0F172A;">iPLAS 廠區代碼 ${siteMod ? `<span style="background:#FEF08A;color:#854D0E;font-size:0.82rem;padding:0 5px;border-radius:999px;">原:${_escAttr(origSite)}</span>` : ''}</div>
-              <div class="mono" style="font-size:0.82rem; color:#5B21B6;">[iPLAS] iPLAS_Site</div>
+              <div style="font-weight:800; font-size:0.90rem; color:#0F172A;">iPLAS 廠區代碼 ${siteMod ? `<span style="background:#FEF08A;color:#854D0E;font-size:0.84rem;padding:0 5px;border-radius:999px;">原:${_escAttr(origSite)}</span>` : ''}</div>
+              <div class="mono" style="font-size:0.86rem; color:#5B21B6;">[iPLAS] iPLAS_Site</div>
             </div>
             <select onchange="setSystemIniValueLive('iPLAS_Site', this.value, true)" class="mono"
-              style="width:95px; padding:5px 8px; font-size:0.87rem; font-weight:800; border-radius:5px; border:1.5px solid ${siteMod ? '#16A34A' : '#94A3B8'}; background:${siteMod ? '#DCFCE7' : '#FFFFFF'}; cursor:pointer;">
+              style="min-width:95px; padding:5px 8px; font-size:0.90rem; font-weight:800; border-radius:5px; border:1.5px solid ${siteMod ? '#16A34A' : '#94A3B8'}; background:${siteMod ? '#DCFCE7' : '#FFFFFF'}; cursor:pointer;">
               ${siteOptions.map(s => `<option value="${_escAttr(s)}" ${s === curSite ? 'selected' : ''}>${_escAttr(s)}</option>`).join('')}
             </select>
           </div>
-          ${mkSysCheckbox('DeviceSemaphore', '多槽共用儀器鎖定 (DeviceSemaphore=1)', '勾選(1)=跨槽互斥鎖定；取消(0)=多槽併發不鎖（如 DevUart Sub=1）', '1', '0')}
-          ${mkSysCheckbox('RobotMode', '機械手臂自動模式 (RobotMode=1)', '勾選(1)=產線機械手臂連動；取消(0)=手動單站操作', '1', '0')}
-          ${sys.CSVReport_Enable !== undefined ? mkSysCheckbox('CSVReport_Enable', '自動產出 CSV 報表', '勾選=每次測試自動產生 CSV 數據檔') : ''}
-          ${sys.IpFinder_Enable !== undefined ? mkSysCheckbox('IpFinder_Enable', 'IpFinder 自動搜尋', '勾選=自動掃描區域網路待測物 IP') : ''}
-          ${mkSysCheckbox('iPLAS_ConvertErrorCode', 'iPLAS 自動轉譯 ErrorCode (dbaccess2 v2.0)', '勾選(1)=上傳前依 TestItemCode 轉換為 SFIS ErrorCode；取消(0)=保留原碼', '1', '0')}
-          ${mkSysCheckbox('iPLAS_ShowDialog', 'iPLAS 錯誤視窗提示 (iPLAS_ShowDialog=1)', '勾選(1)=以彈窗顯示檢查異常；取消(0)=僅輸出 Console', '1', '0')}
-          ${mkSysCheckbox('Python_Enable', '啟用內嵌 Python 環境 (Python_Enable=1)', '勾選(1)=自動檢查與掛載機側內嵌 Python；取消(0)=不啟用', '1', '0')}
-          ${sys.TestItemCodeFile !== undefined ? mkSysText('System', 'TestItemCodeFile', '官方測項代碼表檔名', 165) : ''}
+          ${mkSysCheckbox('DeviceSemaphore', '多槽共用儀器鎖定 (DeviceSemaphore=1)', '勾選(1)=跨槽互斥鎖定；取消(0)=多槽併發不鎖（如 DevUart Sub=1）', '1', '0', '多槽測試共用同一台儀器（如共用一台電錶或電源）時建議開啟(1)排隊鎖定；若各槽獨立儀器或 DevUart 子設備併發執行則取消(0)。')}
+          ${mkSysCheckbox('RobotMode', '機械手臂自動模式 (RobotMode=1)', '勾選(1)=產線機械手臂連動；取消(0)=手動單站操作', '1', '0', '僅當此站由機械手臂自動上下料、腳本內含 :Robot 指令時才勾選(1)；一般人工作業治具維持取消(0)。')}
+          ${sys.CSVReport_Enable !== undefined ? mkSysCheckbox('CSVReport_Enable', '自動產出 CSV 報表', '勾選=每次測試自動產生 CSV 數據檔', '1', '0', '每測完一片自動在 Report\\ 產生 CSV 測試數據紀錄檔，通常建議保持開啟(1)方便工程除錯與良率統計。') : ''}
+          ${sys.IpFinder_Enable !== undefined ? mkSysCheckbox('IpFinder_Enable', 'IpFinder 自動搜尋', '勾選=自動掃描區域網路待測物 IP', '1', '0', '當待測物未固定靜態 IP 時，由 Centimani 在區域網段自動搜尋取得 DUT IP 才需勾選(1)；若 DUT IP 已寫死於 Global.ini 則保持取消(0)。') : ''}
+          ${mkSysCheckbox('iPLAS_ConvertErrorCode', 'iPLAS 自動轉譯 ErrorCode (dbaccess2 v2.0)', '勾選(1)=上傳前依 TestItemCode 轉換為 SFIS ErrorCode；取消(0)=保留原碼', '1', '0', '上傳至 iPLAS 前是否依 Test Item Code 對照表將 7 碼測項轉為標準 SFIS ErrorCode（配合 iPLAS 上傳時通常勾選，單純本地測試無影響）。')}
+          ${mkSysCheckbox('iPLAS_ShowDialog', 'iPLAS 錯誤視窗提示 (iPLAS_ShowDialog=1)', '勾選(1)=以彈窗顯示檢查異常；取消(0)=僅輸出 Console', '1', '0', 'iPLAS 檢查異常或上傳失敗時是否跳出對話框警示作業員（工程調試可開，產線常駐建議取消(0)以免打斷連續測試）。')}
+          ${mkSysCheckbox('Python_Enable', '啟用內嵌 Python 環境 (Python_Enable=1)', '勾選(1)=自動檢查與掛載機側內嵌 Python；取消(0)=不啟用', '1', '0', '僅當站別流程需呼叫機側內嵌 Python API（py_producer / .py）時勾選(1)；一般 Excel / DLL 測試腳本維持取消(0)可加快啟動速度。')}
+          ${sys.TestItemCodeFile !== undefined ? mkSysText('System', 'TestItemCodeFile', '官方測項代碼表檔名', 260, '指定 System\\ 資料夾內的官方代碼對照表檔名（預設為 Test Item Code V2.04_20260521.xlsx），一般不需修改。') : ''}
         </div>
       </details>
 

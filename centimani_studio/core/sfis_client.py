@@ -54,22 +54,6 @@ SFIS_PLANT_PRESETS = [
         "default_tsp": "ATLAS,2",
         "editable_hint": "TY3 桃園三廠測試資料庫 XDNPDB0QA (SCRIPTS/0411_ER2_DONE/System.ini)",
     },
-    {
-        "id": "SUZHOU_PROD",
-        "label": "蘇州正式機 (.248.15)",
-        "url": "http://172.24.248.15/SFISWebService/SFISTSPWebService.asmx",
-        "default_device": "710001",
-        "default_tsp": "ATLAS,2",
-        "editable_hint": "蘇州 SFIS 正式伺服器",
-    },
-    {
-        "id": "SUZHOU_QA",
-        "label": "蘇州測試機 (SZASCD0QA)",
-        "url": "http://172.24.255.10/SFISWebService_SZASCD0QA/SFISTSPWebService.asmx",
-        "default_device": "430079",
-        "default_tsp": "ATLAS,2",
-        "editable_hint": "蘇州 QA 測試機",
-    },
 ]
 
 DEFAULT_VIRTUAL_MO_TEMPLATES = [

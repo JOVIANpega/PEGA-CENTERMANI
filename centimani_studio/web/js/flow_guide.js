@@ -7,7 +7,7 @@ let APP_SETTINGS = {
   auto_checksum: true,
   tic_generic_only: false,
   intro_font_size: 16,
-  recent_scripts_limit: 3,
+  recent_scripts_limit: 5,
   skip_guides: {}
 };
 
@@ -561,7 +561,7 @@ function renderSettingsPanel() {
   const s = APP_SETTINGS;
   const skipCnt = Object.values(s.skip_guides || {}).filter(Boolean).length;
   const fs = _normalizeGlobalFontSize(s.intro_font_size);
-  const recLim = parseInt(s.recent_scripts_limit || 3, 10) || 3;
+  const recLim = parseInt(s.recent_scripts_limit || 5, 10) || 5;
   const box = document.getElementById('panelSettings');
   if (!box) return;
   const cmProf = (typeof STATE !== 'undefined' && STATE.centimaniProfile) ? STATE.centimaniProfile : {};
@@ -641,10 +641,10 @@ function renderSettingsPanel() {
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:10px 14px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px;">
           <div>
             <div style="font-weight:700; color:#0F172A; font-size:1rem;">編修頁「最近編修腳本快速載入」預設顯示筆數</div>
-            <div style="font-size:0.92rem; color:#64748B;">選擇既有 TestFlow.xlsx 時最多顯示的最近腳本數量（預設 3 筆，畫面更精簡）</div>
+            <div style="font-size:0.92rem; color:#64748B;">選擇既有 TestFlow.xlsx 時最多顯示的最近腳本數量（預設 5 筆，畫面更精簡）</div>
           </div>
           <div style="display:inline-flex; gap:6px; flex-wrap:wrap;">
-            ${[[3, '3 筆 (預設・精簡)'], [5, '5 筆'], [8, '8 筆'], [99, '全部顯示']].map(([cnt, lbl]) => `
+            ${[[3, '3 筆'], [5, '5 筆 (預設・精簡)'], [8, '8 筆'], [99, '全部顯示']].map(([cnt, lbl]) => `
               <button onclick="applyLoadedSettings({recent_scripts_limit:${cnt}}); saveAppSettings({recent_scripts_limit:${cnt}}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.9rem; ${recLim===cnt?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">${lbl}</button>
             `).join('')}
           </div>

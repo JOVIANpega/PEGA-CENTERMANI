@@ -35,20 +35,6 @@ let SFIS_PLANT_PRESETS = [
     url: 'http://pxd-sftsp-n3.sfis.pegatroncorp.com/SFISWebService_XDNPDB0QA/sfistspwebservice.asmx',
     defaultDevice: '710001',
     defaultTsp: 'ATLAS,2'
-  },
-  {
-    id: 'SUZHOU_PROD',
-    label: '蘇州正式機 (.248.15)',
-    url: 'http://172.24.248.15/SFISWebService/SFISTSPWebService.asmx',
-    defaultDevice: '710001',
-    defaultTsp: 'ATLAS,2'
-  },
-  {
-    id: 'SUZHOU_QA',
-    label: '蘇州測試機 (SZASCD0QA)',
-    url: 'http://172.24.255.10/SFISWebService_SZASCD0QA/SFISTSPWebService.asmx',
-    defaultDevice: '430079',
-    defaultTsp: 'ATLAS,2'
   }
 ];
 

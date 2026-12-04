@@ -7455,19 +7455,49 @@
                 ` : ''}
               </div>
               ${c.prompt_mode === 'image_wait' ? `
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px; align-items:end; padding-top:4px;">
+                ${(function(){ if (!window._bbPromptImgFetched) { window._bbPromptImgFetched = true; fetch('/api/list_prompt_images').then(r=>r.json()).then(d=>{ if(d && d.status==='ok'){ BB_STATE.promptImages = d.images || []; const sel = document.getElementById('bbPromptImgSel'); if(sel) bbRender(); } }).catch(()=>{}); } return ''; })()}
+                <div style="margin-top:8px; padding:10px 12px; background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:8px; font-size:0.90rem; color:#1E3A8A; line-height:1.5;">
+                  <b>📁 圖片存放位置與匯入說明：</b>Centimani 執行 <code>:ShowImageMessage</code> 時，一律讀取 <b><code>System\\</code> 同層的 <code>Image\\</code> 資料夾</b>（例如 <code>Centmimani_Altas_TRY\\Image\\Loimage.gif</code>）。
+                  您可以直接從下方選用主程式內建圖片，或點「<b>📤 匯入自訂圖片</b>」上傳 <code>.png/.jpg/.gif</code>（會自動存進主程式 <code>Image\\</code> 並於匯出腳本時自動打包附帶）。
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:10px; align-items:end; padding-top:8px;">
                   <label style="font-size:0.93rem; font-weight:800;">顯示圖片／GIF 檔名
-                    <input value="${_esc(c.img_file || 'Loimage.gif')}" oninput="bbUpdateField(${idx},'img_file',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    <input id="bbPromptImgInput_${idx}" value="${_esc(c.img_file || 'Loimage.gif')}" oninput="bbUpdateField(${idx},'img_file',this.value); window.bbRefreshPromptImgPreview(${idx}, this.value);" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
-                  <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.9rem; font-weight:800; cursor:pointer; padding-bottom:6px;">
-                    <input type="checkbox" ${c.pair_close ? 'checked' : ''} onchange="bbUpdateField(${idx},'pair_close',this.checked,true)">
-                    <span>待機後自動接續 :CloseMessage</span>
+                  <label style="font-size:0.93rem; font-weight:800;">從主程式 <code>Image\\</code> 快速挑選
+                    <select id="bbPromptImgSel" onchange="if(this.value){ bbUpdateField(${idx},'img_file',this.value,true); }" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF;">
+                      <option value="">— 選擇 Image\\ 既有圖片 (${(BB_STATE.promptImages || []).length} 張) —</option>
+                      ${(BB_STATE.promptImages || []).map(fn => `<option value="${_esc(fn)}" ${(c.img_file || 'Loimage.gif').toLowerCase() === fn.toLowerCase() ? 'selected' : ''}>${_esc(fn)}</option>`).join('')}
+                    </select>
                   </label>
-                  ${c.pair_close ? `
-                    <label style="font-size:0.93rem; font-weight:800;">顯示持續時間 (ms)
-                      <input type="number" value="${_esc(c.delay_ms || '1500')}" oninput="bbUpdateField(${idx},'delay_ms',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  <div style="display:flex; flex-direction:column; gap:4px;">
+                    <span style="font-size:0.90rem; font-weight:800; color:#334155;">匯入特殊圖片 (.gif/.png/.jpg)</span>
+                    <label class="bb-hmi-btn" style="display:inline-flex; align-items:center; justify-content:center; gap:6px; background:#ECFDF5; border-color:#16A34A; color:#15803D; cursor:pointer;">
+                      📤 匯入自訂圖片並預覽
+                      <input type="file" accept=".gif,.png,.jpg,.jpeg,.bmp,image/*" style="display:none;" onchange="window.bbUploadPromptImage(${idx}, this)">
                     </label>
-                  ` : ''}
+                  </div>
+                </div>
+                <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin-top:10px; padding:10px 12px; background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px;">
+                  <div style="min-width:160px; max-width:260px; min-height:110px; background:#F8FAFC; border:1px dashed #94A3B8; border-radius:6px; display:flex; align-items:center; justify-content:center; padding:6px; overflow:hidden;">
+                    <img id="bbPromptImgPreview_${idx}" src="/api/prompt_image?name=${encodeURIComponent(c.img_file || 'Loimage.gif')}"
+                      alt="${_esc(c.img_file || 'Loimage.gif')}"
+                      style="max-width:240px; max-height:140px; object-fit:contain; border-radius:4px;"
+                      onload="this.style.display='block'; var fb=document.getElementById('bbPromptImgFallback_${idx}'); if(fb) fb.style.display='none';"
+                      onerror="this.style.display='none'; var fb=document.getElementById('bbPromptImgFallback_${idx}'); if(fb) fb.style.display='block';">
+                    <span id="bbPromptImgFallback_${idx}" style="display:none; font-size:0.86rem; color:#B45309; font-weight:700; text-align:center; padding:8px;">尚未在 Image\\ 找到「${_esc(c.img_file || 'Loimage.gif')}」，請改選或點右側匯入</span>
+                  </div>
+                  <div style="flex:1; min-width:210px; display:flex; flex-direction:column; gap:8px;">
+                    <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.93rem; font-weight:800; cursor:pointer;">
+                      <input type="checkbox" ${c.pair_close ? 'checked' : ''} onchange="bbUpdateField(${idx},'pair_close',this.checked,true)">
+                      <span>待機後自動接續 :CloseMessage（顯示幾毫秒後自動關閉圖片窗）</span>
+                    </label>
+                    ${c.pair_close ? `
+                      <label style="font-size:0.93rem; font-weight:800; max-width:220px;">顯示持續時間 (ms)
+                        <input type="number" value="${_esc(c.delay_ms || '1500')}" oninput="bbUpdateField(${idx},'delay_ms',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                      </label>
+                    ` : ''}
+                  </div>
                 </div>
               ` : c.prompt_mode === 'close_msg' ? `
                 <div style="font-size:0.92rem; color:#475569; background:#FFFFFF; border:1px solid #CBD5E1; border-radius:6px; padding:8px 10px; margin-top:6px;">
@@ -10523,6 +10553,45 @@
       return;
     }
     bbRender();
+  };
+
+  window.bbRefreshPromptImgPreview = function (idx, val) {
+    const img = document.getElementById('bbPromptImgPreview_' + idx);
+    const nm = String(val || '').trim();
+    if (img && nm) {
+      img.src = '/api/prompt_image?name=' + encodeURIComponent(nm) + '&t=' + Date.now();
+    }
+  };
+
+  window.bbUploadPromptImage = function (idx, fileInput) {
+    const file = fileInput && fileInput.files && fileInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async function () {
+      try {
+        const res = await fetch('/api/upload_prompt_image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: file.name, data_b64: String(reader.result || '') })
+        });
+        const data = await res.json();
+        if (!res.ok || data.status !== 'ok') {
+          alert('圖片匯入失敗：' + ((data && data.message) || '未知錯誤'));
+          return;
+        }
+        const cleanName = data.filename || file.name;
+        if (!Array.isArray(BB_STATE.promptImages)) BB_STATE.promptImages = [];
+        if (!BB_STATE.promptImages.some(x => x.toLowerCase() === cleanName.toLowerCase())) {
+          BB_STATE.promptImages.unshift(cleanName);
+        }
+        bbUpdateField(idx, 'img_file', cleanName, true);
+      } catch (e) {
+        alert('圖片上傳失敗：' + e.message);
+      } finally {
+        if (fileInput) fileInput.value = '';
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   window.initCreateBlockBuilder = function () {

@@ -1481,9 +1481,10 @@ def run_all_verifications():
             check('<status>0</status>' in logout_env
                   and any(":SfSaveLinkData,\"SNA\",\"TEST_RW\"" in r.get("Send", "") for r in rw_steps)
                   and any(":SfGetVersion,\"*(ISN)\",\"ISN_BASEINFO\",\"2\",\"SNA\",\"\"" in r.get("Send", "") for r in rw_steps)
-                  and {"PTB_PROD", "PTB_QA", "PTB_F1", "TY3_PROD", "TY3_QA", "SUZHOU_PROD", "SUZHOU_QA"}.issubset(preset_ids)
+                  and {"PTB_PROD", "PTB_QA", "PTB_F1", "TY3_PROD", "TY3_QA"}.issubset(preset_ids)
+                  and "SUZHOU_PROD" not in preset_ids and "SUZHOU_QA" not in preset_ids
                   and "SAGEMCOM" not in preset_ids and "ADB_X740" not in preset_ids,
-                  "v0.8.034 sfis_client 支援 OP Logout(status=0)、R/W 寫入回讀與 巴淡PTB/桃園TY3/蘇州 常用廠區清單",
+                  "v0.8.034 / v0.8.170 sfis_client 支援 OP Logout(status=0)、R/W 寫入回讀與 巴淡PTB/台灣TY3 主打廠區清單",
                   str(sorted(preset_ids)))
             check("SFIS_SkipSaveResultOnFail=1" in sfis_sys_ini,
                   "v0.8.032 匯出 SFIS 驗證檔 System.ini 預設開啟 SFIS_SkipSaveResultOnFail=1（失敗不上傳保護 ISN）")
@@ -5475,7 +5476,7 @@ def run_all_verifications():
                     idx_165 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "index.html"), "r", encoding="utf-8").read()
                     check("window.bbResetAllState = function" in cb_162
                           and "window.bbResetAllState(true)" in idx_165
-                          and "recent_scripts_limit: 3" in fg_165
+                          and "recent_scripts_limit: 5" in fg_165
                           and "renderEditorRecentFilesList" in idx_165
                           and "let QA_ALL_EXPANDED = true;" in qa_165
                           and "let QA_FULLSCREEN = true;" in qa_165
@@ -5625,6 +5626,55 @@ def run_all_verifications():
                           and "min-height:calc(34px * var(--app-scale, 1));" in cb_169
                           and "width:calc(124px * var(--app-scale, 1));" in cb_169,
                           "v0.8.169 主標題 clamp 上限放寬、提示泡泡與匯出頁按鍵/選單/卡片徽章等比縮放檢查通過")
+
+                    # [v0.8.170] 最近編修預設 5 筆 + System.ini 進階選項提示泡泡與寬度 + 廠區主打台灣與巴淡(移除重慶/蘇州) + :ShowImageMessage 導入與預覽
+                    ae_170 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "audit_editors.js"), "r", encoding="utf-8").read()
+                    img_list_170 = get_json("/api/list_prompt_images")
+                    import base64 as _b64_170
+                    tiny_png_170 = _b64_170.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+                    up_img_170 = post_json("/api/upload_prompt_image", {
+                        "filename": "verify_v170_custom.png",
+                        "data_b64": _b64_170.b64encode(tiny_png_170).decode("ascii"),
+                    })
+                    with urllib.request.urlopen(f"{base_url}/api/prompt_image?name=verify_v170_custom.png") as _pr_170:
+                        fetched_img_170 = _pr_170.read()
+                    res_170_img = post_json("/api/generate_new_standalone", {
+                        "project_name": "PEGA_V170_IMG",
+                        "station_name": "MB_170",
+                        "dut_count": 1,
+                        "open_excel": False,
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "PEGA_V170_IMG", "station": "MB_170", "dut_count": 1}},
+                            {"kind": "isn", "config": {"enable_scan": True, "barcode_name": "ISN", "isn_len": "12", "isn_pattern": "[0-9A-Z]"}},
+                            {"kind": "sfis_route", "config": {"sfis_mode": "offline", "use_phase0": True}},
+                            {"kind": "prompt_box", "config": {"prompt_mode": "image_wait", "title": "Operator Img Guide", "img_file": "verify_v170_custom.png", "pair_close": True, "delay_ms": "1200"}},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_only"}},
+                        ],
+                    })
+                    exp_img_dir_170 = os.path.join(os.path.dirname(res_170_img["output_dir"]), "Image", "verify_v170_custom.png")
+                    si_sel_170 = idx_169.split('id="siFactoryPreset"')[1].split('</select>')[0]
+                    check('"recent_scripts_limit": 5' in appsrv_168
+                          and "recent_scripts_limit: 5" in fg_165
+                          and "|| 5" in idx_169
+                          and "重慶" not in ae_170 and "蘇州" not in ae_170
+                          and "重慶" not in si_sel_170 and "蘇州" not in si_sel_170
+                          and "PCQ" not in ae_170 and "PSZ" not in ae_170
+                          and "data-pop-tip=" in ae_170 and "TestItemCodeFile" in ae_170 and "260" in ae_170
+                          and img_list_170.get("status") == "ok"
+                          and up_img_170.get("status") == "ok" and fetched_img_170 == tiny_png_170
+                          and os.path.exists(exp_img_dir_170)
+                          and (res_170_img.get("audit_report") or {}).get("error_count") == 0
+                          and "bbUploadPromptImage" in cb_169 and "bbPromptImgPreview_" in cb_169,
+                          "v0.8.170 最近編修預設5筆、System.ini提示泡泡、移除重慶/蘇州主打台灣巴淡、圖片匯入自動打包至Image\\與預覽檢查通過")
+                    for _tmp_up in (
+                        up_img_170.get("staged_path") or "",
+                        up_img_170.get("centimani_image_path") or "",
+                    ):
+                        if _tmp_up and os.path.exists(_tmp_up):
+                            try:
+                                os.remove(_tmp_up)
+                            except Exception:
+                                pass
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

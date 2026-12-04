@@ -240,7 +240,7 @@ DEFAULT_SETTINGS = {
 
     "intro_font_size": 16,
 
-    "recent_scripts_limit": 3,
+    "recent_scripts_limit": 5,
 
     "skip_guides": {},
 
@@ -251,6 +251,38 @@ DEFAULT_SETTINGS = {
     "last_opened_file": ""
 
 }
+
+
+def _collect_prompt_image_dirs():
+    """Returns candidate directories holding :ShowImageMessage runtime images."""
+    dirs = []
+    staged = os.path.join(BASE_DIR, "staged_images")
+    if os.path.isdir(staged):
+        dirs.append(staged)
+    try:
+        from core.golden_data import get_configured_centimani_dir
+        cm_dir = get_configured_centimani_dir()
+    except Exception:
+        cm_dir = ""
+    if cm_dir:
+        cm_img = os.path.join(cm_dir, "Image")
+        if os.path.isdir(cm_img) and cm_img not in dirs:
+            dirs.append(cm_img)
+    fallback_cm_img = os.path.join(PROJECT_ROOT, "Centmimani_Altas_TRY", "Image")
+    if os.path.isdir(fallback_cm_img) and fallback_cm_img not in dirs:
+        dirs.append(fallback_cm_img)
+    return dirs
+
+
+def _resolve_prompt_image_path(fname: str) -> str:
+    clean = os.path.basename(str(fname or "").strip())
+    if not clean:
+        return ""
+    for d in _collect_prompt_image_dirs():
+        cand = os.path.join(d, clean)
+        if os.path.isfile(cand):
+            return cand
+    return ""
 
 
 
@@ -2218,6 +2250,46 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
             self.wfile.write(data)
 
+        elif parsed.path == "/api/list_prompt_images":
+
+            img_exts = {".gif", ".png", ".jpg", ".jpeg", ".bmp"}
+            found = []
+            seen = set()
+            dirs = _collect_prompt_image_dirs()
+            for d in dirs:
+                try:
+                    for fn in sorted(os.listdir(d)):
+                        if os.path.splitext(fn)[1].lower() in img_exts and fn.lower() not in seen:
+                            seen.add(fn.lower())
+                            found.append(fn)
+                except Exception:
+                    pass
+            self._send_json({"status": "ok", "images": found, "dirs": dirs})
+
+        elif parsed.path == "/api/prompt_image":
+
+            q = parse_qs(parsed.query)
+            fname = os.path.basename(unquote((q.get("name") or [""])[0]))
+            fpath = _resolve_prompt_image_path(fname)
+            if not fpath:
+                self.send_error(404)
+                return
+            ext = os.path.splitext(fpath)[1].lower()
+            ctype = {
+                ".png": "image/png",
+                ".jpg": "image/jpeg",
+                ".jpeg": "image/jpeg",
+                ".gif": "image/gif",
+                ".bmp": "image/bmp",
+            }.get(ext, "application/octet-stream")
+            with open(fpath, "rb") as f:
+                data = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
         elif parsed.path.startswith("/css/") or parsed.path.startswith("/js/"):
 
             sub = "css" if parsed.path.startswith("/css/") else "js"
@@ -2264,7 +2336,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
             self._send_json({
 
-                "server_build": "Build v0.8.169",
+                "server_build": "Build v0.8.170",
 
                 "blocks": STANDARD_BLOCKS,
 
@@ -2651,6 +2723,50 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
     def do_POST(self):
 
         parsed = urlparse(self.path)
+
+        if parsed.path == "/api/upload_prompt_image":
+            import base64
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                raw_body = self.rfile.read(length).decode("utf-8", errors="replace")
+                body = json.loads(raw_body) if raw_body else {}
+                raw_name = os.path.basename(str(body.get("filename") or "").strip())
+                b64_str = str(body.get("data_b64") or "").strip()
+                if "," in b64_str and b64_str.lower().startswith("data:"):
+                    b64_str = b64_str.split(",", 1)[1]
+                ext = os.path.splitext(raw_name)[1].lower()
+                if not raw_name or ext not in (".gif", ".png", ".jpg", ".jpeg", ".bmp") or not b64_str:
+                    self._send_json({"status": "error", "message": "請選擇有效圖片檔 (.gif / .png / .jpg / .bmp)"}, 400)
+                    return
+                img_bytes = base64.b64decode(b64_str)
+                staged_dir = os.path.join(BASE_DIR, "staged_images")
+                os.makedirs(staged_dir, exist_ok=True)
+                staged_path = os.path.join(staged_dir, raw_name)
+                with open(staged_path, "wb") as wf:
+                    wf.write(img_bytes)
+                synced_cm_path = ""
+                try:
+                    from core.golden_data import get_configured_centimani_dir
+                    cm_dir = get_configured_centimani_dir()
+                    if cm_dir and os.path.isdir(cm_dir):
+                        cm_img_dir = os.path.join(cm_dir, "Image")
+                        os.makedirs(cm_img_dir, exist_ok=True)
+                        cm_dst = os.path.join(cm_img_dir, raw_name)
+                        with open(cm_dst, "wb") as cf:
+                            cf.write(img_bytes)
+                        synced_cm_path = cm_dst
+                except Exception:
+                    pass
+                self._send_json({
+                    "status": "ok",
+                    "filename": raw_name,
+                    "staged_path": staged_path,
+                    "centimani_image_path": synced_cm_path,
+                    "preview_url": f"/api/prompt_image?name={raw_name}",
+                })
+            except Exception as e:
+                self._send_json({"status": "error", "message": str(e)}, 500)
+            return
 
 
 
@@ -3954,7 +4070,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 dll_chk = check_workspace_missing_dlls(ws_re)
 
-                guide_txt_path = generate_companion_logic_txt(ws_re, actual_xlsx_path, dll_chk=dll_chk, fixed_logs=fixed_logs, build_ver="Build v0.8.169")
+                guide_txt_path = generate_companion_logic_txt(ws_re, actual_xlsx_path, dll_chk=dll_chk, fixed_logs=fixed_logs, build_ver="Build v0.8.170")
 
 
 
@@ -4817,6 +4933,25 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 written_companions = write_companion_files_to_dir(ws.get("_companion_files"), target_dir)
 
+                copied_prompt_imgs = []
+                img_refs = set()
+                for st_rows in (ws.get("stations") or {}).values():
+                    for sr in (st_rows or []):
+                        snd = str(sr.get("Send") or "").strip()
+                        m_img = re.match(r'^:ShowImageMessage,"([^"]+)"', snd, re.IGNORECASE)
+                        if m_img:
+                            img_refs.add(os.path.basename(m_img.group(1).strip()))
+                if img_refs:
+                    import shutil as _img_shutil
+                    out_img_dir = os.path.join(OUTPUT_ROOT, folder_label, "Image")
+                    for iref in sorted(img_refs):
+                        src_ip = _resolve_prompt_image_path(iref)
+                        if src_ip:
+                            os.makedirs(out_img_dir, exist_ok=True)
+                            dst_ip = os.path.join(out_img_dir, iref)
+                            _img_shutil.copy2(src_ip, dst_ip)
+                            copied_prompt_imgs.append(dst_ip)
+
                 switch_bats = []
 
                 if taipei_sheet:
@@ -4847,7 +4982,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 dll_chk = check_workspace_missing_dlls(ws)
 
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, build_ver="Build v0.8.169")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, build_ver="Build v0.8.170")
 
 
 
@@ -5348,7 +5483,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 dll_chk = check_workspace_missing_dlls(ws)
 
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, fixed_logs=fix_logs, build_ver="Build v0.8.169")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, fixed_logs=fix_logs, build_ver="Build v0.8.170")
 
 
 
@@ -6212,7 +6347,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 sync_and_generate_inis(ws, actual_name, target_dir)
 
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, build_ver="Build v0.8.169")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, build_ver="Build v0.8.170")
 
                 open_folder_in_explorer(target_dir)
 
@@ -6554,7 +6689,7 @@ def run_server(port=8765):
 
         return
 
-    print(f"Centimani Studio V2.4 (Build v0.8.169) Server running at {url}")
+    print(f"Centimani Studio V2.4 (Build v0.8.170) Server running at {url}")
 
     launch_fullscreen_browser(url)
 
