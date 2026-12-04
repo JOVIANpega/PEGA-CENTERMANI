@@ -2181,7 +2181,7 @@ def build_workspace_from_sequence(
                             },
                             {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "BRME027"},
                         ]
-                elif any(k in low_nm for k in ("pph1503", "pss1503", "ps2005", "ipower", "ipro", "keithley2302", "chroma615")):
+                elif any(k in low_nm for k in ("pph1503", "pss1503", "ps2005", "ipower", "ipro", "chroma615")):
                     p_act = str(icfg.get("pwr_action") or "on").strip().lower()
                     p_ch = str(icfg.get("pwr_ch") or "1").strip() or "1"
                     p_volt = str(icfg.get("pwr_volt") or "12").strip() or "12"
@@ -2246,9 +2246,46 @@ def build_workspace_from_sequence(
                     ]
                 elif "osp120" in low_nm:
                     sw_port = str(icfg.get("rf_sw_port") or "1").strip() or "1"
+                    sw_freq = str(icfg.get("osp_freq") or "2441").strip() or "2441"
+                    o_dl = dl_s or "-60"
+                    o_ul = ul_s or "25"
                     c_steps = [
-                        {"Instrument": "RFSW", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
-                        {"Send": f':Dev.RFSW,"{sw_port}"', "ExecMode": "1", "Description": f"RF#-#Switch {inst_nm} Path {sw_port}", "TestID": "B7PL025"},
+                        {"Instrument": "NFT", "Switch": f'{inst_nm},"9:1-{sw_port},1"', "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                        {"Send": f':Dev.Power,"{sw_port}","{sw_freq}"', "Ref": "$gNftPwr", "Validation": f"(gNftPwr,%f,{o_dl},{o_ul})", "ExecMode": "2:0", "Description": f"RF#-#OSP120 Ch{sw_port} {sw_freq}MHz ({o_dl}~{o_ul})", "TestID": "WFOT036"},
+                        {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                    ]
+                elif "keithley2302" in low_nm:
+                    p_act = str(icfg.get("pwr_action") or "mcurr").strip().lower()
+                    p_volt = str(icfg.get("pwr_volt") or "2.85").strip() or "2.85"
+                    p_curr = str(icfg.get("pwr_curr") or "3").strip() or "3"
+                    m_dl = dl_s or "50"
+                    m_ul = ul_s or "800"
+                    if p_act == "off":
+                        c_steps = [
+                            {"Instrument": "DC", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                            {"Send": ':Dev.Send,"*RST"', "ExecMode": "1", "Description": f"Power#-#{inst_nm} Reset", "TestID": "BRME027"},
+                            {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                        ]
+                    else:
+                        c_steps = [
+                            {"Instrument": "DC", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                            {"Send": f':Dev.Send,":VOLT {p_volt};:CURR {p_curr};:OUTP ON;"', "ExecMode": "1", "Description": f"Power#-#{inst_nm} {p_volt}V/{p_curr}A ON", "TestID": "BRME027"},
+                            {"Send": ':Dev.MSCURR,"DC"', "Ref": "$gCurr", "Validation": f"(gCurr,%f,{m_dl},{m_ul})", "ExecMode": "2:0", "Description": f"Power#-#Check DC Current ({m_dl}~{m_ul})", "TestID": "BRME027"},
+                            {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                        ]
+                elif "fm480" in low_nm:
+                    f_timeout = str(icfg.get("fm_timeout") or "60000").strip() or "60000"
+                    f_len = str(icfg.get("fm_len") or "15").strip() or "15"
+                    c_steps = [
+                        {"Instrument": "FSCAN", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                        {"Send": f':Dev.FSCAN,"{f_timeout}","{f_len}"', "Ref": "$gFscan", "ExecMode": "2:0", "Description": f"Scanner#-#{inst_nm} Trigger ({f_len} chars)", "TestID": "OTFX082"},
+                        {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                    ]
+                elif "qrdecode" in low_nm:
+                    qr_path = str(icfg.get("qr_img_path") or r"D:\362CVA\QRcode1.jpg").strip()
+                    c_steps = [
+                        {"Instrument": "QRCode", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                        {"Send": f':Dev.DECQR,"{qr_path}"', "Ref": "$gQrStr", "ExecMode": "2:0", "Description": f"Cam#-#Decode QR Code", "TestID": "VSCH026"},
                         {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
                     ]
                 elif "scptds" in low_nm:
@@ -2283,16 +2320,37 @@ def build_workspace_from_sequence(
                         {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
                     ]
                 elif any(k in low_nm for k in ("agilent34401", "keithley2700", "mda2700", "daq970a", "gdm")):
-                    d_ch = str(icfg.get("dmm_ch") or "1").strip() or "1"
+                    d_ch = str(icfg.get("dmm_ch") or ("101" if ("mda2700" in low_nm or "keithley2700" in low_nm) else "1")).strip() or "1"
                     d_func = str(icfg.get("dmm_func") or "DCV").strip().upper()
                     d_dl = dl_s or "3.15"
                     d_ul = ul_s or "3.45"
-                    is_sub_dmm = "keithley2700" in low_nm
-                    if is_sub_dmm:
+                    if "mda2700" in low_nm or "keithley2700" in low_nm:
+                        if d_func in ("AC", "ACV"):
+                            mda_cmd = f':Dev.AC,"{d_ch},2000,1"'
+                            mda_inst = "AC"
+                        else:
+                            mda_cmd = f':Dev.DC,"{d_ch}-150,0,1"'
+                            mda_inst = "DC"
                         c_steps = [
-                            {"Send": f':ObtainSubDevice,"{inst_nm}"', "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"},
-                            {"Send": f':sDev.Voltage,"{d_ch}"', "Ref": "$gDmmVal", "Validation": f"(gDmmVal,%f,{d_dl},{d_ul})", "ExecMode": "2:0", "Description": f"DMM#-#{d_func} Ch{d_ch} ({d_dl}~{d_ul})"},
-                            {"Send": ":ReleaseSubDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"},
+                            {"Instrument": mda_inst, "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"},
+                            {"Send": mda_cmd, "Ref": "$gDmmVal", "Validation": f"(gDmmVal,%f,{d_dl},{d_ul})", "ExecMode": "2:0", "Description": f"DMM#-#{mda_inst} Ch{d_ch} ({d_dl}~{d_ul})"},
+                            {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"},
+                        ]
+                    elif "agilent34401" in low_nm and (bool(icfg.get("dmm_verified")) or d_func in ("MSVOLT", "MSCURR", "MSRES", "MSFREQ", "DCI", "RES", "FREQ", "ACV")):
+                        if d_func in ("DCI", "MSCURR"):
+                            ag_cmd = ':Dev.MSCurr,"DC"'
+                        elif d_func in ("RES", "MSRES"):
+                            ag_cmd = ":Dev.MSRes"
+                        elif d_func in ("FREQ", "MSFREQ"):
+                            ag_cmd = ":Dev.MSFreq"
+                        elif d_func == "ACV":
+                            ag_cmd = ':Dev.MSVolt,"AC"'
+                        else:
+                            ag_cmd = ':Dev.MSVolt,"DC"'
+                        c_steps = [
+                            {"Instrument": "DC", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"},
+                            {"Send": ag_cmd, "Ref": "$gDmmVal", "Validation": f"(gDmmVal,%f,{d_dl},{d_ul})", "ExecMode": "2:0", "Description": f"DMM#-#{ag_cmd} ({d_dl}~{d_ul})"},
+                            {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"},
                         ]
                     else:
                         c_steps = [
@@ -2317,12 +2375,21 @@ def build_workspace_from_sequence(
                             {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"},
                         ]
                 elif any(k in low_nm for k in ("devuart", "scpicontroller", "transmitter", "vnxrfsw")):
-                    s_cmd = str(icfg.get("subdev_cmd") or (':sDev.Announce,"SAT{1},start"' if "devuart" in low_nm else (':sDev.SetSwitch,"1"' if "vnxrfsw" in low_nm else ':sDev.OnOff,"ON"'))).strip()
-                    c_steps = [
-                        {"Send": f':ObtainSubDevice,"{inst_nm}"', "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"},
-                        {"Send": s_cmd, "ExecMode": "1", "Description": f"SubDev#-#{inst_nm} Command"},
-                        {"Send": ":ReleaseSubDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"},
-                    ]
+                    if "vnxrfsw" in low_nm and not icfg.get("subdev_cmd"):
+                        sw_p = str(icfg.get("rf_sw_port") or "1").strip() or "1"
+                        c_steps = [
+                            {"Send": f':ObtainSubDevice,"{inst_nm}"', "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                            {"Send": ":sDev.gInfo", "ExecMode": "1", "Description": f"RF#-#Get {inst_nm} Info", "TestID": "B7PL025"},
+                            {"Send": f':sDev.setSwitch,"1","{sw_p}"', "ExecMode": "1", "Description": f"RF#-#{inst_nm} Switch Port {sw_p}", "TestID": "B7PL025"},
+                            {"Send": ":ReleaseSubDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                        ]
+                    else:
+                        s_cmd = str(icfg.get("subdev_cmd") or (':sDev.Announce,"SAT{1},start"' if "devuart" in low_nm else (':sDev.TCP_Transfer,"PING"' if "transmitter" in low_nm else (':sDev.setSwitch,"1","1"' if "vnxrfsw" in low_nm else ':Dev.Query,"READ?"')))).strip()
+                        c_steps = [
+                            {"Send": f':ObtainSubDevice,"{inst_nm}"', "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"},
+                            {"Send": s_cmd, "ExecMode": "1", "Description": f"SubDev#-#{inst_nm} Command"},
+                            {"Send": ":ReleaseSubDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"},
+                        ]
                 elif "fc6000" in low_nm:
                     fc_mode = str(icfg.get("fc_mode") or "fcrg").strip().lower()
                     fc_sw = "FC6000-{1}" if bool(icfg.get("use_slot_switch", False)) else inst_nm

@@ -5290,11 +5290,53 @@ def run_all_verifications():
                           and (res_160_hmi.get("audit_report") or {}).get("error_count") == 0
                           and any(':Dev.txPWR,"2437","0.5"' in s for s in sends_160)
                           and any(':Dev.RFPWR,"2437","20"' in s for s in sends_160)
-                          and any(':Dev.RFSW,"2"' in s for s in sends_160)
+                          and any(':Dev.Power,"2","2441"' in s for s in sends_160)
                           and any(':Dev.PK2PK,"CH1"' in s for s in sends_160)
                           and any(':Dev.DCLoad,"CC","1.5"' in s for s in sends_160)
                           and any(':Dev.Audio,"1000"' in s for s in sends_160),
                           "v0.8.160 方案 A 多天線動態接線 SVG、全分類 3 欄大圖牆與 6 類新儀器 HMI 産檔 0 Error 通過")
+
+                    # [v0.8.161] 實機 DLL ＋ 94 份 SCRIPTS 實證雙層一鍵精靈 + 未出現/缺 DLL 機型紅框大 X 置底預設摺疊
+                    cb_161 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
+                    res_161_ver = post_json("/api/generate_new_standalone", {
+                        "project_name": "VERIFIED_161",
+                        "station_name": "FT_VER",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "run_syntax_check": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": "", "isn_pattern": ""},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "VERIFIED_161", "station": "FT_VER", "dut_count": 1}},
+                            {"kind": "inst", "config": {"inst_name": "Agilent34401A", "title_name": "34401A MSVolt", "dmm_verified": True, "dmm_func": "MSVOLT", "dl_val": "3.15", "ul_val": "3.45"}},
+                            {"kind": "inst", "config": {"inst_name": "MDA2700", "title_name": "MDA2700 DC", "dmm_func": "DCV", "dmm_ch": "101", "dl_val": "3.15", "ul_val": "3.45"}},
+                            {"kind": "inst", "config": {"inst_name": "KEITHLEY2302", "title_name": "K2302 SCPI", "pwr_action": "mcurr", "pwr_volt": "2.85", "pwr_curr": "3", "dl_val": "50", "ul_val": "800"}},
+                            {"kind": "inst", "config": {"inst_name": "vnxRFSW", "title_name": "vnxRFSW P2", "rf_sw_port": "2"}},
+                            {"kind": "inst", "config": {"inst_name": "FM480", "title_name": "FM480 FSCAN", "fm_timeout": "60000", "fm_len": "15"}},
+                            {"kind": "inst", "config": {"inst_name": "QRDecode", "title_name": "QRDEC"}},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_98_99"}},
+                        ],
+                    })
+                    ws_161 = _parse_v50(res_161_ver["excel_path"])
+                    sends_161 = [str(r.get("Send") or "") for r in (ws_161.get("stations", {}).get("FT_VER") or [])]
+                    check("VERIFIED_INST_SET" in cb_161
+                          and "bb-inst-pending-card" in cb_161
+                          and "bb-pending-x-stamp" in cb_161
+                          and "bb-pending-fold-btn" in cb_161
+                          and "function _wrapInstHmiWithVerifiedWizard" in cb_161
+                          and "window.bbApplyVerifiedPreset = function" in cb_161
+                          and "第一層・實證一鍵精靈" in cb_161
+                          and "待補充實戰 Script" in cb_161
+                          and res_161_ver.get("status") == "ok"
+                          and (res_161_ver.get("audit_report") or {}).get("error_count") == 0
+                          and any(':Dev.MSVolt,"DC"' in s for s in sends_161)
+                          and any(':Dev.DC,"101-150,0,1"' in s for s in sends_161)
+                          and any(':Dev.MSCURR,"DC"' in s for s in sends_161)
+                          and any(':sDev.setSwitch,"1","2"' in s for s in sends_161)
+                          and any(':Dev.FSCAN,"60000","15"' in s for s in sends_161)
+                          and any(':Dev.DECQR,' in s for s in sends_161),
+                          "v0.8.161 實證雙層一鍵精靈、待補機型紅框大 X 摺疊置底與真實 DLL/SCRIPTS 語法產檔 0 Error 通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

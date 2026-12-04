@@ -828,6 +828,10 @@
         .bb-rf-family-card.bb-inst-list-row { width:100%; border-left:1.5px solid #CBD5E1; border-radius:12px; padding:14px 15px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; }
         .bb-rf-family-card.bb-inst-list-row:hover { transform:translateY(-6px) scale(1.015); border-color:#2563EB; background:#F8FBFF !important; }
         .bb-rf-family-card.bb-inst-list-row.selected { background:#FFFDFD; border:2.5px solid #DC2626; box-shadow:0 6px 18px rgba(220,38,38,0.18); }
+        .bb-inst-pending-card { border:2.5px solid #DC2626 !important; background:#FFF5F5 !important; position:relative; }
+        .bb-pending-x-stamp { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:5.2rem; font-weight:900; color:rgba(220,38,38,0.34); pointer-events:none; user-select:none; text-shadow:0 2px 10px rgba(220,38,38,0.18); line-height:1; }
+        .bb-pending-fold-btn { width:100%; margin-top:24px; padding:12px 16px; border:2px dashed #DC2626; border-radius:10px; background:#FEF2F2; color:#991B1B; font-weight:900; font-size:0.98rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center; transition:all 0.16s ease; }
+        .bb-pending-fold-btn:hover { background:#FEE2E2; border-color:#B91C1C; }
         @keyframes bbSvgDashFlow { to { stroke-dashoffset: -28; } }
         .bb-svg-flow-line { stroke-dasharray: 8 6; animation: bbSvgDashFlow 1.05s linear infinite; }
         .bb-rf-cat-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); column-gap:18px; row-gap:36px; }
@@ -2716,7 +2720,8 @@
         it.config.ul_val = '800';
       } else if (/agilent34401|keithley2700|mda2700|daq970a|gdm/i.test(base)) {
         it.config.title_name = `${nm} Voltage Check`;
-        it.config.dmm_func = it.config.dmm_func || 'DCV';
+        it.config.dmm_verified = /agilent34401|mda2700|keithley2700/i.test(base);
+        it.config.dmm_func = it.config.dmm_func || (/agilent34401/i.test(base) ? 'MSVOLT' : 'DCV');
         it.config.dmm_ch = it.config.dmm_ch || (/2700/i.test(base) ? '101' : '1');
         it.config.dl_val = '3.15';
         it.config.ul_val = '3.45';
@@ -2724,7 +2729,7 @@
         it.config.title_name = `${nm} SubDevice Control`;
         it.config.subdev_cmd = /devuart/i.test(base)
           ? ':sDev.Announce,"SAT{1},start"'
-          : (/transmitter/i.test(base) ? ':sDev.TCP_Transfer,"PING"' : (/vnxrfsw/i.test(base) ? ':sDev.SetSwitch,"1"' : ':sDev.OnOff,"ON"'));
+          : (/transmitter/i.test(base) ? ':sDev.TCP_Transfer,"PING"' : (/vnxrfsw/i.test(base) ? ':sDev.setSwitch,"1","1"' : ':Dev.Query,"READ?"'));
       }
     }
     it.configured = true;
@@ -5227,13 +5232,14 @@
     const renderModelChip = (nm, roleHint, fallbackDesc) => {
       const metaObj = instMap[nm] || {};
       const isSel = (selectedName === nm);
+      const verified = _isInstVerified(nm);
       const missDll = (metaObj.dll_exists === false);
-      const tagText = isSel ? '✓已選' : (missDll ? '可產檔(缺本機DLL)' : '實機');
-      const tagColor = isSel ? '#FFFFFF' : (missDll ? '#B45309' : '#15803D');
+      const tagText = isSel ? '✓已選' : (!verified ? '✖ 待補Script' : (missDll ? '實戰可產檔(缺本機DLL)' : '實機'));
+      const tagColor = isSel ? '#FFFFFF' : (!verified ? '#DC2626' : (missDll ? '#B45309' : '#15803D'));
       return `
         <button type="button" class="bb-hmi-btn"
-          data-pop-tip="${_esc(nm)}（${_esc(roleHint)}）— ${_esc(metaObj.Desc || fallbackDesc)}${missDll ? '｜【可正常產生 Excel Script】缺本機 DLL 僅表示本機尚未放驅動，產出至產線電腦即可跑' : ''}｜點擊切換為此儀器"
-          style="padding:6px 12px; font-size:0.94rem; background:${isSel ? '#DC2626' : (missDll ? '#FFFBEB' : '#FFFFFF')}; color:${isSel ? '#FFFFFF' : '#0F172A'}; border-color:${isSel ? '#991B1B' : (missDll ? '#F59E0B' : '#94A3B8')}; display:inline-flex; align-items:center; gap:6px;"
+          data-pop-tip="${_esc(nm)}（${_esc(roleHint)}）— ${_esc(metaObj.Desc || fallbackDesc)}${!verified ? '｜【⚠ 待補充實戰 Script】本機無此 DLL 且 94 份產線腳本尚未出現實戰寫法，待補充後即可開啟' : (missDll ? '｜【已通過 94 份產線 SCRIPT 實戰驗證】可正常產檔至產線電腦執行' : '')}｜點擊切換為此儀器"
+          style="padding:6px 12px; font-size:0.94rem; background:${isSel ? '#DC2626' : (!verified ? '#FFF5F5' : (missDll ? '#FFFBEB' : '#FFFFFF'))}; color:${isSel ? '#FFFFFF' : '#0F172A'}; border-color:${isSel ? '#991B1B' : (!verified ? '#DC2626' : (missDll ? '#F59E0B' : '#94A3B8'))}; display:inline-flex; align-items:center; gap:6px;"
           onclick="bbSelectBuilderInst(${idx},'${_esc(nm)}')">
           <span class="mono" style="font-weight:900;">${_esc(nm)}</span>
           <span style="font-size:0.84rem; color:${tagColor}; font-weight:800;">${tagText}</span>
@@ -5344,10 +5350,39 @@
     ];
 
     const visibleCards = familyCards.filter(fc => fc.intents.includes(intentKey));
+    const verifiedRfCards = visibleCards.filter(fc => fc.models.some(([nm]) => _isInstVerified(nm)));
+    const pendingRfCards = visibleCards.filter(fc => !fc.models.some(([nm]) => _isInstVerified(nm)));
+    const showPendingRf = !!BB_STATE.showPendingRfInsts;
+    const renderRfFamilyCard = (fc, ci, isPendingCard = false) => {
+      const hasSel = fc.models.some(([nm]) => nm === selectedName);
+      const isDualImg = fc.imgs.length > 1;
+      return `
+        <div class="bb-rf-family-card ${hasSel ? 'is-sel' : ''} ${isPendingCard ? 'bb-inst-pending-card' : ''}"
+          data-pop-tip="${_esc(fc.tipText)}${isPendingCard ? '【⚠ 待補充實戰 Script：本機無此 DLL 且 94 份產線 SCRIPT 未出現】' : ''}"
+          style="background:${isPendingCard ? '#FFF5F5' : (hasSel ? '#FFFDFD' : fc.cardBg)}; border-color:${isPendingCard ? '#DC2626' : (hasSel ? '#DC2626' : fc.border)}; animation-delay:${ci * 55}ms;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div style="min-width:0;">
+              <div style="font-weight:900; color:${isPendingCard ? '#991B1B' : '#0F172A'}; font-size:1.06rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${fc.title}</div>
+              <div style="font-size:0.86rem; color:#475569; font-weight:700; margin-top:2px;">${fc.catLabel}</div>
+            </div>
+            <span style="font-size:0.84rem; font-weight:900; padding:3px 10px; border-radius:999px; background:${isPendingCard ? '#DC2626' : fc.badgeBg}; color:${isPendingCard ? '#FFFFFF' : fc.badgeColor}; white-space:nowrap; flex-shrink:0;">${isPendingCard ? '✖ 待補 Script' : fc.badge}</span>
+          </div>
+
+          <div style="position:relative; background:#FFFFFF; border:1px solid ${isPendingCard ? '#FCA5A5' : '#CBD5E1'}; border-radius:10px; padding:4px; overflow:hidden; display:grid; grid-template-columns:${isDualImg ? '1fr 1fr' : '1fr'}; gap:6px; align-items:center;">
+            ${fc.imgs.map(im => `<img src="${im.src}" alt="${_esc(im.alt)}" style="width:100%; height:185px; object-fit:contain; display:block;${isPendingCard ? ' opacity:0.65;' : ''}">`).join('')}
+            ${isPendingCard ? `<div class="bb-pending-x-stamp">✖</div>` : ''}
+          </div>
+
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding-top:2px;">
+            ${fc.models.map(([nm, roleHint, fbDesc]) => renderModelChip(nm, roleHint, fbDesc)).join('')}
+          </div>
+        </div>
+      `;
+    };
 
     return `
       <div style="display:flex; flex-direction:column; gap:18px;">
-        <!-- 清爽版單列控制：左邊「我想測什麼」＋ 右邊「返回一般清單 / 目前設定」 -->
+        <!-- 清爽版單列控制：左邊「我想測什麼」＋ 右邊「返回一般大圖卡 / 目前設定」 -->
         <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; background:#FFFFFF; border:1.5px solid #BFDBFE; border-radius:10px; padding:10px 14px;">
           <span style="font-weight:900; font-size:1rem; color:#0F172A;">🔍 我想測什麼：</span>
           ${intentTabs.map(([ik, ilbl]) => `
@@ -5363,36 +5398,37 @@
           </div>
         </div>
 
-        <!-- 統一放大 3 欄動態大圖卡網格：185px 特大實拍圖 + 標題徽章 + 型號按鈕（詳細介紹於懸停 A3 漫畫泡泡呈現） -->
+        <!-- 實證確定可用之 RF 機型置頂呈現 -->
         <div class="bb-rf-family-grid">
-          ${visibleCards.map((fc, ci) => {
-            const hasSel = fc.models.some(([nm]) => nm === selectedName);
-            const isDualImg = fc.imgs.length > 1;
-            return `
-              <div class="bb-rf-family-card ${hasSel ? 'is-sel' : ''}"
-                data-pop-tip="${_esc(fc.tipText)}"
-                style="background:${hasSel ? '#FFFDFD' : fc.cardBg}; border-color:${hasSel ? '#DC2626' : fc.border}; animation-delay:${ci * 55}ms;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                  <div style="min-width:0;">
-                    <div style="font-weight:900; color:#0F172A; font-size:1.06rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${fc.title}</div>
-                    <div style="font-size:0.86rem; color:#475569; font-weight:700; margin-top:2px;">${fc.catLabel}</div>
-                  </div>
-                  <span style="font-size:0.84rem; font-weight:900; padding:3px 10px; border-radius:999px; background:${fc.badgeBg}; color:${fc.badgeColor}; white-space:nowrap; flex-shrink:0;">${fc.badge}</span>
-                </div>
-
-                <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-radius:10px; padding:4px; overflow:hidden; display:grid; grid-template-columns:${isDualImg ? '1fr 1fr' : '1fr'}; gap:6px; align-items:center;">
-                  ${fc.imgs.map(im => `<img src="${im.src}" alt="${_esc(im.alt)}" style="width:100%; height:185px; object-fit:contain; display:block;">`).join('')}
-                </div>
-
-                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding-top:2px;">
-                  ${fc.models.map(([nm, roleHint, fbDesc]) => renderModelChip(nm, roleHint, fbDesc)).join('')}
-                </div>
-              </div>
-            `;
-          }).join('')}
+          ${verifiedRfCards.map((fc, ci) => renderRfFamilyCard(fc, ci, false)).join('')}
         </div>
+
+        ${pendingRfCards.length ? `
+          <div>
+            <button type="button" class="bb-pending-fold-btn" onclick="BB_STATE.showPendingRfInsts=!BB_STATE.showPendingRfInsts; bbRender();">
+              <span>📦 後續待補充實戰 Script 之 RF 機型（共 ${pendingRfCards.length} 類：MT8870A 等無本機 DLL 且未出現在產線測試流）</span>
+              <span>${showPendingRf ? '🔼 點此收合' : '🔽 點此展開檢視'}</span>
+            </button>
+            ${showPendingRf ? `
+              <div class="bb-rf-family-grid" style="margin-top:16px;">
+                ${pendingRfCards.map((fc, ci) => renderRfFamilyCard(fc, ci, true)).join('')}
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
       </div>
     `;
+  }
+
+  const VERIFIED_INST_SET = new Set([
+    'IPOWER2401', 'NI6008', 'Agilent34401A', 'FeasaLED', 'QRDecode',
+    'InstIQApiA', 'XelM8-A', 'XelM8-B', 'IQFlex-A',
+    'KEITHLEY2302', 'PPH1503', 'PSS1503', 'PS2005',
+    'MDA2700', 'Keithley2700', 'U2004A', 'OSP120', 'vnxRFSW',
+    'RST', 'FC6000', 'FM480', 'DevUart', 'DevQueue', 'ScpiController', 'Transmitter1'
+  ]);
+  function _isInstVerified(nm) {
+    return VERIFIED_INST_SET.has(String(nm || '').trim());
   }
 
   function _buildGeneralInstGalleryHtml(idx, filtered, selectedName, catBadge) {
@@ -5432,55 +5468,308 @@
       return '<div style="text-align:center; padding:24px; color:#64748B; background:#FFFFFF; border:1px dashed #CBD5E1; border-radius:10px;">找不到符合的儀器，請清除搜尋字或點「全部」</div>';
     }
 
+    const verifiedList = filtered.filter(i => _isInstVerified(i.Name));
+    const pendingList = filtered.filter(i => !_isInstVerified(i.Name));
+    const showPending = !!BB_STATE.showPendingInsts;
+
+    const renderGeneralCard = (inst, ci, isPendingCard = false) => {
+      const nm = inst.Name || '';
+      const isSel = (selectedName === nm);
+      const missingDll = (inst.dll_exists === false);
+      const missingDrv = !!inst.driver_missing;
+      const photoSrc = realPhotos[nm.toLowerCase()] || '';
+      const bp = blueprintMeta(nm, inst.Desc);
+      const statusBg = isSel ? '#DC2626' : (isPendingCard ? '#DC2626' : (missingDll ? '#FEF3C7' : (missingDrv ? '#FEF3C7' : '#DCFCE7')));
+      const statusFg = (isSel || isPendingCard) ? '#FFFFFF' : (missingDll ? '#92400E' : (missingDrv ? '#92400E' : '#166534'));
+      const statusText = isSel ? '✓ 已選用' : (isPendingCard ? '✖ 待補 Script' : (missingDll ? '實戰已驗證(無本機DLL)' : (missingDrv ? '⚠️ 缺系統驅動' : '✅ 實機已驗證')));
+      const funcsPreview = String(inst.Functions || '').split(',').filter(Boolean).slice(0, 4).join(' / ');
+
+      return `
+        <button type="button"
+          class="bb-rf-family-card bb-inst-list-row ${isSel ? 'is-sel selected' : ''} ${isPendingCard ? 'bb-inst-pending-card' : ''} ${(missingDll || missingDrv) ? 'missing-dll' : ''}"
+          data-pop-tip="${_esc(nm)} — ${isPendingCard ? '【待補充實戰 Script】本機無此 DLL 且 94 份產線腳本尚未出現過實戰寫法；待取得 SCRIPT 後即可補齊驗證指令' : _esc(inst.driver_note || bp.hint)}（點擊卡片進入人機）"
+          style="text-align:left; animation-delay:${Math.min(ci, 12) * 35}ms;"
+          onclick="bbSelectBuilderInst(${idx},'${_esc(nm)}')">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; width:100%;">
+            <div style="min-width:0;">
+              <div class="mono" style="font-weight:900; font-size:1.05rem; color:${isPendingCard ? '#991B1B' : '#0F172A'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(nm)}</div>
+              <div style="font-size:0.84rem; font-weight:800; color:#475569; margin-top:2px;">${catBadge(nm)} · <span class="mono">${_esc(inst.ControlDLL || '')}</span></div>
+            </div>
+            <span style="font-size:0.82rem; font-weight:900; padding:3px 9px; border-radius:999px; background:${statusBg}; color:${statusFg}; white-space:nowrap; flex-shrink:0;">${statusText}</span>
+          </div>
+
+          <div style="position:relative; width:100%; height:148px; border-radius:9px; overflow:hidden;">
+            ${photoSrc ? `
+              <div style="width:100%; height:100%; background:#FFFFFF; border:1px solid ${isPendingCard ? '#FCA5A5' : '#CBD5E1'}; border-radius:9px; padding:6px; display:flex; align-items:center; justify-content:center; box-sizing:border-box;">
+                <img src="${photoSrc}" alt="${_esc(nm)}" style="max-width:100%; max-height:134px; object-fit:contain; display:block;${isPendingCard ? ' opacity:0.6;' : ''}">
+              </div>
+            ` : `
+              <div style="width:100%; height:100%; background:linear-gradient(135deg, ${isPendingCard ? '#FEF2F2' : '#F8FAFC'} 0%, ${isPendingCard ? '#FEE2E2' : '#EFF6FF'} 100%); border:1.5px dashed ${isPendingCard ? '#EF4444' : '#93C5FD'}; border-radius:9px; padding:12px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:6px; box-sizing:border-box;">
+                <div style="font-size:1.75rem; line-height:1;">${bp.icon}</div>
+                <div style="font-weight:900; font-size:0.96rem; color:${isPendingCard ? '#991B1B' : '#1E3A8A'};">${_esc(bp.title)}</div>
+                <div class="mono" style="font-size:0.8rem; color:#334155; background:#FFFFFF; border:1px solid ${isPendingCard ? '#FCA5A5' : '#BFDBFE'}; padding:2px 8px; border-radius:999px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_esc(bp.spec)}</div>
+                ${funcsPreview ? `<div style="font-size:0.76rem; color:#64748B;">指令：${_esc(funcsPreview)}</div>` : ''}
+              </div>
+            `}
+            ${isPendingCard ? `<div class="bb-pending-x-stamp">✖</div>` : ''}
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; width:100%; padding-top:2px;">
+            <span style="font-size:0.84rem; color:${isPendingCard ? '#991B1B' : '#334155'}; font-weight:${isPendingCard ? '800' : '500'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${isPendingCard ? '缺本機 DLL 且未出現在產線 SCRIPT' : _esc(inst.driver_note || bp.hint)}</span>
+            <span style="font-size:0.8rem; font-weight:900; color:${isPendingCard ? '#991B1B' : '#1D4ED8'}; background:${isPendingCard ? '#FEE2E2' : '#EFF6FF'}; border:1px solid ${isPendingCard ? '#FCA5A5' : '#BFDBFE'}; padding:2px 8px; border-radius:6px; white-space:nowrap; flex-shrink:0;">${isPendingCard ? '待補 Script ▶' : '一鍵精靈 ▶'}</span>
+          </div>
+        </button>
+      `;
+    };
+
     return `
-      <div class="bb-rf-family-grid">
-        ${filtered.map((inst, ci) => {
-          const nm = inst.Name || '';
-          const isSel = (selectedName === nm);
-          const missingDll = (inst.dll_exists === false);
-          const missingDrv = !!inst.driver_missing;
-          const photoSrc = realPhotos[nm.toLowerCase()] || '';
-          const bp = blueprintMeta(nm, inst.Desc);
-          const statusBg = isSel ? '#DC2626' : (missingDll ? '#FEF3C7' : (missingDrv ? '#FEF3C7' : '#DCFCE7'));
-          const statusFg = isSel ? '#FFFFFF' : (missingDll ? '#92400E' : (missingDrv ? '#92400E' : '#166534'));
-          const statusText = isSel ? '✓ 已選用' : (missingDll ? '可產檔(缺DLL)' : (missingDrv ? '⚠️ 缺系統驅動' : '✅ 實機可用'));
-          const funcsPreview = String(inst.Functions || '').split(',').filter(Boolean).slice(0, 4).join(' / ');
+      <div>
+        ${verifiedList.length ? `
+          <div style="font-size:0.9rem; font-weight:900; color:#166534; margin-bottom:10px; display:flex; align-items:center; gap:8px;">
+            <span>✅ 實證確定可用之儀器（本機實機 DLL ＋ 94 份產線 SCRIPT 驗證｜共 ${verifiedList.length} 款）</span>
+          </div>
+          <div class="bb-rf-family-grid">
+            ${verifiedList.map((inst, ci) => renderGeneralCard(inst, ci, false)).join('')}
+          </div>
+        ` : ''}
 
-          return `
-            <button type="button"
-              class="bb-rf-family-card bb-inst-list-row ${isSel ? 'is-sel selected' : ''} ${(missingDll || missingDrv) ? 'missing-dll' : ''}"
-              data-pop-tip="${_esc(nm)} — ${_esc(inst.driver_note || bp.hint)}（點擊卡片直接進入專屬人機介面）"
-              style="text-align:left; animation-delay:${Math.min(ci, 12) * 35}ms;"
-              onclick="bbSelectBuilderInst(${idx},'${_esc(nm)}')">
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; width:100%;">
-                <div style="min-width:0;">
-                  <div class="mono" style="font-weight:900; font-size:1.05rem; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(nm)}</div>
-                  <div style="font-size:0.84rem; font-weight:800; color:#475569; margin-top:2px;">${catBadge(nm)} · <span class="mono">${_esc(inst.ControlDLL || '')}</span></div>
-                </div>
-                <span style="font-size:0.82rem; font-weight:900; padding:3px 9px; border-radius:999px; background:${statusBg}; color:${statusFg}; white-space:nowrap; flex-shrink:0;">${statusText}</span>
-              </div>
-
-              ${photoSrc ? `
-                <div style="width:100%; height:148px; background:#FFFFFF; border:1px solid #CBD5E1; border-radius:9px; padding:6px; display:flex; align-items:center; justify-content:center; box-sizing:border-box; overflow:hidden;">
-                  <img src="${photoSrc}" alt="${_esc(nm)}" style="max-width:100%; max-height:134px; object-fit:contain; display:block;">
-                </div>
-              ` : `
-                <div style="width:100%; height:148px; background:linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 100%); border:1.5px dashed #93C5FD; border-radius:9px; padding:12px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:6px; box-sizing:border-box;">
-                  <div style="font-size:1.75rem; line-height:1;">${bp.icon}</div>
-                  <div style="font-weight:900; font-size:0.96rem; color:#1E3A8A;">${_esc(bp.title)}</div>
-                  <div class="mono" style="font-size:0.8rem; color:#334155; background:#FFFFFF; border:1px solid #BFDBFE; padding:2px 8px; border-radius:999px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_esc(bp.spec)}</div>
-                  ${funcsPreview ? `<div style="font-size:0.76rem; color:#64748B;">指令：${_esc(funcsPreview)}</div>` : ''}
-                </div>
-              `}
-
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; width:100%; padding-top:2px;">
-                <span style="font-size:0.84rem; color:#334155; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(inst.driver_note || bp.hint)}</span>
-                <span style="font-size:0.8rem; font-weight:900; color:#1D4ED8; background:#EFF6FF; border:1px solid #BFDBFE; padding:2px 8px; border-radius:6px; white-space:nowrap; flex-shrink:0;">進入人機 ▶</span>
-              </div>
+        ${pendingList.length ? `
+          <div>
+            <button type="button" class="bb-pending-fold-btn" onclick="BB_STATE.showPendingInsts=!BB_STATE.showPendingInsts; bbRender();">
+              <span>📦 後續待補充實戰 Script 之機型（共 ${pendingList.length} 款・本機無此 DLL 且 94 份產線 SCRIPT 未出現｜點擊展開檢視）</span>
+              <span>${showPending ? '🔼 點此收合' : '🔽 點此展開'}</span>
             </button>
-          `;
-        }).join('')}
+            ${showPending ? `
+              <div class="bb-rf-family-grid" style="margin-top:16px;">
+                ${pendingList.map((inst, ci) => renderGeneralCard(inst, ci, true)).join('')}
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
       </div>
+    `;
+  }
+
+  function _getVerifiedWizardSpec(nm) {
+    const k = String(nm || '').trim().toLowerCase();
+    if (/pph1503|pss1503|ps2005/.test(k)) {
+      const offCmd = /pph1503/.test(k) ? ':Dev.OUTONOFF,"OFF"' : ':Dev.OutOnOff,"OFF"';
+      return {
+        badge: '🟢 Peter 產線實戰已驗證',
+        presets: [
+          { lbl: '⚡ 上電並量開機電流 (SetON + MSCurr)', tag: '🟢 實戰主力', patch: { pwr_action: 'mscurr', pwr_volt: '12', pwr_curr: /ps2005/.test(k) ? '4' : '2', pwr_wait_ms: '500', pwr_sample_cnt: '', dl_val: '50', ul_val: '800', title_name: `${nm} Power On & Current` } },
+          { lbl: '📊 採樣 5 次平均電流 (MSCurr,5)', tag: '🟢 Peter 推薦', patch: { pwr_action: 'mscurr', pwr_volt: '12', pwr_curr: /ps2005/.test(k) ? '4' : '2', pwr_wait_ms: '500', pwr_sample_cnt: '5', dl_val: '50', ul_val: '800', title_name: `${nm} Avg 5 Current` } },
+          { lbl: '🔴 安全關閉供電 (OFF)', tag: '🟢 實戰必備', patch: { pwr_action: 'off', title_name: `${nm} Power OFF` } },
+        ],
+        verifiedCmds: [`:Dev.SetON,"12","2" (🟢 產線實戰)`, `:Dev.MSCurr / :Dev.MSCurr,5 (🟢 產線實戰)`, `${offCmd} (🟢 產線實戰)`],
+      };
+    }
+    if (/ipower2401/.test(k)) {
+      return {
+        badge: '🟢 產線 482 次實戰＋本機實機 DLL',
+        presets: [
+          { lbl: '🟢 開啟插座供電 (SwitchON 1)', tag: '🟢 實戰主力', patch: { pwr_ch: '1', pwr_action: 'on', title_name: 'IPOWER2401 Outlet 1 ON' } },
+          { lbl: '🔴 關閉插座供電 (SwitchOFF 1)', tag: '🟢 實戰必備', patch: { pwr_ch: '1', pwr_action: 'off', title_name: 'IPOWER2401 Outlet 1 OFF' } },
+          { lbl: '🔄 斷電冷重開機 Cycle', tag: '🟢 實戰組合', patch: { pwr_ch: '1', pwr_action: 'cycle', pwr_wait_ms: '500', title_name: 'IPOWER2401 Cycle Reboot' } },
+        ],
+        verifiedCmds: [`:Dev.SwitchON,"1" (🟢 產線 482 筆實戰)`, `:Dev.SwitchOFF,"1" (🟢 產線 482 筆實戰)`],
+      };
+    }
+    if (/keithley2302/.test(k)) {
+      return {
+        badge: '🟢 產線 73 筆 SCPI 實戰已驗證',
+        presets: [
+          { lbl: '⚡ SCPI 送電 2.85V＋量 DC 電流', tag: '🟢 實戰主力', patch: { pwr_action: 'mcurr', pwr_volt: '2.85', pwr_curr: '3', dl_val: '50', ul_val: '800', title_name: 'Keithley2302 Voltage & Current' } },
+          { lbl: '🔄 SCPI 復位歸零 (*RST)', tag: '🟢 實戰重置', patch: { pwr_action: 'off', title_name: 'Keithley2302 Reset' } },
+        ],
+        verifiedCmds: [`:Dev.Send,":VOLT 2.85;:CURR 3;:OUTP ON;" (🟢 產線實戰)`, `:Dev.MSCURR,"DC" (🟢 產線實戰)`, `:Dev.Send,"*RST" (🟢 產線實戰)`],
+      };
+    }
+    if (/ni6008/.test(k)) {
+      return {
+        badge: '🟢 產線 56 筆實戰＋本機 DaqUSBNi.dll',
+        presets: [
+          { lbl: '📌 常見 2 路 VCC_5V + VCC_3V3 量測', tag: '🟢 實戰主力', patch: { channels: [{ ch: 0, name: 'VCC_5V', dl: '4.75', ul: '5.25' }, { ch: 1, name: 'VCC_3V3', dl: '3.15', ul: '3.45' }], title_name: 'NI6008 Dual Power Check' } },
+          { lbl: '⚡ 全開 AI0~AI3 四點電位巡檢', tag: '🟢 多腳位組合', patch: { channels: [{ ch: 0, name: 'VCC_5V', dl: '4.75', ul: '5.25' }, { ch: 1, name: 'VCC_3V3', dl: '3.15', ul: '3.45' }, { ch: 2, name: 'VCC_1V8', dl: '1.70', ul: '1.90' }, { ch: 3, name: 'VREF_1V2', dl: '1.14', ul: '1.26' }], title_name: 'NI6008 4-Ch Voltage Scan' } },
+        ],
+        verifiedCmds: [`:Dev.VOLTAGE,"RSE,1000,0,1,2,3" (🟢 產線實戰 + DLL)`, `:Dev.FREQ,"RSE,1000,4,5" (🟢 產線實戰 + DLL)`],
+      };
+    }
+    if (/agilent34401/.test(k)) {
+      return {
+        badge: '🔵 本機 Agilent34401A.dll 實查通過',
+        presets: [
+          { lbl: '📏 量直流電壓 (MSVolt DC)', tag: '🔵 DLL 實查', patch: { dmm_verified: true, dmm_func: 'MSVOLT', dmm_ch: '1', dl_val: '3.15', ul_val: '3.45', title_name: '34401A DC Voltage' } },
+          { lbl: '⚡ 量直流電流 (MSCurr DC)', tag: '🔵 DLL 實查', patch: { dmm_verified: true, dmm_func: 'MSCURR', dmm_ch: '1', dl_val: '0.05', ul_val: '0.80', title_name: '34401A DC Current' } },
+          { lbl: '🔌 量電阻 (MSRes) / 頻率', tag: '🔵 DLL 實查', patch: { dmm_verified: true, dmm_func: 'MSRES', dmm_ch: '1', dl_val: '9500', ul_val: '10500', title_name: '34401A Resistance' } },
+        ],
+        verifiedCmds: [`:Dev.MSVolt,"DC" / "AC" (🔵 DLL 實查)`, `:Dev.MSCurr,"DC" (🔵 DLL + Ver1.65)`, `:Dev.MSRes / :Dev.MSFreq (🔵 DLL + Ver1.65)`],
+      };
+    }
+    if (/mda2700|keithley2700/.test(k)) {
+      return {
+        badge: '🟢 產線 36 筆實戰＋本機 MDA2700.dll',
+        presets: [
+          { lbl: '📏 關通道量直流電壓 (:Dev.DC)', tag: '🟢 產線主力', patch: { dmm_func: 'DCV', dmm_ch: '101', dl_val: '3.15', ul_val: '3.45', title_name: `${nm} DC Scan Ch101` } },
+          { lbl: '〰️ 關通道量交流電平 (:Dev.AC)', tag: '🟢 產線實戰', patch: { dmm_func: 'ACV', dmm_ch: '103-135-150', dl_val: '1.0', ul_val: '2.0', title_name: `${nm} AC Scan` } },
+        ],
+        verifiedCmds: [`:Dev.DC,"101-150,0,1" (🟢 產線實戰 + MDA2700.dll)`, `:Dev.AC,"103-135-150,2000,1" (🟢 產線實戰 + Ver1.65)`],
+      };
+    }
+    if (/u2004a/.test(k)) {
+      return {
+        badge: '🔵 本機 U2004A.dll 實查通過',
+        presets: [
+          { lbl: '⚡ 量測 2.4G CH6 發射功率 (2437MHz)', tag: '🔵 DLL 主力', patch: { pm_freq: '2437', pm_loss: '0.5', dl_val: '12.0', ul_val: '18.0', title_name: 'U2004A 2.4G Power' } },
+          { lbl: '🚀 量測 5G CH36 發射功率 (5180MHz)', tag: '🔵 DLL 常用', patch: { pm_freq: '5180', pm_loss: '0.8', dl_val: '10.0', ul_val: '17.0', title_name: 'U2004A 5G Power' } },
+        ],
+        verifiedCmds: [`:Dev.txPWR,"2437","0.5" (🔵 U2004A.dll 實查)`],
+      };
+    }
+    if (/fc6000/.test(k)) {
+      return {
+        badge: '🟢 Peter 72 筆實戰已驗證',
+        presets: [
+          { lbl: '📡 Sub-G 433MHz 頻偏＋功率 (rFRPW)', tag: '🟢 Peter 主力', patch: { fc_mode: 'fcrg', dl_val: '433.4200', ul_val: '434.4200', pwr_dl: '-20', pwr_ul: '20', title_name: 'Sub-G_Cal' } },
+          { lbl: '🔄 FC6000 復位 Reset (:Dev.Rst)', tag: '🟢 Peter 實戰', patch: { fc_mode: 'rst', title_name: 'FC6000_Reset' } },
+        ],
+        verifiedCmds: [`:Dev.CHECK,"FCPM-6000RC,1,500" + :Dev.rFRPW (🟢 Peter 實戰)`, `:Dev.Rst (🟢 Peter 實戰)`],
+      };
+    }
+    if (/osp120/.test(k)) {
+      return {
+        badge: '🟢 產線 16 筆 NFT 實戰已驗證',
+        presets: [
+          { lbl: '📶 NFT 2.4G CH1 功率 (:Dev.Power 2441)', tag: '🟢 產線實戰', patch: { rf_sw_port: '1', osp_freq: '2441', dl_val: '-60', ul_val: '25', title_name: 'OSP120 NFT 2.4G' } },
+          { lbl: '🚀 NFT 5G 功率 (:Dev.Power 5180)', tag: '🟢 產線實戰', patch: { rf_sw_port: '2', osp_freq: '5180', dl_val: '-60', ul_val: '25', title_name: 'OSP120 NFT 5G' } },
+        ],
+        verifiedCmds: [`:Dev.Power,"1","2441" (🟢 SCRIPTS 實戰 + Ver1.65)`],
+      };
+    }
+    if (/vnxrfsw/.test(k)) {
+      return {
+        badge: '🟢 Peter OTA 實戰已驗證',
+        presets: [
+          { lbl: '🔀 切至主天線 Port 1 (setSwitch 1)', tag: '🟢 Peter 實戰', patch: { rf_sw_port: '1', subdev_cmd: ':sDev.setSwitch,"1","1"', title_name: 'vnxRFSW Port 1' } },
+          { lbl: '🔀 切至副天線 Port 2 (setSwitch 2)', tag: '🟢 Peter 實戰', patch: { rf_sw_port: '2', subdev_cmd: ':sDev.setSwitch,"1","2"', title_name: 'vnxRFSW Port 2' } },
+        ],
+        verifiedCmds: [`:ObtainSubDevice,"vnxRFSW" + :sDev.gInfo + :sDev.setSwitch,"1","<port>" (🟢 Peter OTA 實戰)`],
+      };
+    }
+    if (/feasa/.test(k)) {
+      return {
+        badge: '🟢 產線 414 筆＋本機 LED_analyser.dll',
+        presets: [
+          { lbl: '💡 單燈 RGB＋亮度擷取 (Ch 01)', tag: '🟢 產線主力', patch: { driver_mode: 'analyser', led_ch: '01', dl_val: '515', ul_val: '535', title_name: 'Feasa LED Check Ch01' } },
+          { lbl: '🌈 全掃描分析 (All LED)', tag: '🟢 產線實戰', patch: { driver_mode: 'led_test', led_ch: '01', dl_val: '515', ul_val: '535', title_name: 'Feasa LED Scan All' } },
+        ],
+        verifiedCmds: [`:Dev.CaptureAndRead,"01" (🟢 LED_analyser.dll)`, `:Dev.RGB,"01" / :Dev.All_Combo_channel (🟢 產線 414 筆)`],
+      };
+    }
+    if (/^rst$/.test(k)) {
+      return {
+        badge: '🟢 Peter 168 筆聲學實戰已驗證',
+        presets: [
+          { lbl: '🔊 標準主裝置 喇叭頻響 (SPK)', tag: '🟢 Peter 主力', patch: { rst_driver_mode: 'main', ts_phase: 'SPK', return_item: 'Freqresp -SPK-in1,0', title_name: 'Acoustic SPK Test' } },
+          { lbl: '🎤 麥克風收音分析 (MIC1)', tag: '🟢 Peter 實戰', patch: { rst_driver_mode: 'main', ts_phase: 'MIC1', return_item: 'Freqresp -MIC-in1,0', title_name: 'Acoustic MIC1 Test' } },
+        ],
+        verifiedCmds: [`:Dev.SN_Number -> :Dev.Goto,"SPK,2000" -> :Dev.TSCommand -> :Dev.ReturnData (🟢 Peter 實戰)`],
+      };
+    }
+    if (/fm480/.test(k)) {
+      return {
+        badge: '🟢 產線 SCRIPTS + Ver1.65 已驗證',
+        presets: [
+          { lbl: '🔎 觸發條碼掃描 (FSCAN 60s / 15碼)', tag: '🟢 產線實戰', patch: { fm_timeout: '60000', fm_len: '15', title_name: 'FM480 Barcode Scan' } },
+        ],
+        verifiedCmds: [`:Dev.FSCAN,"60000","15" (🟢 產線實戰 + Ver1.65)`],
+      };
+    }
+    if (/qrdecode/.test(k)) {
+      return {
+        badge: '🟢 產線 SCRIPTS + Ver1.65 已驗證',
+        presets: [
+          { lbl: '📷 解析圖片 QR Code (:Dev.DECQR)', tag: '🟢 產線實戰', patch: { qr_img_path: 'D:\\362CVA\\QRcode1.jpg', title_name: 'QRDecode Check' } },
+        ],
+        verifiedCmds: [`:Dev.DECQR,"D:\\362CVA\\QRcode1.jpg" (🟢 產線實戰 + Ver1.65)`],
+      };
+    }
+    if (/scpicontroller/.test(k)) {
+      return {
+        badge: '🟢 產線＋本機 SCPI_Controller.dll',
+        presets: [
+          { lbl: '🔎 SCPI 查詢數值 (:Dev.Query,"READ?")', tag: '🟢 Ver1.65 文件', patch: { subdev_cmd: ':Dev.Query,"READ?"', title_name: 'SCPI Query READ?' } },
+          { lbl: '⚡ SCPI 送電 12V/1.5A (:Dev.Set)', tag: '🟢 Ver1.65 文件', patch: { subdev_cmd: ':Dev.Set,"12","1.5","ON"', title_name: 'SCPI Set 12V' } },
+        ],
+        verifiedCmds: [`:Dev.Query,"READ?" / :Dev.Set,"12","1.5","ON" (🟢 SCPI_Controller.dll + Ver1.65)`],
+      };
+    }
+    if (/devuart|transmitter|devqueue/.test(k)) {
+      return {
+        badge: '🔵 本機實機 DLL＋產線通訊實戰',
+        presets: [
+          { lbl: '⚡ 套用標準實機範例指令', tag: '🔵 實機驗證', patch: { subdev_cmd: /devuart/.test(k) ? ':sDev.Announce,"SAT{1},start"' : (/transmitter/.test(k) ? ':sDev.TCP_Transfer,"PING"' : ':sDev.OnOff,"ON"'), title_name: `${nm} Standard` } },
+        ],
+        verifiedCmds: [/devuart/.test(k) ? `:sDev.Announce / :sDev.Send / :sDev.OpenUart (🟢 Peter FWDL)` : `:sDev.TCP_Transfer / Queue Sync (🔵 本機 DLL)`],
+      };
+    }
+    return null;
+  }
+
+  window.bbApplyVerifiedPreset = function (idx, presetIdx) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const spec = _getVerifiedWizardSpec(it.config.inst_name || '');
+    const p = spec && spec.presets && spec.presets[presetIdx];
+    if (!p) return;
+    Object.keys(p.patch || {}).forEach(k => { it.config[k] = JSON.parse(JSON.stringify(p.patch[k])); });
+    it.configured = true;
+    bbRender();
+  };
+
+  function _wrapInstHmiWithVerifiedWizard(idx, c, selectedName, hmiKind, hmiHtml) {
+    if (hmiKind === 'rf') return hmiHtml;
+    const verified = _isInstVerified(selectedName);
+    if (!verified) {
+      return `
+        <div style="background:#FEF2F2; border:2px solid #DC2626; border-radius:9px; padding:10px 14px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
+          <span style="font-size:1.5rem; font-weight:900; color:#DC2626; line-height:1;">✖</span>
+          <div style="flex:1; min-width:220px;">
+            <div style="font-weight:900; color:#991B1B; font-size:0.96rem;">待補充實戰 Script（未進入實機驗證區）</div>
+            <div style="font-size:0.86rem; color:#7F1D1D;">本機 <code>Device\\</code> 無此 DLL，且 94 份產線 SCRIPT 皆未出現過真實測試流程；下方僅為占位預留格式，<b>待取得實戰 SCRIPT 或用 DLLtest.exe 核對後再補齊一鍵精靈</b>。</div>
+          </div>
+        </div>
+        ${hmiHtml}
+      `;
+    }
+    const spec = _getVerifiedWizardSpec(selectedName);
+    if (!spec) return hmiHtml;
+    return `
+      <div style="background:linear-gradient(135deg, #F0FDF4 0%, #EFF6FF 100%); border:1.5px solid #16A34A; border-radius:10px; padding:10px 14px; display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <span style="font-weight:900; color:#166534; font-size:0.96rem;">⚡ 第一層・實證一鍵精靈（點下方情境大按鈕，立即帶入實戰會動的組合）</span>
+          <span style="font-size:0.8rem; font-weight:900; padding:2px 9px; border-radius:999px; background:#DCFCE7; color:#166534; border:1px solid #86EFAC;">${_esc(spec.badge)}</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${spec.presets.map((p, pi) => `
+            <button type="button" class="bb-hmi-btn"
+              data-pop-tip="立即帶入「${_esc(p.lbl)}」真實測試參數"
+              style="padding:7px 13px; background:#FFFFFF; border:1.5px solid #22C55E; color:#0F172A; display:inline-flex; align-items:center; gap:6px;"
+              onclick="bbApplyVerifiedPreset(${idx},${pi})">
+              <span>${_esc(p.lbl)}</span>
+              <span style="font-size:0.76rem; font-weight:900; padding:1px 6px; border-radius:999px; background:#DCFCE7; color:#166534;">${_esc(p.tag)}</span>
+            </button>
+          `).join('')}
+        </div>
+        <details style="font-size:0.84rem; color:#334155;">
+          <summary style="cursor:pointer; font-weight:800; color:#1E40AF;">🔍 第二層・展開檢視此機型已實證之真實指令清單（共 ${spec.verifiedCmds.length} 項・絕無 AI 臆測指令）</summary>
+          <div style="margin-top:6px; display:flex; flex-direction:column; gap:4px; background:#FFFFFF; border:1px solid #CBD5E1; border-radius:7px; padding:8px 10px;">
+            ${spec.verifiedCmds.map(cmd => `<div class="mono" style="font-size:0.82rem; color:#0F172A;">• ${_esc(cmd)}</div>`).join('')}
+          </div>
+        </details>
+      </div>
+      ${hmiHtml}
     `;
   }
 
@@ -6751,17 +7040,22 @@
               </div>
             `;
           } else if (hmiKind === 'dmm') {
-            const dFunc = c.dmm_func || 'DCV';
+            const is34401 = /agilent34401/i.test(selectedName);
+            const isMda = /mda2700|keithley2700/i.test(selectedName);
+            const dFunc = c.dmm_func || (is34401 ? 'MSVOLT' : 'DCV');
+            const dModes = is34401
+              ? [['MSVOLT', 'MSVolt DC'], ['ACV', 'MSVolt AC'], ['MSCURR', 'MSCurr DC'], ['MSRES', 'MSRes'], ['MSFREQ', 'MSFreq']]
+              : (isMda ? [['DCV', 'DC (:Dev.DC)'], ['ACV', 'AC (:Dev.AC)']] : [['DCV', 'DCV'], ['ACV', 'ACV'], ['DCI', 'DCI'], ['RES', 'RES']]);
             hmiHtml = `
               <div style="font-weight:900; color:#1E40AF; font-size:1.05rem;">📏 ${_esc(selectedName)} 數位電錶 / 多通道量測面板</div>
               <div class="bb-hmi-lcd" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <span>MODE: <b style="color:#FDE047; font-size:1.15em;">${_esc(dFunc)}</b> | CH: <b>${_esc(c.dmm_ch || '1')}</b></span>
+                <span>MODE: <b style="color:#FDE047; font-size:1.15em;">${_esc(dFunc)}</b> | CH: <b>${_esc(c.dmm_ch || (isMda ? '101' : '1'))}</b></span>
                 <span style="color:#4ADE80;">LIMIT: ${_esc(c.dl_val || '3.15')} ~ ${_esc(c.ul_val || '3.45')}</span>
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                 <span style="font-weight:800;">量測檔位：</span>
-                ${['DCV','ACV','DCI','RES'].map(fn => `
-                  <button type="button" class="bb-hmi-btn mono ${dFunc === fn ? 'active' : ''}" onclick="bbUpdateField(${idx},'dmm_func','${fn}',true)">${fn}</button>
+                ${dModes.map(([fn, lbl]) => `
+                  <button type="button" class="bb-hmi-btn mono ${dFunc === fn ? 'active' : ''}" onclick="bbUpdateField(${idx},'dmm_verified',${is34401 || isMda},false); bbUpdateField(${idx},'dmm_func','${fn}',true)">${lbl}</button>
                 `).join('')}
               </div>
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
@@ -6873,7 +7167,7 @@
             const swPort = String(c.rf_sw_port || '1');
             const isOsp = /osp120/i.test(selectedName);
             hmiHtml = `
-              <div style="font-weight:900; color:#334155; font-size:1.05rem;">🔀 ${_esc(selectedName)} RF 射頻切換開關人機介面</div>
+              <div style="font-weight:900; color:#334155; font-size:1.05rem;">🔀 ${_esc(selectedName)} ${isOsp ? 'NFT / RF 多路功率切換器 (NFT.dll)' : 'RF 射頻切換開關 (vnxRFSW)'}</div>
               ${isOsp ? `
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; background:#F8FAFC; border:1.5px solid #CBD5E1; border-radius:9px; padding:10px;">
                   <img src="/images/OSP120.png" alt="R&S OSP120" style="width:100%; height:105px; object-fit:contain; background:#FFFFFF; border-radius:6px;">
@@ -6881,16 +7175,23 @@
                 </div>
               ` : ''}
               <div>
-                <div style="font-weight:800; margin-bottom:6px;">選擇切換路徑 / 天線槽位：</div>
+                <div style="font-weight:800; margin-bottom:6px;">選擇通道 Port：</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
                   ${['1', '2', '3', '4', '5', '6', '7', '8'].map(p => `
-                    <button type="button" class="bb-hmi-btn mono ${swPort === p ? 'active' : ''}" onclick="bbUpdateField(${idx},'rf_sw_port','${p}',true); bbUpdateField(${idx},'subdev_cmd',':sDev.SetSwitch,\\"${p}\\"')">Path ${p}</button>
+                    <button type="button" class="bb-hmi-btn mono ${swPort === p ? 'active' : ''}" onclick="bbUpdateField(${idx},'rf_sw_port','${p}',true); bbUpdateField(${idx},'subdev_cmd',':sDev.setSwitch,\\"1\\",\\"${p}\\"')">Port ${p}</button>
                   `).join('')}
                 </div>
               </div>
-              <label style="font-weight:700;">測項標題 (Title)
-                <input value="${_esc(c.title_name || `${selectedName} Switch Path ${swPort}`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-              </label>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                <label style="font-weight:700;">測項標題 (Title)
+                  <input value="${_esc(c.title_name || `${selectedName} Port ${swPort}`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                ${isOsp ? `
+                  <label style="font-weight:700;">中心頻率 MHz (:Dev.Power)
+                    <input value="${_esc(c.osp_freq || '2441')}" oninput="bbUpdateField(${idx},'osp_freq',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                ` : ''}
+              </div>
             `;
           } else if (hmiKind === 'scope') {
             const scCh = String(c.scope_ch || 'CH1');
@@ -7604,7 +7905,7 @@
               ` : ''}
 
               <div class="bb-inst-hmi-col">
-                ${showHmi ? hmiHtml : traditionalHtml}
+                ${showHmi ? _wrapInstHmiWithVerifiedWizard(idx, c, selectedName, hmiKind, hmiHtml) : traditionalHtml}
               </div>
             </div>
           </div>
