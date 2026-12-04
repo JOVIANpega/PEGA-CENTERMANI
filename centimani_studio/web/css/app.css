@@ -109,7 +109,7 @@
     min-width: 0;
   }
   .brand-title {
-    font-size: clamp(16px, 1.12rem, 22px);
+    font-size: clamp(16px, 1.25rem, 30px);
     font-weight: 700;
     color: #FFFFFF;
     white-space: nowrap;
@@ -2734,14 +2734,14 @@ button:not(:disabled):hover {
   flex-direction: column;
   align-items: flex-start;
   gap: 5px;
-  max-width: 330px;
-  min-width: 190px;
+  max-width: calc(340px * var(--app-scale, 1));
+  min-width: calc(195px * var(--app-scale, 1));
   background: #FFFBEB;
   color: #0F172A;
   border: 2px solid #78350F;
   border-radius: 12px;
   padding: 9px 13px;
-  font-size: calc(var(--app-font-size, 15px) * 0.90);
+  font-size: calc(var(--app-font-size, 15px) * 0.95);
   line-height: 1.45;
   box-shadow: 0 4px 0 #D97706, 0 10px 24px rgba(120, 53, 15, 0.18);
   pointer-events: none;

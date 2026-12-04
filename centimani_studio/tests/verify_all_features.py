@@ -5613,6 +5613,19 @@ def run_all_verifications():
                           "v0.8.168 Phase 97 不憑空產生未安裝 POWERSWITCH/UARTF/UART 且唯一字體控制開關(預設16px)檢查通過",
                           f"p97_sends={p97_sends_168_clean}, insts={insts_168_clean}")
 
+                    # [v0.8.169] 頂部標題上限放寬 + 提示泡泡寬字等比縮放 + 匯出頁按鈕/選單自適應高度與卡片徽章放大檢查
+                    css_169 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "css", "app.css"), "r", encoding="utf-8").read()
+                    idx_169 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "index.html"), "r", encoding="utf-8").read()
+                    cb_169 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
+                    check("clamp(16px, 1.25rem, 30px)" in css_169
+                          and "max-width: calc(340px * var(--app-scale, 1));" in css_169
+                          and "calc(var(--app-font-size, 15px) * 0.95);" in css_169
+                          and 'id="topBtnQaCheatsheet"' in idx_169 and "font-size:0.90rem" in idx_169
+                          and "min-height:calc(42px * var(--app-scale, 1));" in cb_169
+                          and "min-height:calc(34px * var(--app-scale, 1));" in cb_169
+                          and "width:calc(124px * var(--app-scale, 1));" in cb_169,
+                          "v0.8.169 主標題 clamp 上限放寬、提示泡泡與匯出頁按鍵/選單/卡片徽章等比縮放檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

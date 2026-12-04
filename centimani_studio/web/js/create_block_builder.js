@@ -905,21 +905,21 @@
         .bb-qa-title-num { display:inline-flex; align-items:center; justify-content:center; min-width:42px; height:40px; padding:0 10px; border-radius:8px; background:#DBEAFE; border:1.5px solid #93C5FD; color:#1E40AF; font-family:Consolas, monospace; font-size:1.05rem; font-weight:900; flex-shrink:0; }
         /* 總覽確認與產出 Excel 頁排版元件 */
         .bb-exp-flow-wrap { display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; }
-        .bb-exp-card { width:calc(114px * var(--app-scale, 1)); min-width:calc(104px * var(--app-scale, 1)); background:#F8FAFC; border:1.5px solid #CBD5E1; border-top:4px solid #64748B; border-radius:8px; padding:7px 8px; display:flex; flex-direction:column; justify-content:space-between; gap:5px; cursor:pointer; transition:all 0.13s ease; box-sizing:border-box; }
+        .bb-exp-card { width:calc(124px * var(--app-scale, 1)); min-width:calc(114px * var(--app-scale, 1)); background:#F8FAFC; border:1.5px solid #CBD5E1; border-top:4px solid #64748B; border-radius:8px; padding:9px 10px; display:flex; flex-direction:column; justify-content:space-between; gap:6px; cursor:pointer; transition:all 0.13s ease; box-sizing:border-box; }
         .bb-exp-card:hover { background:#E0F2FE !important; border-color:#38BDF8 !important; transform:translateY(-2px); box-shadow:0 4px 10px rgba(14,165,233,0.18); }
         .bb-exp-card.is-pend { border-color:#F59E0B; border-top:4px solid #D97706; background:#FFFBEB; }
         .bb-exp-grp { background:#FFFDF7; border:1.5px solid #F59E0B; border-radius:9px; padding:8px 10px; display:flex; flex-direction:column; gap:7px; max-width:100%; }
-        .bb-exp-subcard { min-width:calc(116px * var(--app-scale, 1)); max-width:calc(148px * var(--app-scale, 1)); background:#FFFFFF; border:1.5px solid #F472B6; border-left:4px solid #DB2777; border-radius:7px; padding:6px 8px; display:flex; flex-direction:column; gap:3px; cursor:pointer; transition:all 0.13s ease; box-sizing:border-box; }
+        .bb-exp-subcard { min-width:calc(124px * var(--app-scale, 1)); max-width:calc(162px * var(--app-scale, 1)); background:#FFFFFF; border:1.5px solid #F472B6; border-left:4px solid #DB2777; border-radius:7px; padding:7px 9px; display:flex; flex-direction:column; gap:4px; cursor:pointer; transition:all 0.13s ease; box-sizing:border-box; }
         .bb-exp-subcard:hover { background:#E0F2FE !important; border-color:#38BDF8 !important; transform:translateY(-1px); }
         .bb-exp-step2-grid { display:grid; grid-template-columns:1fr 1.25fr; gap:14px; }
         @media (max-width: 960px) { .bb-exp-step2-grid { grid-template-columns:1fr; } }
         .bb-exp-inner-panel { background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:12px 14px; display:flex; flex-direction:column; gap:10px; }
-        .bb-exp-toggle-pill { display:flex; align-items:center; gap:7px; min-height:38px; padding:5px 11px; border-radius:7px; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#334155; font-size:0.90rem; font-weight:800; cursor:pointer; transition:all 0.13s ease; box-sizing:border-box; }
+        .bb-exp-toggle-pill { display:flex; align-items:center; gap:7px; min-height:calc(38px * var(--app-scale, 1)); padding:6px 12px; border-radius:7px; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#334155; font-size:0.94rem; font-weight:800; cursor:pointer; transition:all 0.13s ease; box-sizing:border-box; }
         .bb-exp-toggle-pill:hover { background:#E0F2FE !important; border-color:#38BDF8 !important; }
         .bb-exp-toggle-pill.is-green { background:#F0FDF4; border-color:#4ADE80; color:#166534; }
         .bb-exp-toggle-pill.is-amber { background:#FFFBEB; border-color:#F59E0B; color:#92400E; }
         .bb-exp-action-bar { background:#F8FAFC; border:1.5px solid #CBD5E1; border-radius:10px; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
-        .bb-exp-cta { height:42px; padding:0 22px; border-radius:8px; background:linear-gradient(135deg, #16A34A, #15803D); border:1.5px solid #166534; color:#FFFFFF; font-size:0.98rem; font-weight:900; cursor:pointer; white-space:nowrap; box-shadow:0 3px 10px rgba(22,163,74,0.24); transition:all 0.13s ease; display:inline-flex; align-items:center; gap:7px; }
+        .bb-exp-cta { min-height:calc(42px * var(--app-scale, 1)); padding:8px 22px; border-radius:8px; background:linear-gradient(135deg, #16A34A, #15803D); border:1.5px solid #166534; color:#FFFFFF; font-size:1rem; font-weight:900; cursor:pointer; white-space:nowrap; box-shadow:0 3px 10px rgba(22,163,74,0.24); transition:all 0.13s ease; display:inline-flex; align-items:center; gap:7px; }
         .bb-exp-cta:hover { background:linear-gradient(135deg, #15803D, #166534); transform:translateY(-1px); box-shadow:0 5px 14px rgba(22,163,74,0.32); }
         .bb-substep-bar { background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:8px; padding:8px 11px; margin-bottom:12px; display:flex; flex-direction:column; gap:7px; }
         .bb-substep-pill { cursor:pointer; display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:8px; border:1.5px solid #CBD5E1; background:#FFFFFF; color:#1E293B; font-size:0.94rem; font-weight:800; transition:all 0.12s ease; }
@@ -1018,7 +1018,7 @@
     return `
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <span class="app-comic-badge">★ 說明泡泡</span>
-        <span style="font-weight:800; font-size:0.93rem; color:#78350F;">游標移到上方／左側卡片即顯示用途與範例（0 遮擋）</span>
+        <span style="font-weight:800; font-size:0.95rem; color:#78350F;">游標移到上方／左側卡片即顯示用途與範例（0 遮擋）</span>
       </div>
     `;
   }
@@ -1040,12 +1040,12 @@
       <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
         <span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <span class="app-comic-badge">★ 說明泡泡</span>
-          <span style="font-weight:900; font-size:0.96rem; color:${meta.exclusivePage ? '#991B1B' : '#78350F'};">${_esc(meta.icon || '')} ${_esc(meta.popTitle || meta.name)}</span>
+          <span style="font-weight:900; font-size:0.98rem; color:${meta.exclusivePage ? '#991B1B' : '#78350F'};">${_esc(meta.icon || '')} ${_esc(meta.popTitle || meta.name)}</span>
         </span>
-        <span style="font-size:0.84rem; font-weight:800; color:#92400E; background:#FEF3C7; border:1px solid #F59E0B; border-radius:999px; padding:1px 8px;">${meta.tier === 'advanced' ? '🔮 進階專用' : '🧱 常用積木'}</span>
+        <span style="font-size:0.88rem; font-weight:800; color:#92400E; background:#FEF3C7; border:1px solid #F59E0B; border-radius:999px; padding:1px 8px;">${meta.tier === 'advanced' ? '🔮 進階專用' : '🧱 常用積木'}</span>
       </div>
-      <div style="font-size:0.9rem; color:#0F172A; font-weight:700; line-height:1.45;">${_esc(meta.popDesc || '')}</div>
-      ${meta.popExample ? `<div class="mono" style="background:#FFFFFF; border:1.5px solid #F59E0B; color:#78350F; padding:4px 9px; border-radius:6px; font-size:0.88rem; font-weight:800;">${_esc(meta.popExample)}</div>` : ''}
+      <div style="font-size:0.94rem; color:#0F172A; font-weight:700; line-height:1.45;">${_esc(meta.popDesc || '')}</div>
+      ${meta.popExample ? `<div class="mono" style="background:#FFFFFF; border:1.5px solid #F59E0B; color:#78350F; padding:4px 9px; border-radius:6px; font-size:0.92rem; font-weight:800;">${_esc(meta.popExample)}</div>` : ''}
     `;
     bar.classList.remove('is-comic-pop');
     void bar.offsetWidth;
@@ -4985,23 +4985,23 @@
         const isRed = !!meta.exclusivePage;
         const det = _getExportCardDetail(item);
         const topColor = item.configured ? (isRed ? '#DC2626' : (meta.border || '#2563EB')) : '#D97706';
-        const badgeRight = isFixed ? '<span style="background:#E2E8F0; color:#334155; padding:1px 5px; border-radius:4px; font-size:0.78rem;">固定</span>'
+        const badgeRight = isFixed ? '<span style="background:#E2E8F0; color:#334155; padding:1px 6px; border-radius:4px; font-size:0.86rem;">固定</span>'
           : ((item.kind === 'sfis_route' && ic.use_phase0 !== false) || ic.phase_role === '0'
-              ? '<span style="background:#E0E7FF; color:#3730A3; padding:1px 5px; border-radius:4px; font-size:0.78rem;">P0</span>'
-              : (item.kind === 'teardown' ? '<span style="background:#FFE4E6; color:#9F1239; padding:1px 5px; border-radius:4px; font-size:0.78rem;">P97</span>'
-                : (!item.configured ? '<span style="background:#FEF3C7; color:#B45309; padding:1px 5px; border-radius:4px; font-size:0.78rem;">待補</span>' : '')));
+              ? '<span style="background:#E0E7FF; color:#3730A3; padding:1px 6px; border-radius:4px; font-size:0.86rem;">P0</span>'
+              : (item.kind === 'teardown' ? '<span style="background:#FFE4E6; color:#9F1239; padding:1px 6px; border-radius:4px; font-size:0.86rem;">P97</span>'
+                : (!item.configured ? '<span style="background:#FEF3C7; color:#B45309; padding:1px 6px; border-radius:4px; font-size:0.86rem;">待補</span>' : '')));
         pieces.push(`
           <div class="bb-exp-card ${!item.configured && !isFixed ? 'is-pend' : ''}" style="border-top-color:${topColor};" onclick="bbJumpQa(${idx})" title="${_esc(_summarizeBlock(item) + '（點擊跳回編輯）')}">
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.80rem; font-weight:800; color:#475569;">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.88rem; font-weight:800; color:#475569;">
               <span class="mono">#${idx + 1}</span>
               ${badgeRight}
             </div>
             <div style="text-align:center;">
-              <div style="font-size:1.30rem; line-height:1.1;">${meta.icon || '🧩'}</div>
-              <div style="font-size:0.90rem; font-weight:900; color:#0F172A; margin-top:2px;">${_esc(_blockLabelText(meta) || item.kind)}</div>
-              <div class="mono" style="font-size:0.78rem; color:#475569; font-weight:700; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(det.sub)}</div>
+              <div style="font-size:1.35rem; line-height:1.1;">${meta.icon || '🧩'}</div>
+              <div style="font-size:0.96rem; font-weight:900; color:#0F172A; margin-top:2px;">${_esc(_blockLabelText(meta) || item.kind)}</div>
+              <div class="mono" style="font-size:0.86rem; color:#475569; font-weight:700; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(det.sub)}</div>
             </div>
-            <div style="text-align:center; font-size:0.80rem; font-weight:800; color:${item.configured || isFixed ? '#15803D' : '#B45309'}; border-top:1px dashed #E2E8F0; padding-top:3px;">
+            <div style="text-align:center; font-size:0.88rem; font-weight:800; color:${item.configured || isFixed ? '#15803D' : '#B45309'}; border-top:1px dashed #E2E8F0; padding-top:4px;">
               ${item.configured ? '✓ 已設' : (isFixed ? '✓ 已設' : '⚠ 點擊補充')}
             </div>
           </div>
@@ -10168,49 +10168,49 @@
       <div class="bb-exp-inner-panel">
         <div style="font-size:0.96rem; font-weight:900; color:#1E293B; border-bottom:1px solid #E2E8F0; padding-bottom:6px;">⚙️ 重點 INI 快速調整（Global.ini / System.ini）</div>
         <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
-          <label style="display:flex; flex-direction:column; gap:4px; font-size:0.86rem; font-weight:800; color:#334155;">
+          <label style="display:flex; flex-direction:column; gap:4px; font-size:0.92rem; font-weight:800; color:#334155;">
             <span>DebugMode</span>
-            <select onchange="bbExportSetIniParam('debug_mode', this.value)" style="height:34px; padding:0 8px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF; font-weight:700; font-size:0.90rem;">
+            <select onchange="bbExportSetIniParam('debug_mode', this.value)" style="min-height:calc(34px * var(--app-scale, 1)); padding:4px 8px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF; font-weight:700; font-size:0.94rem;">
               <option value="1" ${dbgVal === '1' ? 'selected' : ''}>1 (工程調試)</option>
               <option value="0" ${dbgVal === '0' ? 'selected' : ''}>0 (產線量產)</option>
             </select>
           </label>
-          <label style="display:flex; flex-direction:column; gap:4px; font-size:0.86rem; font-weight:800; color:#334155;">
+          <label style="display:flex; flex-direction:column; gap:4px; font-size:0.92rem; font-weight:800; color:#334155;">
             <span>SFIS_Enable</span>
-            <select onchange="bbExportSetIniParam('sfis_enable', this.value)" style="height:34px; padding:0 8px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF; font-weight:700; font-size:0.90rem;">
+            <select onchange="bbExportSetIniParam('sfis_enable', this.value)" style="min-height:calc(34px * var(--app-scale, 1)); padding:4px 8px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF; font-weight:700; font-size:0.94rem;">
               <option value="0" ${sfEnableVal === '0' ? 'selected' : ''}>0 (離線免連)</option>
               <option value="1" ${sfEnableVal === '1' ? 'selected' : ''}>1 (產線連線)</option>
             </select>
           </label>
           ${uartBlk ? `
-            <label style="display:flex; flex-direction:column; gap:4px; font-size:0.86rem; font-weight:800; color:#334155;">
+            <label style="display:flex; flex-direction:column; gap:4px; font-size:0.92rem; font-weight:800; color:#334155;">
               <span class="mono">DUT_UR1</span>
-              <input value="${_esc((uartBlk.config && uartBlk.config.port) || 'COM4')}" oninput="bbExportSetIniParam('DUT_UR1', this.value)" class="mono" style="width:86px; height:34px; padding:0 8px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF; font-weight:800; box-sizing:border-box;">
+              <input value="${_esc((uartBlk.config && uartBlk.config.port) || 'COM4')}" oninput="bbExportSetIniParam('DUT_UR1', this.value)" class="mono" style="width:calc(96px * var(--app-scale, 1)); min-height:calc(34px * var(--app-scale, 1)); padding:4px 8px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF; font-weight:800; box-sizing:border-box;">
             </label>
           ` : ''}
           ${daqBlk ? `
-            <label style="display:flex; flex-direction:column; gap:4px; font-size:0.86rem; font-weight:800; color:#334155;">
+            <label style="display:flex; flex-direction:column; gap:4px; font-size:0.92rem; font-weight:800; color:#334155;">
               <span class="mono">DAQ_1</span>
-              <input value="${_esc((daqBlk.config && daqBlk.config.dev_id) || 'Dev1')}" oninput="bbExportSetIniParam('DAQ_1', this.value)" class="mono" style="width:84px; height:34px; padding:0 8px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF; font-weight:800; box-sizing:border-box;">
+              <input value="${_esc((daqBlk.config && daqBlk.config.dev_id) || 'Dev1')}" oninput="bbExportSetIniParam('DAQ_1', this.value)" class="mono" style="width:calc(94px * var(--app-scale, 1)); min-height:calc(34px * var(--app-scale, 1)); padding:4px 8px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF; font-weight:800; box-sizing:border-box;">
             </label>
           ` : ''}
           ${fxBlk ? `
-            <label style="display:flex; flex-direction:column; gap:4px; font-size:0.86rem; font-weight:800; color:#334155;">
+            <label style="display:flex; flex-direction:column; gap:4px; font-size:0.92rem; font-weight:800; color:#334155;">
               <span class="mono">PCUART_fixture_1</span>
-              <input value="${_esc((fxBlk.config && fxBlk.config.com_port) || 'COM8')}" oninput="bbExportSetIniParam('PCUART_fixture_1', this.value)" class="mono" style="width:88px; height:34px; padding:0 8px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF; font-weight:800; box-sizing:border-box;">
+              <input value="${_esc((fxBlk.config && fxBlk.config.com_port) || 'COM8')}" oninput="bbExportSetIniParam('PCUART_fixture_1', this.value)" class="mono" style="width:calc(98px * var(--app-scale, 1)); min-height:calc(34px * var(--app-scale, 1)); padding:4px 8px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF; font-weight:800; box-sizing:border-box;">
             </label>
           ` : ''}
           ${netBlk ? `
-            <label style="display:flex; flex-direction:column; gap:4px; font-size:0.86rem; font-weight:800; color:#334155;">
+            <label style="display:flex; flex-direction:column; gap:4px; font-size:0.92rem; font-weight:800; color:#334155;">
               <span class="mono">DUTIP_1</span>
-              <input value="${_esc((netBlk.config && netBlk.config.dut_ip) || '192.168.11.143')}" oninput="bbExportSetIniParam('DUTIP_1', this.value)" class="mono" style="width:130px; height:34px; padding:0 8px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF; font-weight:800; box-sizing:border-box;">
+              <input value="${_esc((netBlk.config && netBlk.config.dut_ip) || '192.168.11.143')}" oninput="bbExportSetIniParam('DUTIP_1', this.value)" class="mono" style="width:calc(142px * var(--app-scale, 1)); min-height:calc(34px * var(--app-scale, 1)); padding:4px 8px; border:1.5px solid #94A3B8; border-radius:6px; background:#FFFFFF; font-weight:800; box-sizing:border-box;">
             </label>
           ` : ''}
         </div>
         ${scriptVars.length ? `
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding-top:4px; border-top:1px dashed #E2E8F0;">
-            <span style="font-size:0.84rem; font-weight:800; color:#475569;">[Scripts] 門檻變數：</span>
-            ${scriptVars.map(sv => `<span class="mono" style="background:#EFF6FF; border:1px solid #BFDBFE; color:#1E40AF; border-radius:5px; padding:2px 7px; font-size:0.84rem; font-weight:800;">${_esc(sv)}</span>`).join('')}
+            <span style="font-size:0.88rem; font-weight:800; color:#475569;">[Scripts] 門檻變數：</span>
+            ${scriptVars.map(sv => `<span class="mono" style="background:#EFF6FF; border:1px solid #BFDBFE; color:#1E40AF; border-radius:5px; padding:2px 7px; font-size:0.88rem; font-weight:800;">${_esc(sv)}</span>`).join('')}
           </div>
         ` : ''}
       </div>
@@ -10256,26 +10256,26 @@
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span style="background:#DCFCE7; border:1px solid #86EFAC; color:#166534; padding:4px 10px; border-radius:999px; font-size:0.86rem; font-weight:800;">✓ 已完成 ${doneCnt} 步</span>
-            ${pendCnt > 0 ? `<span style="background:#FEF3C7; border:1px solid #F59E0B; color:#92400E; padding:4px 10px; border-radius:999px; font-size:0.86rem; font-weight:800;">⚠ 待確認 ${pendCnt} 步</span>` : ''}
-            <button type="button" class="btn" style="padding:5px 13px; font-size:0.92rem; font-weight:800;" onclick="bbGoView('stack')">◀ 回積木拖曳編排</button>
+            <span style="background:#DCFCE7; border:1px solid #86EFAC; color:#166534; padding:4px 10px; border-radius:999px; font-size:0.90rem; font-weight:800;">✓ 已完成 ${doneCnt} 步</span>
+            ${pendCnt > 0 ? `<span style="background:#FEF3C7; border:1px solid #F59E0B; color:#92400E; padding:4px 10px; border-radius:999px; font-size:0.90rem; font-weight:800;">⚠ 待確認 ${pendCnt} 步</span>` : ''}
+            <button type="button" class="btn" style="padding:5px 13px; font-size:0.94rem; font-weight:800;" onclick="bbGoView('stack')">◀ 回積木拖曳編排</button>
           </div>
         </div>
 
         <div class="bb-step-stack">
           ${_bbStepBox('STEP 1', '測試流程與積木摘要確認（依實際執行順序）', `
             ${_renderSnakeCardsHtml(true)}
-            <div style="margin-top:8px; padding-top:9px; border-top:1px dashed #CBD5E1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; font-size:0.88rem; color:#334155;">
+            <div style="margin-top:8px; padding-top:9px; border-top:1px dashed #CBD5E1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; font-size:0.92rem; color:#334155;">
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <b>已收集變數：</b>
                 ${collectedVars.length
-                  ? collectedVars.map(v => `<span class="mono" style="background:#EFF6FF; border:1px solid #BFDBFE; color:#1E40AF; padding:2px 8px; border-radius:5px; font-weight:800; font-size:0.84rem;">$${_esc(v.name)}</span>`).join('')
+                  ? collectedVars.map(v => `<span class="mono" style="background:#EFF6FF; border:1px solid #BFDBFE; color:#1E40AF; padding:2px 8px; border-radius:5px; font-weight:800; font-size:0.88rem;">$${_esc(v.name)}</span>`).join('')
                   : '<span style="color:#64748B;">（無動態變數擷取）</span>'}
               </div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <b>硬體通訊介面：</b>
                 ${hwChips.length
-                  ? [...new Set(hwChips)].map(h => `<span class="mono" style="background:#F1F5F9; border:1px solid #CBD5E1; color:#334155; padding:2px 8px; border-radius:5px; font-weight:800; font-size:0.84rem;">${_esc(h)}</span>`).join('')
+                  ? [...new Set(hwChips)].map(h => `<span class="mono" style="background:#F1F5F9; border:1px solid #CBD5E1; color:#334155; padding:2px 8px; border-radius:5px; font-weight:800; font-size:0.88rem;">${_esc(h)}</span>`).join('')
                   : '<span style="color:#64748B;">僅本機邏輯流程</span>'}
               </div>
             </div>
@@ -10285,10 +10285,10 @@
             <div class="bb-exp-step2-grid">
               ${_renderExportIniQuickEditor()}
               <div class="bb-exp-inner-panel">
-                <div style="font-size:0.96rem; font-weight:900; color:#1E293B; border-bottom:1px solid #E2E8F0; padding-bottom:6px;">🎛️ 啟動行為與檢核選項</div>
+                <div style="font-size:0.98rem; font-weight:900; color:#1E293B; border-bottom:1px solid #E2E8F0; padding-bottom:6px;">🎛️ 啟動行為與檢核選項</div>
                 <div style="display:flex; align-items:center; gap:8px;">
-                  <span style="white-space:nowrap; font-size:0.92rem; font-weight:800; color:#1E293B;">🎯 啟動站別：</span>
-                  <select onchange="BB_STATE.exportOpts.station_name_mode=this.value" style="flex:1; min-width:0; height:34px; padding:0 8px; border:1.5px solid #94A3B8; border-radius:6px; font-weight:700; font-size:0.90rem; background:#FFFFFF;">
+                  <span style="white-space:nowrap; font-size:0.94rem; font-weight:800; color:#1E293B;">🎯 啟動站別：</span>
+                  <select onchange="BB_STATE.exportOpts.station_name_mode=this.value" style="flex:1; min-width:0; min-height:calc(34px * var(--app-scale, 1)); padding:4px 8px; border:1.5px solid #94A3B8; border-radius:6px; font-weight:700; font-size:0.94rem; background:#FFFFFF;">
                     <option value="fixed" ${BB_STATE.exportOpts.station_name_mode !== 'ask' ? 'selected' : ''}>固定單站：開程式直接進入本測試站（寫入 StationName=${_esc(stName)}）</option>
                     <option value="ask" ${BB_STATE.exportOpts.station_name_mode === 'ask' ? 'selected' : ''}>多站切換：開程式先跳站別選單（StationName 留空）</option>
                   </select>
@@ -10319,11 +10319,11 @@
         ` : ''}
 
         <div class="bb-exp-action-bar">
-          <div style="font-size:0.88rem; color:#475569; font-weight:700;">
+          <div style="font-size:0.92rem; color:#475569; font-weight:700;">
             📁 輸出內容：<code class="mono">System\\${_esc(projName)}_TestFlow_${_esc(stName)}.xlsx</code>（16 欄母體）＋ <code class="mono">Global.ini</code> ＋ <code class="mono">System.ini</code>（含 Checksum 簽章，匯出後開啟檔案夾與 Excel）
           </div>
           <div style="display:flex; gap:10px; align-items:center; flex-shrink:0;">
-            <button type="button" class="btn" style="height:42px; padding:0 16px; font-size:0.94rem; font-weight:800; white-space:nowrap;" onclick="bbJumpQa(${Math.max(0, totalPages - 1)}, -1, true)">◀ 回上一個積木</button>
+            <button type="button" class="btn" style="min-height:calc(42px * var(--app-scale, 1)); padding:8px 16px; font-size:0.96rem; font-weight:800; white-space:nowrap;" onclick="bbJumpQa(${Math.max(0, totalPages - 1)}, -1, true)">◀ 回上一個積木</button>
             <button type="button" class="bb-exp-cta" onclick="bbExportExcel(false)">💾 匯出 script files + INI + Checksum</button>
           </div>
         </div>
