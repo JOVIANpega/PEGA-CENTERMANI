@@ -62,10 +62,10 @@
     },
     {
       kind: 'inst',
-      icon: '🧪',
+      icon: '🎛️',
       shortName: '儀器',
       codeTag: 'DEV',
-      name: '🧪 儀器',
+      name: '🎛️ 儀器',
       tier: 'common',
       exclusivePage: true,
       theme: '#FEF2F2',
@@ -76,10 +76,10 @@
     },
     {
       kind: 'multi_sku',
-      icon: '🎯',
+      icon: '🏷️',
       shortName: 'SKU',
       codeTag: 'SKU',
-      name: '🎯 SKU',
+      name: '🏷️ SKU',
       tier: 'common',
       exclusivePage: true,
       theme: '#FEF2F2',
@@ -118,10 +118,10 @@
     },
     {
       kind: 'fixture',
-      icon: '🤖',
+      icon: '🗜️',
       shortName: '治具',
       codeTag: 'FIX',
-      name: '🤖 治具',
+      name: '🗜️ 治具',
       tier: 'common',
       exclusivePage: false,
       theme: '#F8FAFC',
@@ -132,10 +132,10 @@
     },
     {
       kind: 'isn',
-      icon: '🔢',
+      icon: '📊',
       shortName: '條碼',
       codeTag: 'ISN',
-      name: '🔢 條碼',
+      name: '📊 條碼',
       tier: 'common',
       exclusivePage: false,
       theme: '#EFF6FF',
@@ -147,9 +147,9 @@
     {
       kind: 'sfis_rw',
       icon: '🔐',
-      shortName: 'getSFIS',
+      shortName: 'get_SFIS',
       codeTag: 'rSFS',
-      name: '🔐 getSFIS',
+      name: '🔐 get_SFIS',
       tier: 'common',
       exclusivePage: false,
       theme: '#FDF2F8',
@@ -161,9 +161,9 @@
     {
       kind: 'sfis_upload',
       icon: '📤',
-      shortName: 'wSFIS',
+      shortName: 'write_SFIS',
       codeTag: 'wSFS',
-      name: '📤 wSFIS',
+      name: '📤 write_SFIS',
       tier: 'common',
       exclusivePage: false,
       theme: '#FDF2F8',
@@ -202,10 +202,10 @@
     },
     {
       kind: 'dll_call',
-      icon: '🔌',
+      icon: '⚙️',
       shortName: 'DLL',
       codeTag: 'DLL',
-      name: '🔌 DLL',
+      name: '⚙️ DLL',
       tier: 'common',
       exclusivePage: false,
       theme: '#F8FAFC',
@@ -402,11 +402,35 @@
   BUILDER_CATALOG.forEach((b) => { META_BY_KIND[b.kind] = b; });
   // Backward compatibility metadata when loading legacy/imported sequences (already merged into 'inst' in palette)
   const _LEGACY_INST_META = {
-    acoustic_rst: { kind: 'acoustic_rst', icon: '🔊', shortName: '聲學', codeTag: 'RST', name: '🔊 聲學', tier: 'common', exclusivePage: false, theme: '#F0FDFA', border: '#0D9488', popTitle: 'Acoustic TrustSystem 聲學分析 (RST.dll)', popDesc: '透過 RST.dll 驅動 TrustSystem 13.0，支援於「🧪 儀器」分頁直接挑選 RST 設定。' },
-    psu_ps2005: { kind: 'psu_ps2005', icon: '⚡', shortName: '供電', codeTag: 'PSU', name: '⚡ 供電', tier: 'common', exclusivePage: false, theme: '#FFFBEB', border: '#D97706', popTitle: 'PSU 程控電源上電與電流量測 (PS2005)', popDesc: '透過 PSS2005.dll 供電與量測電流，支援於「🧪 儀器」分頁直接挑選 PS2005 設定。' },
-    feasa_led: { kind: 'feasa_led', icon: '💡', shortName: '色光', codeTag: 'LED', name: '💡 色光', tier: 'advanced', exclusivePage: false, theme: '#DDD6FE', border: '#7C3AED', popTitle: 'Feasa LED 光學檢測 (FeasaLED)', popDesc: '支援於「🧪 儀器」分頁直接挑選 FeasaLED 設定。' }
+    acoustic_rst: { kind: 'acoustic_rst', icon: '🔊', shortName: '聲學', codeTag: 'RST', name: '🔊 聲學', tier: 'common', exclusivePage: false, theme: '#F0FDFA', border: '#0D9488', popTitle: 'Acoustic TrustSystem 聲學分析 (RST.dll)', popDesc: '透過 RST.dll 驅動 TrustSystem 13.0，支援於「儀器」分頁直接挑選 RST 設定。' },
+    psu_ps2005: { kind: 'psu_ps2005', icon: '⚡', shortName: '供電', codeTag: 'PSU', name: '⚡ 供電', tier: 'common', exclusivePage: false, theme: '#FFFBEB', border: '#D97706', popTitle: 'PSU 程控電源上電與電流量測 (PS2005)', popDesc: '透過 PSS2005.dll 供電與量測電流，支援於「儀器」分頁直接挑選 PS2005 設定。' },
+    feasa_led: { kind: 'feasa_led', icon: '💡', shortName: '色光', codeTag: 'LED', name: '💡 色光', tier: 'advanced', exclusivePage: false, theme: '#DDD6FE', border: '#7C3AED', popTitle: 'Feasa LED 光學檢測 (FeasaLED)', popDesc: '支援於「儀器」分頁直接挑選 FeasaLED 設定。' }
   };
   Object.keys(_LEGACY_INST_META).forEach((k) => { if (!META_BY_KIND[k]) META_BY_KIND[k] = _LEGACY_INST_META[k]; });
+
+  function _bbBlockIconHtml(meta, sizePx, isInline) {
+    const k = String((meta && meta.kind) || '');
+    const sz = Number(sizePx) || 28;
+    const hPx = Math.round(sz * 0.78);
+    const va = isInline ? 'vertical-align:-3px;' : 'vertical-align:middle;';
+    const wrap = (inner) => `<svg viewBox="0 0 36 28" width="${sz}" height="${hPx}" aria-hidden="true" style="display:inline-block;${va}flex-shrink:0;">${inner}</svg>`;
+    if (k === 'isn') {
+      return wrap('<rect x="1" y="1" width="34" height="26" rx="4" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8"/><g fill="#0F172A"><rect x="4.5" y="5" width="2.2" height="17"/><rect x="8" y="5" width="1.2" height="17"/><rect x="10.5" y="5" width="3.2" height="17"/><rect x="15" y="5" width="1.3" height="17"/><rect x="17.8" y="5" width="2" height="17"/><rect x="21.2" y="5" width="3" height="17"/><rect x="25.8" y="5" width="1.2" height="17"/><rect x="28.3" y="5" width="2.6" height="17"/></g><line x1="2.8" y1="13.5" x2="33.2" y2="13.5" stroke="#EF4444" stroke-width="1.8" stroke-linecap="round"/>');
+    }
+    if (k === 'inst') {
+      return wrap('<rect x="1.5" y="2" width="33" height="24" rx="4" fill="#334155" stroke="#0F172A" stroke-width="1.6"/><rect x="4" y="4.8" width="19" height="14" rx="2" fill="#042F2E" stroke="#14B8A6" stroke-width="1.2"/><polyline points="5.5,12 9,12 11,7 14,17 16.5,9 18.5,12 21.5,12" fill="none" stroke="#2DD4BF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28.5" cy="9" r="3" fill="#CBD5E1" stroke="#0F172A" stroke-width="1.1"/><line x1="28.5" y1="9" x2="30.2" y2="7.3" stroke="#0F172A" stroke-width="1.2" stroke-linecap="round"/><circle cx="26.5" cy="17" r="2" fill="#EF4444"/><circle cx="31" cy="17" r="2" fill="#0F172A" stroke="#94A3B8" stroke-width="0.9"/><rect x="5" y="21" width="6" height="2.2" rx="1" fill="#38BDF8"/><rect x="13" y="21" width="6" height="2.2" rx="1" fill="#FBBF24"/>');
+    }
+    if (k === 'multi_sku') {
+      return wrap('<rect x="2.5" y="3" width="15" height="9.5" rx="2.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.5"/><text x="10" y="10" text-anchor="middle" font-size="6.4" font-weight="900" font-family="Consolas,monospace" fill="#1E3A8A">SKU</text><path d="M17.5 8 H22.5 V6 H26 M22.5 8 V20 H26" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="24.5" y="2.5" width="9.5" height="7" rx="2" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.4"/><circle cx="29.2" cy="6" r="1.5" fill="#16A34A"/><rect x="24.5" y="16.5" width="9.5" height="7" rx="2" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.4"/><rect x="26.8" y="19" width="4.8" height="2" rx="0.8" fill="#DC2626"/><rect x="2.5" y="16" width="15" height="9" rx="2.5" fill="#FEF3C7" stroke="#D97706" stroke-width="1.4"/><line x1="5.5" y1="20.5" x2="14.5" y2="20.5" stroke="#B45309" stroke-width="1.6" stroke-linecap="round"/>');
+    }
+    if (k === 'fixture') {
+      return wrap('<rect x="13" y="2" width="10" height="5" rx="1.5" fill="#64748B" stroke="#334155" stroke-width="1.3"/><rect x="16.5" y="7" width="3" height="5" fill="#94A3B8"/><rect x="7" y="12" width="22" height="3.5" rx="1.2" fill="#475569"/><line x1="9" y1="7.5" x2="9" y2="20" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/><line x1="27" y1="7.5" x2="27" y2="20" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/><rect x="11" y="17.2" width="14" height="3" rx="1" fill="#22C55E" stroke="#15803D" stroke-width="1"/><rect x="4" y="20.5" width="28" height="5.5" rx="2" fill="#334155" stroke="#0F172A" stroke-width="1.3"/>');
+    }
+    if (k === 'dll_call') {
+      return wrap('<rect x="2.5" y="5" width="21" height="19" rx="3.5" fill="#1E293B" stroke="#334155" stroke-width="1.5"/><text x="13" y="17.2" text-anchor="middle" font-size="8.2" font-weight="900" font-family="Consolas,monospace" fill="#38BDF8">DLL</text><circle cx="26.5" cy="10" r="6" fill="#F59E0B" stroke="#78350F" stroke-width="1.4"/><circle cx="26.5" cy="10" r="2.2" fill="#FFFBEB"/><path d="M26.5 2.5V4.5 M26.5 15.5V17.5 M19 10H21 M32 10H34 M21.2 4.7L22.6 6.1 M30.4 13.9L31.8 15.3 M31.8 4.7L30.4 6.1 M22.6 13.9L21.2 15.3" stroke="#78350F" stroke-width="1.7" stroke-linecap="round"/>');
+    }
+    return _esc((meta && meta.icon) || '🧩');
+  }
 
   function _blockLabelText(meta) {
     if (!meta) return '';
@@ -1040,7 +1064,7 @@
       <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
         <span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <span class="app-comic-badge">★ 說明泡泡</span>
-          <span style="font-weight:900; font-size:0.98rem; color:${meta.exclusivePage ? '#991B1B' : '#78350F'};">${_esc(meta.icon || '')} ${_esc(meta.popTitle || meta.name)}</span>
+          <span style="display:inline-flex; align-items:center; gap:6px; font-weight:900; font-size:0.98rem; color:${meta.exclusivePage ? '#991B1B' : '#78350F'};">${_bbBlockIconHtml(meta, 20, true)} ${_esc(meta.popTitle || meta.name)}</span>
         </span>
         <span style="font-size:0.88rem; font-weight:800; color:#92400E; background:#FEF3C7; border:1px solid #F59E0B; border-radius:999px; padding:1px 8px;">${meta.tier === 'advanced' ? '🔮 進階專用' : '🧱 常用積木'}</span>
       </div>
@@ -1864,7 +1888,7 @@
     if (ch.kind === 'comm_cmd') {
       txt = String(cfg.command || cfg.title || '指令').trim();
     } else if (ch.kind === 'sfis_rw') {
-      txt = String(cfg.field_name || cfg.table_name || cfg.var_name || 'getSFIS').trim();
+      txt = String(cfg.field_name || cfg.table_name || cfg.var_name || 'get_SFIS').trim();
     } else if (ch.kind === 'delay') {
       txt = `${cfg.ms || '2000'}ms`;
     } else if (ch.kind === 'inst') {
@@ -3903,6 +3927,11 @@
         const valS = String(c.validation || '').trim();
         out.push({ titleBase: ttl, defRm: '0', defRt: '', send: sendCmd, reply: replyS, ref: refS, val: valS, em: String(c.exec_mode || '1'), tid: String(c.test_id || (valS.includes('%SELF') ? 'IPIO01C' : 'B7PL025')) });
       }
+    } else if (it.kind === 'set_val') {
+      const vn = String(c.var_name || 'gTag').trim().replace(/[^A-Za-z0-9_]/g, '') || 'gTag';
+      const ve = String(c.value_expr != null && c.value_expr !== '' ? c.value_expr : '*(ISN)').trim();
+      const ttl = String(c.title || `Set ${vn}`).trim();
+      out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:SetVal,"$${vn}","${ve}"`, reply: '0', ref: '', val: '', em: String(c.exec_mode || '0'), tid: String(c.test_id || 'OTFX054') });
     } else if (it.kind === 'teardown') {
       const flat = (typeof BB_STATE !== 'undefined' && Array.isArray(BB_STATE.stack)) ? _flattenNavList(BB_STATE.stack).map(e => e.item) : [];
       const hasPwr = !!c.include_powerswitch_off || flat.some(b => {
@@ -3958,7 +3987,7 @@
     if (!entry || !entry.item) return '';
     const item = entry.item;
     const parentGrp = entry.parentGroup;
-    const showPreview = (item.kind === 'isn' || item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || item.kind === 'var_check' || item.kind === 'inst' || item.kind === 'dll_call' || item.kind === 'teardown' || (item.kind === 'fixture' && item.config && item.config.fixture_type !== 'none') || !!parentGrp);
+    const showPreview = (item.kind === 'isn' || item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || item.kind === 'var_check' || item.kind === 'set_val' || item.kind === 'inst' || item.kind === 'dll_call' || item.kind === 'teardown' || (item.kind === 'fixture' && item.config && item.config.fixture_type !== 'none') || !!parentGrp);
     if (!showPreview) return '';
 
     const rows = [];
@@ -4248,6 +4277,54 @@
     it.configured = true;
     BB_STATE.livePreviewOpen = true;
     bbRender();
+  };
+
+  window.bbApplySetValPreset = function (idx, presetKey) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    if (presetKey === 'concat_uuid') {
+      Object.assign(it.config, { var_name: 'gUUID', value_expr: '*(subUID)*(gSSN)', title: 'Combine UUID & SSN' });
+    } else if (presetKey === 'prefix_mac') {
+      Object.assign(it.config, { var_name: 'gSSN', value_expr: 'f1*(subMAC)', title: 'Add Prefix to MAC' });
+    } else if (presetKey === 'ini_load') {
+      Object.assign(it.config, { var_name: 'Fixauto', value_expr: '*$(FixAuto)', title: 'Load INI Variable' });
+    } else if (presetKey === 'flag_init') {
+      Object.assign(it.config, { var_name: 'FixIn', value_expr: 'IN', title: 'Init Station Flag' });
+    }
+    it.configured = true;
+    BB_STATE.livePreviewOpen = true;
+    bbRender();
+  };
+
+  window.bbSetValLiveInput = function (idx, field, val) {
+    bbUpdateField(idx, field, val, false);
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    const c = it.config || {};
+    const vn = String(c.var_name || 'gTag').trim().replace(/[^A-Za-z0-9_]/g, '') || 'gTag';
+    const ve = String(c.value_expr != null && c.value_expr !== '' ? c.value_expr : '*(ISN)').trim();
+    const el = document.getElementById(`bbSetValLiveExpr_${idx}`);
+    if (el) el.textContent = `:SetVal,"$${vn}","${ve}"`;
+  };
+
+  window.bbInsertSetValToken = function (idx, tokenStr) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const inp = document.getElementById(`bbSetValExpr_${idx}`);
+    let nextVal = String(it.config.value_expr != null ? it.config.value_expr : '');
+    if (inp && typeof inp.selectionStart === 'number') {
+      const st = inp.selectionStart;
+      const en = inp.selectionEnd != null ? inp.selectionEnd : st;
+      nextVal = nextVal.slice(0, st) + tokenStr + nextVal.slice(en);
+      inp.value = nextVal;
+      inp.focus();
+      try { inp.setSelectionRange(st + tokenStr.length, st + tokenStr.length); } catch (e) {}
+    } else {
+      nextVal = nextVal + tokenStr;
+    }
+    window.bbSetValLiveInput(idx, 'value_expr', nextVal);
   };
 
   window.bbDllApplyExample = function (idx, presetKey) {
@@ -5422,7 +5499,7 @@
               ${badgeRight}
             </div>
             <div style="text-align:center;">
-              <div style="font-size:1.35rem; line-height:1.1;">${meta.icon || '🧩'}</div>
+              <div style="font-size:1.35rem; line-height:1.1; min-height:24px; display:flex; align-items:center; justify-content:center;">${_bbBlockIconHtml(meta, 28, false)}</div>
               <div style="font-size:0.96rem; font-weight:900; color:#0F172A; margin-top:2px;">${_esc(_blockLabelText(meta) || item.kind)}</div>
               <div class="mono" style="font-size:0.86rem; color:#475569; font-weight:700; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(det.sub)}</div>
             </div>
@@ -5446,7 +5523,7 @@
       const ic = item.config || {};
       const chs = isGrp && Array.isArray(ic.children) ? ic.children : [];
       const sn = _blockLabelText(meta) || item.kind;
-      const fSize = sn.length >= 6 ? '0.88rem' : '1rem';
+      const fSize = sn.length >= 9 ? '0.78rem' : (sn.length >= 6 ? '0.88rem' : '1rem');
       const titleColor = isGrp ? '#92400E' : (isRed ? '#991B1B' : (meta.tier === 'advanced' ? '#3B0764' : '#0F172A'));
       const isP0 = (item.kind === 'sfis_route' && ic.use_phase0 !== false) || ic.phase_role === '0';
       const isPm1 = ic.phase_role === '-1';
@@ -5493,7 +5570,7 @@
               ? `<button type="button" style="border:none; background:transparent; color:#DC2626; font-weight:900; font-size:0.88rem; cursor:pointer; padding:0 2px;" title="移除" onclick="bbRemoveStackIdx(${idx})">✕</button>`
               : `<span style="font-size:0.8rem; color:#475569; font-weight:800;">${isFixed ? '固定' : (item.configured ? '✓' : '待')}</span>`}
           </div>
-          <div style="font-size:1.45rem; line-height:1.05;">${meta.icon || '🧩'}</div>
+          <div style="font-size:1.45rem; line-height:1.05; min-height:26px; display:flex; align-items:center; justify-content:center;">${_bbBlockIconHtml(meta, 30, false)}</div>
           <div class="bb-card-title-row">
             <span class="${BB_STATE.englishMode ? 'mono' : ''}" style="font-weight:900; font-size:${fSize}; color:${titleColor}; letter-spacing:${BB_STATE.englishMode ? '0.03em' : '0'};">${_esc(sn)}</span>
           </div>
@@ -5543,7 +5620,7 @@
                 ? `<button type="button" style="border:none; background:transparent; color:#DC2626; font-weight:900; font-size:0.88rem; cursor:pointer; padding:0 2px;" title="從群組移除" onclick="bbGroupRemoveChild(${gIdx}, ${cIdx})">✕</button>`
                 : `<span style="font-size:0.93rem; font-weight:900; color:${ch.configured ? '#15803D' : '#B45309'};">${ch.configured ? '✓' : '待'}</span>`}
             </div>
-            <div style="font-size:1.45rem; line-height:1.05;">${cm.icon || '🧩'}</div>
+            <div style="font-size:1.45rem; line-height:1.05; min-height:26px; display:flex; align-items:center; justify-content:center;">${_bbBlockIconHtml(cm, 28, false)}</div>
             <div class="bb-card-title-row">
               <span class="${BB_STATE.englishMode ? 'mono' : ''}" style="font-weight:900; font-size:${cfSize}; color:${cTitleColor}; letter-spacing:${BB_STATE.englishMode ? '0.03em' : '0'};">${_esc(cSn)}</span>
             </div>
@@ -5709,7 +5786,7 @@
     // 單語系乾淨直立卡片：中央大 Icon ＋ 下方唯一標籤（依上方英文短碼切換顯示中文或 2~4 碼英文，完全與字體連動）
     const mkPaletteCard = (b) => {
       const sn = _blockLabelText(b) || String(b.shortName || b.kind);
-      const fSize = sn.length >= 6 ? '0.88rem' : '1rem';
+      const fSize = sn.length >= 9 ? '0.78rem' : (sn.length >= 6 ? '0.88rem' : '1rem');
       const isAdv = (b.tier === 'advanced');
       const titleColor = b.exclusivePage ? '#991B1B' : (isAdv ? '#3B0764' : '#0F172A');
       return `
@@ -5722,7 +5799,7 @@
           onmousemove="bbShowPop(event, '${b.kind}')"
           onmouseleave="bbHidePop()">
           ${isAdv ? '<span class="bb-adv-corner">ADV</span>' : ''}
-          <div style="font-size:1.45rem; line-height:1.05; margin-top:${isAdv ? '6px' : '2px'};">${b.icon}</div>
+          <div style="font-size:1.45rem; line-height:1.05; margin-top:${isAdv ? '6px' : '2px'}; min-height:26px; display:flex; align-items:center; justify-content:center;">${_bbBlockIconHtml(b, 30, false)}</div>
           <div class="bb-card-title-row">
             <span class="${BB_STATE.englishMode ? 'mono' : ''}" style="font-weight:900; font-size:${fSize}; color:${titleColor}; letter-spacing:${BB_STATE.englishMode ? '0.03em' : '0'};">${_esc(sn)}</span>
           </div>
@@ -7353,7 +7430,7 @@
                     ` : `
                       <div style="font-size:0.92rem; color:#64748B; font-weight:700;">已停用 <code>:SfCheckRoute</code>（僅保留開局條碼顯示與 UART 斷線保護）。</div>
                     `}
-                    <div style="font-size:0.89rem; color:#475569;">ℹ️ 開局 <code>:SfCheckRoute</code> 已由本積木自動寫入 Excel，無須另拉 <code>getSFIS</code>（<code>getSFIS</code> 僅於測試中需額外讀取 MAC1 / SNA / SSN 等欄位時使用）。</div>
+                    <div style="font-size:0.89rem; color:#475569;">ℹ️ 開局 <code>:SfCheckRoute</code> 已由本積木自動寫入 Excel，無須另拉 <code>get_SFIS</code>（<code>get_SFIS</code> 僅於測試中需額外讀取 MAC1 / SNA / SSN 等欄位時使用）。</div>
                   </div>
 
                   <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
@@ -7967,7 +8044,7 @@
         const tipBody = `
           <div style="font-size:0.93rem; color:#334155; line-height:1.55;">
             <div>• <b>一般單步指令判讀</b>：請優先直接在「<b>💬 指令</b>」積木內設定 <code>Reply</code> 或 <code>Validation</code>，不需要另外拉這顆。</div>
-            <div>• <b>跨來源互比（最常用）</b>：例如前面用 <code>getSFIS</code> 抓到 <code>*(sfMAC)</code>、又從 DUT 讀回 <code>$gMAC</code>，可用這顆做 <code>:GetVal,"$gMAC"</code> 核對。</div>
+            <div>• <b>跨來源互比（最常用）</b>：例如前面用 <code>get_SFIS</code> 抓到 <code>*(sfMAC)</code>、又從 DUT 讀回 <code>$gMAC</code>，可用這顆做 <code>:GetVal,"$gMAC"</code> 核對。</div>
             <div>• <b>運算／工具後置檢查</b>：前面用「<b>🧮 運算</b>」或外部程式算出 <code>$變數</code> 後，再用 <code>:CheckLimit</code> 設最後一道 PASS/FAIL 門檻。</div>
           </div>
         `;
@@ -9699,7 +9776,7 @@
               ${_bbStepBox('STEP 1', '選擇 SFIS 查詢情境與目標欄位', `
                 ${isLegacySaveLink ? `
                   <div style="margin-bottom:10px; background:#FEF3C7; border:1.5px solid #F59E0B; border-radius:7px; padding:7px 10px; font-size:0.89rem; color:#92400E; font-weight:800;">
-                    ℹ️ 寫回 SFIS (:SfSaveLinkData) 已獨立為專用「📤 wSFIS」積木，建議改用 wSFIS 上傳；或於下方切換為讀取模式。
+                    ℹ️ 寫回 SFIS (:SfSaveLinkData) 已獨立為專用「📤 write_SFIS」積木，建議改用 write_SFIS 上傳；或於下方切換為讀取模式。
                   </div>
                 ` : ''}
                 <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
@@ -9906,24 +9983,64 @@
         `;
       }
 
-      case 'set_val':
+      case 'set_val': {
+        const preVars = _collectPrecedingVars(idx);
+        const curVn = String(c.var_name || 'gTag').trim().replace(/[^A-Za-z0-9_]/g, '') || 'gTag';
+        const curExpr = String(c.value_expr != null && c.value_expr !== '' ? c.value_expr : '*(ISN)');
         return `
           <div class="bb-step-stack">
-            ${_bbStepBox('STEP 1', '📝 設定固定或組合變數 (:SetVal)', `
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
-                <label style="font-weight:800; font-size:0.93rem;">變數名稱 (會產生 :SetVal,"$變數")
-                  <input value="${_esc(c.var_name || 'gTag')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+            ${_bbStepBox('STEP 1', '了解 :SetVal 使用方式與常見場景（一鍵帶入實戰範例）', `
+              <div style="background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:8px; padding:10px 12px; font-size:0.89rem; color:#1E3A8A; line-height:1.58;">
+                <div style="font-weight:900; margin-bottom:4px;">📖 什麼是 :SetVal？語法規則只要記 3 件事：</div>
+                <div>1. <b>存入誰</b>：左側填入變數名稱（系統自動加上 <code class="mono">$</code>），建立或覆寫全域變數，供後續積木／SFIS 上傳／分支判斷使用。</div>
+                <div>2. <b>怎麼引用值</b>：引用前面積木抓到的變數寫 <code class="mono">*(變數名)</code>；引用 <code class="mono">Global.ini</code> 設定值寫 <code class="mono">*$(INI變數)</code>。</div>
+                <div>3. <b>如何組裝拼接</b>：Centimani <b>不需加 <code class="mono">+</code> 號</b>，直接把文字與多個變數連寫即可（例 <code class="mono">*(subUID)*(gSSN)</code> 或 <code class="mono">f1*(subMAC)</code> 或 <code class="mono">*(MAC1)_*(SKU)</code>）。</div>
+              </div>
+              <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center; margin-top:10px;">
+                <span style="font-size:0.88rem; font-weight:800; color:#334155;">⚡ 實戰使用場景快選：</span>
+                <button type="button" class="bb-opt-pill" data-pop-tip="將前步抓到的多個變數串接成完整序號／UUID，或合併高低位元暫存器" style="padding:5px 11px;" onclick="bbApplySetValPreset(${idx},'concat_uuid')">🔗 串接多變數 (*(subUID)*(gSSN))</button>
+                <button type="button" class="bb-opt-pill" data-pop-tip="在讀到的 MAC / 條碼前面或後面加上固定前綴／字元（例 f1*(subMAC)）" style="padding:5px 11px;" onclick="bbApplySetValPreset(${idx},'prefix_mac')">🏷️ 加固定前綴 (f1*(subMAC))</button>
+                <button type="button" class="bb-opt-pill" data-pop-tip="把 Global.ini 的設定鍵值（*$(Key)）寫進全域變數，方便後續統一判斷" style="padding:5px 11px;" onclick="bbApplySetValPreset(${idx},'ini_load')">📌 讀 INI 進變數 (*$(FixAuto))</button>
+                <button type="button" class="bb-opt-pill" data-pop-tip="指定固定文字或狀態旗標（如 IN / PASS / 0），常用於治具狀態或分支條件初始化" style="padding:5px 11px;" onclick="bbApplySetValPreset(${idx},'flag_init')">🚩 設定固定值 / 旗標 (IN)</button>
+              </div>
+              <details style="margin-top:9px; border:1px dashed #CBD5E1; border-radius:8px; padding:7px 10px; background:#F8FAFC;">
+                <summary style="cursor:pointer; font-size:0.87rem; font-weight:800; color:#334155;">📚 查看 4 種產線真實使用場合與 Peter 腳本寫法對照</summary>
+                <div style="margin-top:6px; font-size:0.84rem; color:#334155; line-height:1.55; display:flex; flex-direction:column; gap:4px;">
+                  <div>• <b>場景 A｜合併高低位元或雙序號</b>：<code class="mono">:SetVal,"$gUUID","*(subUID)*(gSSN)"</code>（也用於合併暫存器高/低字元如 <code class="mono">*(PP3V1_S_INH)*(PP3V1_S_INL)</code>）</div>
+                  <div>• <b>場景 B｜加上廠商固定前綴或分隔線</b>：<code class="mono">:SetVal,"$gSSN","f1*(subMAC)"</code> 或 <code class="mono">:SetVal,"$gTag","*(ISN)_*(SKU)"</code></div>
+                  <div>• <b>場景 C｜把 Global.ini 參數存成執行變數</b>：<code class="mono">:SetVal,"$Fixauto","*$(FixAuto)"</code>（搭配後續 4:P,F 或條件跳轉）</div>
+                  <div>• <b>場景 D｜初始化站別狀態旗標</b>：<code class="mono">:SetVal,"$FixIn","IN"</code>（記錄治具已進站、或後續當成條件分支旗標）</div>
+                </div>
+              </details>
+            `)}
+            ${_bbStepBox('STEP 2', '填寫目標變數名稱與組裝內容（可點選下方變數晶片直接插入）', `
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
+                <label style="font-weight:800; font-size:0.93rem;">目標變數名稱（不含 $，系統自動補上）
+                  <input value="${_esc(curVn)}" placeholder="例 gTag 或 gUUID" oninput="bbSetValLiveInput(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <label style="font-weight:800; font-size:0.93rem;">設定數值或組合公式 (支援 *(ISN) / *(MAC1))
-                  <input value="${_esc(c.value_expr || '*(ISN)')}" oninput="bbUpdateField(${idx},'value_expr',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                <label style="font-weight:800; font-size:0.93rem;">測項標題 (寫入 Station Title)
+                  <input value="${_esc(c.title || 'Set Variable Value')}" oninput="bbSetValLiveInput(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <label style="font-weight:800; font-size:0.93rem;">測項標題 (Title)
-                  <input value="${_esc(c.title || 'Set Variable Value')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                <div style="grid-column:1 / -1; background:#FFFFFF; border:1px solid #CBD5E1; border-radius:8px; padding:8px 10px;">
+                  <div style="font-size:0.86rem; font-weight:800; color:#334155; margin-bottom:6px;">🧩 點擊直接插入前方已擷取的變數或常用 Token 到下方公式：</div>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                    ${preVars.map(v => `<button type="button" class="btn" style="padding:3px 9px; font-size:0.82rem; font-family:Consolas,monospace;" title="來自 ${_esc(v.source)}" onclick="bbInsertSetValToken(${idx},'*(${_esc(v.name)})')">+ *(${_esc(v.name)})</button>`).join('')}
+                    <button type="button" class="btn" style="padding:3px 9px; font-size:0.82rem; font-family:Consolas,monospace;" title="插入連字符分隔" onclick="bbInsertSetValToken(${idx},'_')">+ _ 分隔</button>
+                    <button type="button" class="btn" style="padding:3px 9px; font-size:0.82rem; font-family:Consolas,monospace;" title="插入 Global.ini 參數引用格式" onclick="bbInsertSetValToken(${idx},'*$(INI_KEY)')">+ *$(INI_KEY)</button>
+                  </div>
+                </div>
+                <label style="grid-column:1 / -1; font-weight:800; font-size:0.93rem;">設定數值或組合公式（直接連寫不需 + 號，例 <code class="mono">*(subUID)*(gSSN)</code>）
+                  <input id="bbSetValExpr_${idx}" value="${_esc(curExpr)}" placeholder="例 *(ISN) 或 *(MAC1)_*(SKU) 或 IN" oninput="bbSetValLiveInput(${idx},'value_expr',this.value)" class="mono" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box; font-size:0.96rem;">
                 </label>
               </div>
-            `)}
+              <div style="margin-top:8px; padding:7px 10px; border-radius:6px; background:#FFFFFF; border:1px solid #93C5FD; font-size:0.88rem; color:#1E3A8A; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="font-weight:900;">👁️ 即將寫入 Station Send：</span>
+                <code id="bbSetValLiveExpr_${idx}" class="mono" style="font-weight:900; color:#0F172A; background:#EFF6FF; padding:2px 8px; border-radius:4px;">:SetVal,"$${_esc(curVn)}","${_esc(curExpr)}"</code>
+              </div>
+            `, { tinted: true })}
           </div>
         `;
+      }
 
       case 'add_attr':
         return `
@@ -10474,7 +10591,7 @@
               <span class="mono" style="font-weight:900; font-size:0.90rem; color:${isChild ? '#B45309' : (isAct ? (isRed ? '#991B1B' : '#1E3A8A') : '#475569')};">${_esc(ent.numLabel)}</span>
               ${isAct ? `<span style="font-size:0.93rem; font-weight:900; color:${isRed ? '#DC2626' : '#2563EB'};">● 設定中</span>` : (it.configured ? `<span style="font-size:0.90rem; color:#15803D;">✓</span>` : '')}
             </div>
-            <div style="font-weight:800; font-size:0.94rem; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${meta.icon || ''} ${_esc(_blockLabelText(meta) || it.kind)}</div>
+            <div style="font-weight:800; font-size:0.94rem; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:5px;">${_bbBlockIconHtml(meta, 18, true)} <span>${_esc(_blockLabelText(meta) || it.kind)}</span></div>
           </button>
         `);
       });
@@ -10517,7 +10634,7 @@
                 <span class="mono" style="font-weight:900; font-size:0.90rem; color:${isAct ? (isRed ? '#991B1B' : '#1E3A8A') : '#475569'};">#${sIdx + 1}</span>
                 ${isAct ? `<span style="font-size:0.93rem; font-weight:900; color:${isRed ? '#DC2626' : '#2563EB'};">● 設定中</span>` : (blk.configured ? `<span style="font-size:0.90rem; color:#15803D;">✓</span>` : '')}
               </div>
-              <div style="font-weight:800; font-size:0.94rem; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${meta.icon || ''} ${_esc(_blockLabelText(meta) || blk.kind)}</div>
+              <div style="font-weight:800; font-size:0.94rem; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:5px;">${_bbBlockIconHtml(meta, 18, true)} <span>${_esc(_blockLabelText(meta) || blk.kind)}</span></div>
             </button>
           `);
         }
@@ -10616,7 +10733,7 @@
             <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
               <span style="font-weight:900; font-size:1.18rem; color:${meta.exclusivePage ? '#991B1B' : '#0F172A'}; line-height:1.25;">${_esc(meta.popTitle || meta.name || item.kind)}</span>
               ${item.kind === 'comm_cmd'
-                ? `<span style="font-size:0.95rem; color:#1E40AF; font-weight:700;">${_esc(meta.icon || '')} ${_esc(_blockLabelText(meta) || item.kind)} · 第 ${navIdx + 1} / ${nav.length} 頁</span>`
+                ? `<span style="font-size:0.95rem; color:#1E40AF; font-weight:700; display:inline-flex; align-items:center; gap:6px;">${_bbBlockIconHtml(meta, 18, true)} ${_esc(_blockLabelText(meta) || item.kind)} · 第 ${navIdx + 1} / ${nav.length} 頁</span>`
                 : (meta.popDesc ? `<span style="font-size:0.95rem; color:#1E40AF; font-weight:700;">💡 ${_esc(meta.popDesc)}</span>` : '')}
             </div>
           </div>
@@ -10640,7 +10757,7 @@
             <button type="button" class="btn" data-pop-tip="返回左側積木庫與右側流程排列畫面，調整順序或增減積木" style="padding:7px 14px; font-size:0.98rem; font-weight:800;" onclick="bbGoView('stack')">◀ 回積木編排</button>
             <div style="display:flex; align-items:center; gap:8px;">
               <span class="mono" style="background:${meta.exclusivePage ? '#FEE2E2' : '#DBEAFE'}; color:${meta.exclusivePage ? '#991B1B' : '#1E3A8A'}; padding:4px 11px; border-radius:999px; font-weight:900; font-size:0.96rem;">第 ${navIdx + 1} / ${nav.length} 頁 (${_esc(entry.numLabel)})</span>
-              <span style="font-weight:800; font-size:0.98rem; color:#334155;">${meta.icon || ''} ${_esc(_blockLabelText(meta) || item.kind)}</span>
+              <span style="font-weight:800; font-size:0.98rem; color:#334155; display:inline-flex; align-items:center; gap:5px;">${_bbBlockIconHtml(meta, 18, true)} ${_esc(_blockLabelText(meta) || item.kind)}</span>
             </div>
             <div style="display:flex; gap:8px;">
               <button type="button" class="btn" data-pop-tip="切換至前一塊積木（首頁時會回到流程編排頁）" style="padding:7px 15px; font-size:0.98rem; font-weight:800;" onclick="bbQaStep(-1)">${navIdx === 0 ? '◀ 回排順序' : '◀ 上一塊'}</button>

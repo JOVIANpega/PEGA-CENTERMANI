@@ -2591,7 +2591,7 @@ def run_all_verifications():
             cbb_66 = open(cbb_js_path, "r", encoding="utf-8").read()
             check("kind: 'start'" in cbb_66 and "kind: 'end'" in cbb_66
                   and "shortName: '清理'" in cbb_66
-                  and "shortName: 'wSFIS'" in cbb_66
+                  and "shortName: 'write_SFIS'" in cbb_66
                   and "bbToggleQaAdv" in cbb_66
                   and "bbAutoInferExtract" in cbb_66
                   and "_renderLinkedIniBadge" in cbb_66
@@ -2630,7 +2630,7 @@ def run_all_verifications():
             # [v0.8.067] 開始/結束灰階、chkRoute/比對/getSFIS/wSFIS 改名與 chkRoute 列入進階、卡片對卡片直接拖曳、貪食蛇跨行轉折箭頭、單行整合標題列
             check("shortName: 'chkRoute'" in cbb_66
                   and "shortName: '比對'" in cbb_66
-                  and "shortName: 'getSFIS'" in cbb_66
+                  and "shortName: 'get_SFIS'" in cbb_66
                   and "bbDropOnCard" in cbb_66
                   and "bb-snake-wrap" in cbb_66
                   and "bb-drop-slot-turn" in cbb_66
@@ -5749,6 +5749,36 @@ Write-Output $ms.LoadMainScript("{res_170_img['excel_path']}", $true)
                           and "grid-column:1 / -1" in cb_172
                           and all(k in cb_172 for k in ("whenToUse:", "SPT_repeater", ":Utility.KillPro", ":Utility.ChkDT", ":Utility.fChkSum")),
                           "v0.8.173 DLL Utility全9項功能說明/使用場合/Peter實戰範例總覽、切換防錯位與寬欄Send檢查通過")
+
+                    # [v0.8.174] 條碼/儀器/SKU/治具/DLL專屬SVG圖示 + get_SFIS/write_SFIS更名 + SetVal友善場景教學與即時預覽
+                    cb_174 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
+                    sf_174 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "sfis_hmi.js"), "r", encoding="utf-8").read()
+                    res_174_sv = post_json("/api/generate_new_standalone", {
+                        "project_name": "V174_SETVAL_TEST",
+                        "station_name": "FATP",
+                        "dut_count": 1,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "V174_SETVAL_TEST", "station": "FATP", "dut_count": 1}},
+                            {"kind": "isn", "config": {"enable_scan": True, "isn_len": 12, "isn_pattern": "[0-9A-Z]"}},
+                            {"kind": "sfis_route", "config": {"sfis_mode": "offline"}},
+                            {"kind": "set_val", "config": {"var_name": "gUUID", "value_expr": "*(subUID)*(gSSN)", "title": "Combine UUID & SSN"}},
+                            {"kind": "end", "config": {"confirmed": True}},
+                        ],
+                    })
+                    wb_174 = openpyxl.load_workbook(res_174_sv["excel_path"])
+                    st_vals_174 = [str(wb_174["FATP"].cell(r, c).value or "") for r in range(1, wb_174["FATP"].max_row + 1) for c in range(1, wb_174["FATP"].max_column + 1)]
+                    wb_174.close()
+                    check("function _bbBlockIconHtml" in cb_174
+                          and "k === 'isn'" in cb_174 and "k === 'inst'" in cb_174
+                          and "k === 'multi_sku'" in cb_174 and "k === 'fixture'" in cb_174 and "k === 'dll_call'" in cb_174
+                          and "shortName: 'get_SFIS'" in cb_174 and "shortName: 'write_SFIS'" in cb_174
+                          and "get_SFIS" in sf_174
+                          and "bbApplySetValPreset" in cb_174 and "bbInsertSetValToken" in cb_174
+                          and "else if (it.kind === 'set_val')" in cb_174
+                          and any(':SetVal,"$gUUID","*(subUID)*(gSSN)"' in v for v in st_vals_174),
+                          "v0.8.174 條碼/儀器/SKU/治具/DLL專屬SVG圖示、get_SFIS/write_SFIS更名、SetVal友善介面與Excel編譯通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

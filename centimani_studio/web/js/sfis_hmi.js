@@ -2331,7 +2331,7 @@ function renderSfisHmiWorkspace() {
             <button type="button" onclick="sfisHmiExport('new_template')" data-pop-tip="獨立產出一份標準 ExecMode=8 純 SFIS 測試母體 Excel 並自動開啟檢視" class="btn" style="padding:5px 12px; font-size:0.81rem; background:#15803D; color:#FFFFFF; border:none; border-radius:6px; font-weight:800;">📥 獨立產出純 SFIS Excel</button>
             <button type="button" onclick="sfisHmiExport('insert_current')" data-pop-tip="保留目前正在編修的 Excel 其他工作表，直接把此套 SFIS 步驟插在測站最開頭" class="btn" style="padding:5px 11px; font-size:0.81rem; background:#FFFFFF; color:#15803D; border:1.5px solid #16A34A; border-radius:6px; font-weight:800;">➕ 插入現開腳本開頭</button>
             ${s.openedFromBuilderIdx >= 0
-              ? `<button type="button" onclick="sfisSyncToBuilderAndReturn()" data-pop-tip="將實測完畢的欄位參數與廠區設定帶回剛剛編輯的 getSFIS 積木頁" class="btn btn-primary-green" style="padding:5px 14px; font-size:0.84rem; font-weight:900;">✅ 帶回「0 → 1 積木流程」 ▶</button>`
+              ? `<button type="button" onclick="sfisSyncToBuilderAndReturn()" data-pop-tip="將實測完畢的欄位參數與廠區設定帶回剛剛編輯的 get_SFIS 積木頁" class="btn btn-primary-green" style="padding:5px 14px; font-size:0.84rem; font-weight:900;">✅ 帶回「0 → 1 積木流程」 ▶</button>`
               : `<button type="button" onclick="sfisSyncToBuilderAutoAdd()" class="btn" style="padding:5px 11px; font-size:0.81rem; background:#EFF6FF; color:#1E40AF; border:1.5px solid #3B82F6; border-radius:6px; font-weight:800;" title="將此 SFIS 流程步驟與帳號/廠區連線設定帶回『0 → 1 積木流程』">🛡️ 套用至「0 → 1 積木流程」</button>`}
           </div>
         </div>
