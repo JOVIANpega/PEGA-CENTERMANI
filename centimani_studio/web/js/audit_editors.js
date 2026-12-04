@@ -258,10 +258,57 @@ function _recordPendingIniNotice(summaryText) {
   if (typeof updatePendingBar === 'function') updatePendingBar();
 }
 
+function _getAllSfisFactoryPresets() {
+  let custom = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem('centimani_custom_sfis_factories') || '[]');
+    if (Array.isArray(raw)) custom = raw.filter(x => x && x.id && x.label && x.weblink);
+  } catch (e) {}
+  return SFIS_FACTORY_PRESETS.concat(custom);
+}
+
+function saveCustomSfisFactoryPreset() {
+  if (!STATE.workspace) return;
+  const sys = STATE.workspace.system_ini || {};
+  const url = String((document.getElementById('auditSysWebLinkInput') || {}).value || sys.SFIS_WebLink || '').trim();
+  if (!url) { alert('請先輸入 SFIS_WebLink 網址'); return; }
+  const label = prompt('請輸入自訂廠區顯示名稱（例如：🇹🇼 龜山一廠 KSH / 新站）：', `自訂廠區 (${sys.iPLAS_Site || 'PTB'})`);
+  if (!label || !label.trim()) return;
+  const site = prompt('對應 iPLAS_Site 廠區代碼（例如 PTB / DC / TY3）：', String(sys.iPLAS_Site || 'PTB'));
+  const cleanSite = (site && site.trim()) ? site.trim() : 'PTB';
+  let custom = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem('centimani_custom_sfis_factories') || '[]');
+    if (Array.isArray(raw)) custom = raw.filter(x => x && x.id);
+  } catch (e) {}
+  const newItem = {
+    id: 'CUSTOM_' + Date.now(),
+    label: label.trim(),
+    weblink: url,
+    site: cleanSite,
+    custom: true
+  };
+  custom.push(newItem);
+  try { localStorage.setItem('centimani_custom_sfis_factories', JSON.stringify(custom)); } catch (e) {}
+  setSystemIniValueLive('SFIS_WebLink', url, false);
+  setSystemIniValueLive('iPLAS_Site', cleanSite, true);
+}
+
+function deleteCustomSfisFactoryPreset(presetId) {
+  if (!presetId) return;
+  let custom = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem('centimani_custom_sfis_factories') || '[]');
+    if (Array.isArray(raw)) custom = raw.filter(x => x && x.id && x.id !== presetId);
+  } catch (e) {}
+  try { localStorage.setItem('centimani_custom_sfis_factories', JSON.stringify(custom)); } catch (e) {}
+  renderGlobalEditorPanel();
+}
+
 function applySfisFactoryPreset(presetId) {
   if (!STATE.workspace) return;
   _ensureIniSnapshots(STATE.workspace);
-  const p = SFIS_FACTORY_PRESETS.find(x => x.id === presetId);
+  const p = _getAllSfisFactoryPresets().find(x => x.id === presetId);
   if (!p) return;
   const sys = STATE.workspace.system_ini;
   sys.SFIS_WebLink = p.weblink;
@@ -682,7 +729,8 @@ function _renderSystemIniFullPageHtml(ws) {
   const curWebLink = String(sys.SFIS_WebLink || '').trim();
   const origWebLink = String(origSys.SFIS_WebLink !== undefined ? origSys.SFIS_WebLink : curWebLink).trim();
   const webLinkMod = (curWebLink !== origWebLink);
-  const matchedFactory = SFIS_FACTORY_PRESETS.find(fp => fp.weblink === curWebLink || fp.alt_weblink === curWebLink);
+  const allFactories = _getAllSfisFactoryPresets();
+  const matchedFactory = allFactories.find(fp => fp.weblink === curWebLink || fp.alt_weblink === curWebLink);
 
   const curRetry = String(sys.RetryCount !== undefined ? sys.RetryCount : '3').trim();
   const origRetry = String(origSys.RetryCount !== undefined ? origSys.RetryCount : curRetry).trim();
@@ -735,13 +783,17 @@ function _renderSystemIniFullPageHtml(ws) {
           </div>
           <select onchange="if(this.value) applySfisFactoryPreset(this.value)" style="flex:1; max-width:460px; padding:6px 10px; font-size:0.87rem; font-weight:800; border-radius:6px; border:1.5px solid #6D28D9; background:#F5F3FF; color:#4C1D95; cursor:pointer;">
             <option value="" ${!matchedFactory ? 'selected' : ''}>✏️ 自訂廠區網址...</option>
-            ${SFIS_FACTORY_PRESETS.map(fp => `<option value="${fp.id}" ${(matchedFactory && matchedFactory.id === fp.id) ? 'selected' : ''}>${_escAttr(fp.label)}</option>`).join('')}
+            ${allFactories.map(fp => `<option value="${fp.id}" ${(matchedFactory && matchedFactory.id === fp.id) ? 'selected' : ''}>${_escAttr(fp.label)}</option>`).join('')}
           </select>
+          ${matchedFactory && matchedFactory.custom ? `<button type="button" onclick="deleteCustomSfisFactoryPreset('${_escAttr(matchedFactory.id)}')" class="btn" style="padding:4px 9px; font-size:0.84rem; background:#FEF2F2; color:#B91C1C; border:1px solid #FCA5A5;">🗑 刪除此自訂廠區</button>` : ''}
         </div>
-        <details ${!matchedFactory ? 'open' : ''} style="font-size:0.8rem; color:#475569;">
-          <summary style="cursor:pointer; font-weight:700; color:#64748B;">🔗 檢視或手動修改伺服器網址 (<span class="mono">SFIS_WebLink</span>)</summary>
-          <input value="${_escAttr(curWebLink)}" onchange="setSystemIniValueLive('SFIS_WebLink', this.value, true)" class="mono"
-            style="width:100%; box-sizing:border-box; margin-top:6px; padding:6px 10px; font-size:0.83rem; font-weight:${webLinkMod ? '800' : '500'}; border-radius:5px; border:1.5px solid ${webLinkMod ? '#16A34A' : '#94A3B8'}; background:${webLinkMod ? '#DCFCE7' : '#FFFFFF'}; color:#0F172A;">
+        <details ${!matchedFactory ? 'open' : ''} style="font-size:0.88rem; color:#475569;">
+          <summary style="cursor:pointer; font-weight:700; color:#64748B;">🔗 檢視、手動修改或新增自訂廠區網址 (<span class="mono">SFIS_WebLink</span>)</summary>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px;">
+            <input id="auditSysWebLinkInput" value="${_escAttr(curWebLink)}" onchange="setSystemIniValueLive('SFIS_WebLink', this.value, true)" class="mono"
+              style="flex:1; min-width:260px; box-sizing:border-box; padding:6px 10px; font-size:0.88rem; font-weight:${webLinkMod ? '800' : '500'}; border-radius:5px; border:1.5px solid ${webLinkMod ? '#16A34A' : '#94A3B8'}; background:${webLinkMod ? '#DCFCE7' : '#FFFFFF'}; color:#0F172A;">
+            <button type="button" onclick="saveCustomSfisFactoryPreset()" class="btn" data-pop-tip="將左側輸入的網址儲存為下拉清單中的常用廠區選項（永久保留於本機）" style="padding:5px 11px; font-size:0.86rem; background:#EFF6FF; color:#1D4ED8; border:1.5px solid #93C5FD; font-weight:800; white-space:nowrap;">➕ 存成常用廠區</button>
+          </div>
         </details>
       </div>
 

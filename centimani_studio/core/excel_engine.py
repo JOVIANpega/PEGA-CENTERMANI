@@ -854,6 +854,7 @@ def export_workspace_to_excel(workspace, output_excel_path, active_sheet=None):
             if s_other not in workspace.get("stations", {}) and s_other not in workspace.get("marcos", {}):
                 apply_sheet_formatting(wb[s_other], is_station=False)
 
+        _ensure_nonempty_meta_sheets(wb)
         _set_active_worksheet(wb, workspace, active_sheet)
         return _save_workbook_npoi_safe(wb, output_excel_path, log_prefix="export_workspace_to_excel in-place")
 
@@ -911,8 +912,58 @@ def export_workspace_to_excel(workspace, output_excel_path, active_sheet=None):
         ws_m = wb.create_sheet(title=m_name)
         _write_marco_sheet_contents(ws_m, m_steps, sheet_fixed_map.get(m_name, {}))
 
+    _ensure_nonempty_meta_sheets(wb)
     _set_active_worksheet(wb, workspace, active_sheet)
     return _save_workbook_npoi_safe(wb, output_excel_path, log_prefix="export_workspace_to_excel")
+
+
+def _ensure_nonempty_meta_sheets(wb):
+    """LoadScript.dll (ExcelToDTs skipNull=true) returns 'Read Excel for Instrument/Switch failed'
+    — which CentimaniSystem.exe logs as '<File Name doestn't set.>' — if Instrument or Switch has 0 data rows.
+    Adding a single unmounted (Mount=None) placeholder row keeps LoadScript.dll happy while ResourceManager
+    ('Mount is not NULL') safely skips loading any DLL."""
+    if "Instrument" in wb.sheetnames:
+        ws_i = wb["Instrument"]
+        has_data = any(
+            any(ws_i.cell(r, c).value not in (None, "") for c in range(1, ws_i.max_column + 1))
+            for r in range(2, ws_i.max_row + 1)
+        )
+        if not has_data:
+            hdrs = [str(c.value).strip() if c.value is not None else "" for c in ws_i[1]]
+            hdrs = hdrs if any(hdrs) else INSTRUMENT_HEADERS_9
+            ph = {
+                "Mount": None,
+                "Name": "Agilent34401A",
+                "Sub": None,
+                "ControlDLL": "Agilent34401A.dll",
+                "Settings": "GPIB,*$(GPIB_34401A),1",
+                "Functions": "MSVolt,MSCurr,MSRes",
+                "Version": "1.0.0.0",
+                "Switch": None,
+                "Desc": "Unmounted Placeholder (Keeps Instrument Sheet Non-Empty)",
+            }
+            ws_i.append([ph.get(h, None) for h in hdrs])
+            apply_sheet_formatting(ws_i, is_station=False)
+    if "Switch" in wb.sheetnames:
+        ws_s = wb["Switch"]
+        has_sw = any(
+            any(ws_s.cell(r, c).value not in (None, "") for c in range(1, ws_s.max_column + 1))
+            for r in range(2, ws_s.max_row + 1)
+        )
+        if not has_sw:
+            hdrs = [str(c.value).strip() if c.value is not None else "" for c in ws_s[1]]
+            hdrs = hdrs if any(hdrs) else SWITCH_HEADERS_7
+            ph_s = {
+                "Mount": None,
+                "Name": "RFSwitch3001",
+                "ControlDLL": "RFSwitch3001.dll",
+                "Settings": "GPIB,GPIB0::1::INSTR,1,1",
+                "Version": "1.0.0.0",
+                "Loss": "0",
+                "Desc": "RF Switch 1 to 4 (Unmounted)",
+            }
+            ws_s.append([ph_s.get(h, None) for h in hdrs])
+            apply_sheet_formatting(ws_s, is_station=False)
 
 
 def import_excel_to_workspace(xlsx_path):

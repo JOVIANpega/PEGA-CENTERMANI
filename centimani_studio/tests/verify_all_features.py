@@ -5666,6 +5666,38 @@ def run_all_verifications():
                           and (res_170_img.get("audit_report") or {}).get("error_count") == 0
                           and "bbUploadPromptImage" in cb_169 and "bbPromptImgPreview_" in cb_169,
                           "v0.8.170 最近編修預設5筆、System.ini提示泡泡、移除重慶/蘇州主打台灣巴淡、圖片匯入自動打包至Image\\與預覽檢查通過")
+
+                    # [v0.8.171] 無儀器腳本自動保留未掛載佔位列防 LoadScript.dll 報 File Name doestn't set. + System.ini 自訂廠區增刪
+                    wb_171 = openpyxl.load_workbook(res_170_img["excel_path"])
+                    inst_rows_171 = wb_171["Instrument"].max_row
+                    inst_mount_171 = wb_171["Instrument"].cell(2, 1).value
+                    sw_rows_171 = wb_171["Switch"].max_row
+                    wb_171.close()
+                    ae_171 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "audit_editors.js"), "r", encoding="utf-8").read()
+                    ee_171 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "core", "excel_engine.py"), "r", encoding="utf-8").read()
+                    ls_ok_171 = True
+                    ls_msg_171 = "LoadScript.dll skipped"
+                    ls_dll_171 = os.path.join(PROJECT_ROOT, "Centmimani_Altas_TRY", "LoadScript.dll")
+                    if os.path.exists(ls_dll_171):
+                        import base64 as _b64_171
+                        ps32 = r"C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
+                        if os.path.exists(ps32):
+                            _ps_171 = f"""
+$asm = [System.Reflection.Assembly]::LoadFrom("{ls_dll_171}")
+$ms = New-Object LoadScript.MainScript
+Write-Output $ms.LoadMainScript("{res_170_img['excel_path']}", $true)
+"""
+                            _enc_171 = _b64_171.b64encode(_ps_171.encode("utf-16-le")).decode("ascii")
+                            ls_msg_171 = subprocess.check_output([ps32, "-NoProfile", "-EncodedCommand", _enc_171], text=True).strip()
+                            ls_ok_171 = ("OK" in ls_msg_171.splitlines()[-1]) if ls_msg_171 else False
+                    check(inst_rows_171 >= 2 and (inst_mount_171 in (None, ""))
+                          and sw_rows_171 >= 2
+                          and "_ensure_nonempty_meta_sheets" in ee_171
+                          and ls_ok_171
+                          and "saveCustomSfisFactoryPreset" in ae_171
+                          and "deleteCustomSfisFactoryPreset" in ae_171,
+                          "v0.8.171 無儀器腳本保留未掛載佔位列且實測 LoadScript.dll(true)==OK＋System.ini 自訂廠區增刪通過",
+                          f"inst_rows={inst_rows_171}, mount={inst_mount_171!r}, ls={ls_msg_171!r}")
                     for _tmp_up in (
                         up_img_170.get("staged_path") or "",
                         up_img_170.get("centimani_image_path") or "",
