@@ -5241,6 +5241,20 @@ def run_all_verifications():
                           "v0.8.158 RF 分類按鈕更名、首頁 3+2 網格排版與 Wi-Fi 2.4G/5G TX/RX 四段獨立 Phase 檢查通過",
                           f"phases=(tx24={p_tx24}, tx5={p_tx5}, rx24={p_rx24}, rx5={p_rx5})")
 
+                    # [v0.8.159] 接線大圖切換自動收合左視窗防混雜 + E4418B/DMM 分類淨化 + 5 張實拍儀器圖歸檔
+                    cb_159 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
+                    check("if (tabKey === 'wiring') BB_STATE.instListCollapsed = true;" in cb_159
+                          and "cur.config.rf_ui_tab === 'wiring'" in cb_159
+                          and "◀ 收合左側清單專注右區" in cb_159
+                          and "/Agilent34401|Keithley27|MDA2700|GDM|DAQ970|ScpTDS/i" in cb_159
+                          and "/IQ|XelM8|MT8870|U2004|E4418|RFSW|OSP|SAn|SFE|FC6000/i" in cb_159
+                          and os.path.getsize(os.path.join(osp_dir, "U2004A.png")) > 50000
+                          and os.path.getsize(os.path.join(osp_dir, "E4418B.png")) > 100000
+                          and os.path.getsize(os.path.join(osp_dir, "FC6000-1.png")) > 100000
+                          and os.path.getsize(os.path.join(osp_dir, "SAn9000.png")) > 100000
+                          and os.path.getsize(os.path.join(osp_dir, "SAn9000_Back.png")) > 100000,
+                          "v0.8.159 實機大圖全寬收合左視窗防混雜、電錶分類淨化與 U2004A/E4418B/FC6000/N9000 實拍圖檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

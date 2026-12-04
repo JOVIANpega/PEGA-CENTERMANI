@@ -2388,6 +2388,7 @@
     if (!it) return;
     it.config = it.config || {};
     it.config.rf_ui_tab = (tabKey === 'wiring') ? 'wiring' : 'test';
+    if (tabKey === 'wiring') BB_STATE.instListCollapsed = true;
     bbRender();
   };
 
@@ -5282,6 +5283,10 @@
   };
 
   window.bbOpenInstChooser = function (filterKey) {
+    const cur = window.bbGetBlockByNavIdx(BB_STATE.selectedIdx);
+    if (cur && cur.config && cur.config.rf_ui_tab === 'wiring') {
+      cur.config.rf_ui_tab = 'test';
+    }
     BB_STATE.instFilter = filterKey || 'USABLE';
     BB_STATE.instSearch = '';
     BB_STATE.instListCollapsed = false;
@@ -6192,7 +6197,7 @@
           const nm = String(inst.Name || '');
           if (cat === 'USABLE') return inst.dll_exists !== false;
           if (cat === 'DAQ') return /NI6008|DAQ970A|DIO6509/i.test(nm);
-          if (cat === 'DMM') return /Agilent|Keithley27|MDA|GDM|U2004|E4418|Scp|LVdev/i.test(nm);
+          if (cat === 'DMM') return /Agilent34401|Keithley27|MDA2700|GDM|DAQ970|ScpTDS/i.test(nm);
           if (cat === 'POWER') return /IPOWER|IPRO|PPH|PSS1503|PS2005|Chroma|KEITHLEY23|Keithley2380/i.test(nm);
           if (cat === 'AUDIO') return /^RST$|NI4461|HXTaudio|SAu3751/i.test(nm);
           if (cat === 'LED') return /Feasa|LED/i.test(nm);
@@ -6214,7 +6219,7 @@
         const catBadge = (nm) => {
           if (/NI6008|DAQ970A|DIO6509/i.test(nm)) return '⚡ DAQ';
           if (/^RST$|NI4461|HXTaudio|SAu3751/i.test(nm)) return '🔊 聲學';
-          if (/IQ|XelM8|MT8870|U2004|RFSW|OSP|SAn|SFE|FC6000/i.test(nm)) return '📶 RF';
+          if (/IQ|XelM8|MT8870|U2004|E4418|RFSW|OSP|SAn|SFE|FC6000/i.test(nm)) return '📶 RF';
           if (/Feasa|LED/i.test(nm)) return '💡 色光';
           if (/PPH|PSS1503|PS2005|IPOWER|IPRO|Chroma|2302|2380/i.test(nm)) return '🔋 電源';
           if (/Agilent|34401|GDM|Keithley27|MDA/i.test(nm)) return '📏 電錶';
@@ -7160,6 +7165,7 @@
                     <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbOpenInstChooser('RF')">📶 切換 RF 大圖挑選牆（6 大類）</button>
                   ` : `
                     <span style="font-weight:900; font-size:0.96rem; color:#991B1B;">🔴 請由左側挑選儀器（目前已選：<span class="mono">${_esc(selectedName)}</span>）</span>
+                    <button type="button" class="bb-hmi-btn" style="padding:3px 10px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="BB_STATE.instListCollapsed=true; bbRender();">◀ 收合左側清單專注右區</button>
                   `}
                 </div>
                 ${isCollapsed ? `<span class="mono" style="font-size:0.9rem; font-weight:900; color:#991B1B; background:#FFFFFF; border:1px solid #FCA5A5; padding:4px 10px; border-radius:999px;">目前已選：${_esc(selectedName)}</span>` : ''}
