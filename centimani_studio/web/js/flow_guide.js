@@ -318,6 +318,7 @@ function applyLoadedSettings(s) {
     h3Size = '23px';
     subSize = '20px';
   }
+  document.documentElement.style.fontSize = fs + 'px';
   document.documentElement.style.setProperty('--app-font-size', fs + 'px');
   document.documentElement.style.setProperty('--app-scale', (fs / 15).toFixed(4));
   document.documentElement.style.setProperty('--app-h2-size', h2Size);
@@ -327,6 +328,8 @@ function applyLoadedSettings(s) {
   if (typeof setIntroFontSize === 'function') {
     setIntroFontSize(fs, false);
   }
+  document.documentElement.style.fontSize = fs + 'px';
+  document.body.style.fontSize = fs + 'px';
   const chkTic = document.getElementById('chkTicGenericOnly');
   if (chkTic) chkTic.checked = !!APP_SETTINGS.tic_generic_only;
 

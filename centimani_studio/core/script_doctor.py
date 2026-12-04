@@ -2084,10 +2084,11 @@ def insert_instrument_title_block(workspace, sheet_name, inst_name, title_name, 
     run_mode_tok = f"*$({_make_ini_switch_var(workspace, inst_name, sheet_name=sheet_name)})" if use_ini_switch else "0"
     t_header = f"{run_mode_tok},{clean_title},3"
 
-    def _row(phase="", title="", inst="", sw="", send="", ref="", val="", exec_mode="1", desc="", tid="B7PL025"):
+    def _row(phase="", title="", inst="", sw="", send="", reply=None, ref="", val="", exec_mode="1", desc="", tid="B7PL025"):
+        rep_val = str(reply) if reply is not None else ("0" if (send.startswith(":Dev") or send.startswith(":sDev") or send in (":ObtainDevice", ":ReleaseDevice", ":ReleaseSubDevice") or send.startswith(":ObtainSubDevice")) else "")
         return {
             "Index": "", "Phase": phase, "Title": title, "Marco": "",
-            "Instrument": inst, "Switch": sw, "Send": send, "Reply": "0" if (send.startswith(":Dev") or send.startswith(":sDev") or send in (":ObtainDevice", ":ReleaseDevice", ":ReleaseSubDevice") or send.startswith(":ObtainSubDevice")) else "",
+            "Instrument": inst, "Switch": sw, "Send": send, "Reply": rep_val,
             "EndPrompt": "", "Ref": ref, "Validation": val, "Prompt": "",
             "Waiting": "", "ExecMode": exec_mode, "Description": desc, "TestID": tid
         }
@@ -2123,6 +2124,7 @@ def insert_instrument_title_block(workspace, sheet_name, inst_name, title_name, 
                 inst=row_inst,
                 sw=row_sw,
                 send=str(cs.get("Send", "")),
+                reply=cs.get("Reply") if "Reply" in cs else None,
                 ref=str(cs.get("Ref", "")),
                 val=str(cs.get("Validation", "")),
                 exec_mode=str(cs.get("ExecMode", "1")),

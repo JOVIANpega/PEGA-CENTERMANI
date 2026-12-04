@@ -5486,6 +5486,59 @@ def run_all_verifications():
                           and "★ 說明泡泡" in cb_162,
                           "v0.8.165 回首頁重置積木、最近編修預設 3 筆、語法小抄預設全螢幕展開、統一★說明泡泡檢查通過")
 
+                    # [v0.8.166] 文字輸入/字體雙向連動修正 + 條碼 17碼/QRISN 預設 + PS2005 複數上電(電流+電壓) + 儀器可折疊摘要與預覽 + Peter 範本對齊
+                    css_166 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "css", "app.css"), "r", encoding="utf-8").read()
+                    res_166 = post_json("/api/generate_new_standalone", {
+                        "project_name": "PEGA_V166",
+                        "station_name": "MB_166",
+                        "dut_count": 1,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": 17, "isn_pattern": "[0-9A-F]"},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "PEGA_V166", "station": "MB_166", "dut_count": 1}},
+                            {"kind": "isn", "config": {"enable_scan": True, "barcode_name": "ISN", "isn_len": "17", "isn_pattern": "[0-9A-F]"}},
+                            {"kind": "sfis_route", "config": {"sfis_mode": "offline", "use_phase0": True, "enable_chkroute": True}},
+                            {
+                                "kind": "inst",
+                                "config": {
+                                    "inst_name": "PS2005", "inst_mode": "psu", "pwr_action": "multi", "psu_multi_enabled": True,
+                                    "pwr_volt": "12", "pwr_curr": "4", "use_slot_switch": True,
+                                    "psu_items": [
+                                        {"cmd": "seton", "volt": "12", "curr": "4", "wait_ms": "500"},
+                                        {"cmd": "mscurr", "name": "gCurr", "dl": "0.15", "ul": "2.0", "cnt": "5"},
+                                        {"cmd": "msvolt", "name": "gVolt", "dl": "11.4", "ul": "12.6", "cnt": ""},
+                                        {"cmd": "off"},
+                                    ],
+                                },
+                            },
+                            {"kind": "inst", "config": {"inst_name": "Agilent34401A", "dmm_verified": True, "dmm_items": [{"func": "MSVOLT", "ch": "1", "name": "DMM_V", "dl": "3.15", "ul": "3.45"}]}},
+                            {"kind": "inst", "config": {"inst_name": "RST", "rst_driver_mode": "main", "rst_items": [{"ts_phase": "SPK", "return_item": "Freqresp -SPK-in1,0", "ret_var": "TS_SPK", "dl": "50.0", "ul": "105.0"}]}},
+                            {"kind": "teardown", "config": {"teardown_mode": "97"}},
+                        ],
+                    })
+                    ws_166 = _parse_v50(res_166["excel_path"])
+                    rows_166 = ws_166.get("stations", {}).get("MB_166") or []
+                    insts_166 = {str(i.get("Name") or ""): i for i in ws_166.get("instruments", [])}
+                    ts_rows_166 = [r for r in rows_166 if str(r.get("Send") or "").startswith(":Dev.TSCommand")]
+                    check("bbUpdateIsnLive" in cb_162
+                          and "bbUpdateListField" in cb_162
+                          and "bbSetIsnPreset" in cb_162
+                          and "bbPsuQuickCombo" in cb_162
+                          and "bbPsuAddRow" in cb_162
+                          and "_renderInstScheduledSummary" in cb_162
+                          and "isn_len: '17', isn_pattern: '[0-9A-F]'" in cb_162
+                          and "0.94rem !important" not in css_166
+                          and "#createBlockBuilderRoot button, #auditGlobalEditor button" not in css_166
+                          and res_166.get("status") == "ok"
+                          and (res_166.get("audit_report") or {}).get("error_count") == 0
+                          and str((ws_166.get("duts") or [{}])[0].get("ScanBarcode( {Name,Lengh,Pattern} )", "")).strip() == "{  ISN,17,[0-9A-F]  }"
+                          and any(str(r.get("Send") or "") == ":Dev.MSCurr,5" for r in rows_166)
+                          and any(str(r.get("Send") or "") == ":Dev.MSVolt" for r in rows_166)
+                          and "PS2005-1" in insts_166
+                          and insts_166.get("Agilent34401A", {}).get("Settings") == "GPIB,*$(GPIB_34401A),1"
+                          and bool(ts_rows_166) and str(ts_rows_166[0].get("Reply") or "") == "1",
+                          "v0.8.166 文字/字體雙向連動、17碼/QRISN 預設、PS2005 複數電壓電流、儀器折疊清單預覽與 Peter 範本對齊驗證通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

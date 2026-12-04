@@ -69,9 +69,13 @@
     font-size: calc(var(--app-font-size, 15px) * 0.94);
     font-family: inherit;
   }
-  #createBlockBuilderRoot, #auditGlobalEditor, #createBlockBuilderRoot button, #auditGlobalEditor button,
-  #createBlockBuilderRoot label, #auditGlobalEditor label, #createBlockBuilderRoot select, #auditGlobalEditor select {
-    font-size: inherit;
+  #createBlockBuilderRoot, #auditGlobalEditor {
+    font-size: var(--app-font-size, 15px);
+  }
+  #createBlockBuilderRoot input, #auditGlobalEditor input,
+  #createBlockBuilderRoot select, #auditGlobalEditor select,
+  #createBlockBuilderRoot textarea, #auditGlobalEditor textarea {
+    font-size: calc(var(--app-font-size, 15px) * 0.96);
   }
   h1, h2, h3, h4, strong, th, .bold-title {
     font-family: "Calibri", "Microsoft JhengHei UI", sans-serif;
@@ -1252,7 +1256,7 @@ button:not(:disabled):hover {
   margin-bottom: 12px;
 }
 .gen-big-card ul {
-  font-size: 0.94rem !important;
+  font-size: 0.94rem;
 }
 .gen-big-card .acc-enter-hint {
   text-align: right;

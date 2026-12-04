@@ -10,7 +10,7 @@
 
 <title>Centimani Studio V2.4 — 智慧腳本健檢修復與母體產生工作台</title>
 
-<link rel="stylesheet" href="/css/app.css?v=0.8.165">
+<link rel="stylesheet" href="/css/app.css?v=0.8.166">
 
 <script>
 
@@ -64,7 +64,7 @@
 
     <span class="brand-title">Centimani Studio V2.4</span>
 
-    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.165</span>
+    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.166</span>
 
     <div class="top-nav-pills">
 
@@ -2054,7 +2054,7 @@
 
           <label class="bold-title" style="display:block; margin-bottom:4px;">ISN 輸入位數 (Byte / 碼數)</label>
 
-          <input type="number" id="genIsnLen" value="3" min="1" max="32" oninput="updateIsnRulePreview()" style="width:100%; padding:7px 10px; border:1px solid #94A3B8; border-radius:6px;">
+          <input type="number" id="genIsnLen" value="17" min="1" max="32" oninput="updateIsnRulePreview()" style="width:100%; padding:7px 10px; border:1px solid #94A3B8; border-radius:6px;">
 
         </div>
 
@@ -2064,7 +2064,9 @@
 
           <select id="genIsnPattern" onchange="updateIsnRulePreview()" style="width:100%; padding:7px 10px; border:1px solid #94A3B8; border-radius:6px;">
 
-            <option value="[0-9A-Z]" selected>[0-9A-Z]（大寫英數字）</option>
+            <option value="[0-9A-F]" selected>[0-9A-F]（十六進位，產線主力）</option>
+
+            <option value="[0-9A-Z]">[0-9A-Z]（大寫英數字）</option>
 
             <option value="[0-9]">[0-9]（純數字）</option>
 
@@ -2078,7 +2080,7 @@
 
           <label class="bold-title" style="display:block; margin-bottom:4px;">ScanBarcode 規則預覽</label>
 
-          <div id="wizIsnPreview" class="mono" style="background:#EFF6FF; border:1px solid #3B82F6; color:#1E3A8A; font-weight:700; padding:7px 10px; border-radius:6px;">{ISN,3,[0-9A-Z]}</div>
+          <div id="wizIsnPreview" class="mono" style="background:#EFF6FF; border:1px solid #3B82F6; color:#1E3A8A; font-weight:700; padding:7px 10px; border-radius:6px;">{  ISN,17,[0-9A-F]  }</div>
 
         </div>
 
@@ -4027,23 +4029,23 @@
 
 </svg>
 
-<script src="/js/inst_hmi.js?v=0.8.165"></script>
+<script src="/js/inst_hmi.js?v=0.8.166"></script>
 
-<script src="/js/audit_editors.js?v=0.8.165"></script>
+<script src="/js/audit_editors.js?v=0.8.166"></script>
 
-<script src="/js/flow_guide.js?v=0.8.165"></script>
+<script src="/js/flow_guide.js?v=0.8.166"></script>
 
-<script src="/js/block_sorter.js?v=0.8.165"></script>
+<script src="/js/block_sorter.js?v=0.8.166"></script>
 
-<script src="/js/script_qa.js?v=0.8.165"></script>
+<script src="/js/script_qa.js?v=0.8.166"></script>
 
-<script src="/js/sfis_hmi.js?v=0.8.165"></script>
+<script src="/js/sfis_hmi.js?v=0.8.166"></script>
 
-<script src="/js/template_sku_wizard.js?v=0.8.165"></script>
+<script src="/js/template_sku_wizard.js?v=0.8.166"></script>
 
-<script src="/js/create_block_builder.js?v=0.8.165"></script>
+<script src="/js/create_block_builder.js?v=0.8.166"></script>
 
-<script src="/js/mtp_wizard.js?v=0.8.165"></script>
+<script src="/js/mtp_wizard.js?v=0.8.166"></script>
 
 <script>
 
@@ -15809,11 +15811,13 @@ function toggleWizSfEnabled(checked) {
 
 function updateIsnRulePreview() {
 
-  const len = Math.max(1, parseInt(document.getElementById('genIsnLen').value || '3', 10));
+  const rawLen = (document.getElementById('genIsnLen').value || '').trim();
 
-  const pat = document.getElementById('genIsnPattern').value || '[0-9A-Z]';
+  const len = rawLen === '' ? '' : String(Math.max(1, parseInt(rawLen, 10) || 17));
 
-  document.getElementById('wizIsnPreview').textContent = `{ISN,${len},${pat}}`;
+  const pat = document.getElementById('genIsnPattern').value || '[0-9A-F]';
+
+  document.getElementById('wizIsnPreview').textContent = (len === '' && !pat) ? '{QRISN,,}' : `{  ISN,${len},${pat}  }`;
 
 }
 

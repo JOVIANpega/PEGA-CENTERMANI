@@ -2208,7 +2208,7 @@ def build_workspace_from_sequence(
                             })
                         c_steps.append({"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "BRME027"})
                 elif any(k in low_nm for k in ("pph1503", "pss1503", "ps2005", "ipower", "ipro", "chroma615")):
-                    p_act = str(icfg.get("pwr_action") or "on").strip().lower()
+                    p_act = str(icfg.get("pwr_action") or "mscurr").strip().lower()
                     p_ch = str(icfg.get("pwr_ch") or "1").strip() or "1"
                     p_volt = str(icfg.get("pwr_volt") or "12").strip() or "12"
                     p_wait = str(icfg.get("pwr_wait_ms") or "500").strip() or "500"
@@ -2217,39 +2217,99 @@ def build_workspace_from_sequence(
                     is_pss = "pss1503" in low_nm
                     is_ps2005 = "ps2005" in low_nm
                     p_curr = str(icfg.get("pwr_curr") or ("4" if is_ps2005 else "2")).strip() or ("4" if is_ps2005 else "2")
-                    psu_sw = f"{inst_nm.split('-')[0]}-{{1}}" if bool(icfg.get("use_slot_switch", False)) and (is_pss or is_ps2005) else inst_nm
+                    use_slot_sw = bool(icfg.get("use_slot_switch", False)) and (is_pss or is_ps2005)
+                    base_psu = inst_nm.split("-")[0]
+                    psu_sw = f"{base_psu}-{{1}}" if use_slot_sw else inst_nm
+                    if use_slot_sw:
+                        slot_name = f"{base_psu}-1"
+                        if not any(str(ir.get("Name") or "").strip().lower() == slot_name.lower() for ir in ws.get("instruments", [])):
+                            tpl = next((dict(ir) for ir in ws.get("instruments", []) if str(ir.get("Name") or "").strip().lower() == base_psu.lower()), None)
+                            if tpl:
+                                tpl["Name"] = slot_name
+                                tpl["Mount"] = station_name
+                                ws.setdefault("instruments", []).append(tpl)
                     psu_inst_on = "SON" if (is_pss or is_ps2005) else "SetON"
                     psu_inst_off = "OnOff" if is_pss else ("OUTONOFF" if is_pph else "OnOff")
                     off_cmd = ':Dev.OUTONOFF,"OFF"' if is_pph else (':Dev.OutOnOff,"OFF"' if (is_pss or is_ps2005) else f':Dev.SwitchOFF,"{p_ch}"')
                     on_cmd_tog = ':Dev.OUTONOFF,"ON"' if is_pph else (':Dev.OutOnOff,"ON"' if (is_pss or is_ps2005) else f':Dev.SwitchON,"{p_ch}"')
-                    c_steps = [{"Instrument": psu_inst_off if p_act == "off" else psu_inst_on, "Switch": psu_sw, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"}]
-                    if p_act == "cycle":
+                    raw_psu_items = icfg.get("psu_items")
+                    c_steps = [{"Instrument": psu_inst_off if p_act == "off" else psu_inst_on, "Switch": psu_sw, "Send": ":ObtainDevice", "Reply": "0", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"}]
+                    if isinstance(raw_psu_items, list) and len(raw_psu_items) > 0 and (p_act == "multi" or bool(icfg.get("psu_multi_enabled"))):
+                        v_cnt = 0
+                        i_cnt = 0
+                        for p_it in raw_psu_items:
+                            if not isinstance(p_it, dict):
+                                continue
+                            pcmd = str(p_it.get("cmd") or "mscurr").strip().lower()
+                            if pcmd == "seton":
+                                pv = str(p_it.get("volt") or p_volt or "12").strip() or "12"
+                                pc = str(p_it.get("curr") or p_curr or "4").strip() or "4"
+                                pw = str(p_it.get("wait_ms") if p_it.get("wait_ms") is not None else p_wait).strip()
+                                _register_ini_tokens(pv, g_set, "12")
+                                set_c = f':Dev.SetON,"{pv}","{pc}"' if (is_pph or is_pss or is_ps2005) else f':Dev.SwitchON,"{p_ch}"'
+                                c_steps.append({"Send": set_c, "Reply": "0", "ExecMode": "1", "Description": f"Power#-#Set {pv}V/{pc}A ON"})
+                                if pw and pw != "0":
+                                    c_steps.append({"Send": f':Delay,"{pw}"', "Reply": "0", "ExecMode": "0", "Description": "PC#-#Stabilize Power"})
+                            elif pcmd == "delay":
+                                pw = str(p_it.get("wait_ms") or "500").strip() or "500"
+                                c_steps.append({"Send": f':Delay,"{pw}"', "Reply": "0", "ExecMode": "0", "Description": "PC#-#Delay"})
+                            elif pcmd == "off":
+                                c_steps.append({"Send": off_cmd, "Reply": "0", "ExecMode": "3", "Description": f"Power#-#{inst_nm} OFF"})
+                            elif pcmd in ("msvolt", "mvolt"):
+                                v_cnt += 1
+                                v_nm = _safe_var(p_it.get("name") or ("gVolt" if v_cnt == 1 else f"gVolt_{v_cnt}"), f"gVolt_{v_cnt}")
+                                v_dl = str(p_it.get("dl") if p_it.get("dl") is not None else "11.4").strip() or "11.4"
+                                v_ul = str(p_it.get("ul") if p_it.get("ul") is not None else "12.6").strip() or "12.6"
+                                v_cmd = ':Dev.MVolt' if (is_pph and pcmd == 'mvolt') else ':Dev.MSVolt'
+                                c_steps.append({"Send": v_cmd, "Reply": "0", "Ref": f"${v_nm}", "Validation": f"({v_nm},%f,{v_dl},{v_ul});", "ExecMode": "2:0", "Description": f"Power#-#Measure Voltage {v_nm} ({v_dl}~{v_ul}V)"})
+                            else:
+                                i_cnt += 1
+                                c_nm = _safe_var(p_it.get("name") or ("gCurr" if i_cnt == 1 else f"gCurr_{i_cnt}"), f"gCurr_{i_cnt}")
+                                c_dl = str(p_it.get("dl") if p_it.get("dl") is not None else (dl_s or "0.15")).strip() or "0.15"
+                                c_ul = str(p_it.get("ul") if p_it.get("ul") is not None else (ul_s or "2.0")).strip() or "2.0"
+                                c_cnt = str(p_it.get("cnt") or "").strip()
+                                mb = ':Dev.MSCurr' if (is_ps2005 or is_pss) else (':Dev.MCurr' if (is_pph and p_act == 'mcurr') else (':Dev.MSCurr' if is_pph else f':Dev.Measure,"{p_ch}"'))
+                                mc = f"{mb},{c_cnt}" if (c_cnt and mb in (':Dev.MSCurr', ':Dev.MCurr')) else mb
+                                c_steps.append({"Send": mc, "Reply": "0", "Ref": f"${c_nm}", "Validation": f"({c_nm},%f,{c_dl},{c_ul});", "ExecMode": "2:0", "Description": f"Power#-#Measure Current {c_nm} ({c_dl}~{c_ul})"})
+                    elif p_act == "cycle":
                         c_steps.extend([
-                            {"Send": off_cmd, "ExecMode": "1", "Description": f"Power#-#{inst_nm} OFF"},
-                            {"Send": f':Delay,"{p_wait}"', "ExecMode": "0", "Description": "PC#-#Wait Power Discharge"},
-                            {"Send": on_cmd_tog, "ExecMode": "1", "Description": f"Power#-#{inst_nm} ON"},
+                            {"Send": off_cmd, "Reply": "0", "ExecMode": "1", "Description": f"Power#-#{inst_nm} OFF"},
+                            {"Send": f':Delay,"{p_wait}"', "Reply": "0", "ExecMode": "0", "Description": "PC#-#Wait Power Discharge"},
+                            {"Send": on_cmd_tog, "Reply": "0", "ExecMode": "1", "Description": f"Power#-#{inst_nm} ON"},
                         ])
                     elif p_act == "off":
-                        c_steps.append({"Send": off_cmd, "ExecMode": "1", "Description": f"Power#-#{inst_nm} Power OFF"})
+                        c_steps.append({"Send": off_cmd, "Reply": "0", "ExecMode": "1", "Description": f"Power#-#{inst_nm} Power OFF"})
+                    elif p_act == "msvolt":
+                        v_dl = dl_s or "11.4"
+                        v_ul = ul_s or "12.6"
+                        _register_ini_tokens(p_volt, g_set, "12")
+                        set_on = f':Dev.SetON,"{p_volt}","{p_curr}"' if (is_pph or is_pss or is_ps2005) else f':Dev.SwitchON,"{p_ch}"'
+                        c_steps.extend([
+                            {"Send": set_on, "Reply": "0", "ExecMode": "1", "Description": f"Power#-#Set {p_volt}V ON"},
+                            {"Send": f':Delay,"{p_wait}"', "Reply": "0", "ExecMode": "0", "Description": "PC#-#Stabilize Voltage"},
+                            {"Send": ':Dev.MSVolt', "Reply": "0", "Ref": "$gVolt", "Validation": f"(gVolt,%f,{v_dl},{v_ul});", "ExecMode": "2:0", "Description": f"Power#-#Check Voltage ({v_dl}~{v_ul}V)"},
+                        ])
+                        if bool(icfg.get("pwr_auto_off", False)):
+                            c_steps.append({"Send": off_cmd, "Reply": "0", "ExecMode": "3", "Description": "Power#-#Auto OFF after Voltage Check"})
                     elif p_act in ("mcurr", "mscurr"):
-                        m_dl = dl_s or "50"
-                        m_ul = ul_s or "800"
+                        m_dl = dl_s or "0.15"
+                        m_ul = ul_s or "2.0"
                         _register_ini_tokens(p_volt, g_set, "12")
                         meas_base = ':Dev.MSCurr' if (p_act == "mscurr" or is_ps2005 or is_pss) else (':Dev.MCurr' if is_pph else f':Dev.Measure,"{p_ch}"')
                         meas_cmd = f"{meas_base},{sample_cnt}" if (sample_cnt and meas_base == ':Dev.MSCurr') else meas_base
                         set_on = f':Dev.SetON,"{p_volt}","{p_curr}"' if (is_pph or is_pss or is_ps2005) else f':Dev.SwitchON,"{p_ch}"'
                         c_steps.extend([
-                            {"Send": set_on, "ExecMode": "1", "Description": f"Power#-#Set {p_volt}V ON"},
-                            {"Send": f':Delay,"{p_wait}"', "ExecMode": "0", "Description": "PC#-#Stabilize Current"},
-                            {"Send": meas_cmd, "Ref": "$gCurr", "Validation": f"(gCurr,%f,{m_dl},{m_ul})", "ExecMode": "2:0", "Description": f"Power#-#Check Current ({m_dl}~{m_ul})"},
+                            {"Send": set_on, "Reply": "0", "ExecMode": "1", "Description": f"Power#-#Set {p_volt}V ON"},
+                            {"Send": f':Delay,"{p_wait}"', "Reply": "0", "ExecMode": "0", "Description": "PC#-#Stabilize Current"},
+                            {"Send": meas_cmd, "Reply": "0", "Ref": "$gCurr", "Validation": f"(gCurr,%f,{m_dl},{m_ul});", "ExecMode": "2:0", "Description": f"Power#-#Check Current ({m_dl}~{m_ul})"},
                         ])
                         if bool(icfg.get("pwr_auto_off", False)):
-                            c_steps.append({"Send": off_cmd, "ExecMode": "3", "Description": f"Power#-#Auto OFF after Current Check"})
+                            c_steps.append({"Send": off_cmd, "Reply": "0", "ExecMode": "3", "Description": "Power#-#Auto OFF after Current Check"})
                     else:
                         _register_ini_tokens(p_volt, g_set, "12")
                         on_cmd = f':Dev.SetON,"{p_volt}","{p_curr}"' if (is_pph or is_pss or is_ps2005) else f':Dev.SwitchON,"{p_ch}"'
-                        c_steps.append({"Send": on_cmd, "ExecMode": "1", "Description": f"Power#-#{inst_nm} Power ON"})
-                    c_steps.append({"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"})
+                        c_steps.append({"Send": on_cmd, "Reply": "0", "ExecMode": "1", "Description": f"Power#-#{inst_nm} Power ON"})
+                    c_steps.append({"Send": ":ReleaseDevice", "Reply": "0", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"})
                 elif any(k in low_nm for k in ("u2004a", "e4418b")):
                     pm_fn = "txPWR" if "u2004a" in low_nm else "RFPWR"
                     raw_pms = icfg.get("pm_items")
@@ -2497,7 +2557,14 @@ def build_workspace_from_sequence(
                         ]
                 elif "fc6000" in low_nm:
                     fc_mode = str(icfg.get("fc_mode") or "fcrg").strip().lower()
-                    fc_sw = "FC6000-{1}" if bool(icfg.get("use_slot_switch", False)) else inst_nm
+                    fc_use_sw = bool(icfg.get("use_slot_switch", False))
+                    fc_sw = "FC6000-{1}" if fc_use_sw else inst_nm
+                    if fc_use_sw and not any(str(ir.get("Name") or "").strip().lower() == "fc6000-1" for ir in ws.get("instruments", [])):
+                        tpl_fc = next((dict(ir) for ir in ws.get("instruments", []) if str(ir.get("Name") or "").strip().lower() == "fc6000"), None)
+                        if tpl_fc:
+                            tpl_fc["Name"] = "FC6000-1"
+                            tpl_fc["Mount"] = station_name
+                            ws.setdefault("instruments", []).append(tpl_fc)
                     if fc_mode == "rst":
                         c_steps = [
                             {"Instrument": "Rst", "Switch": fc_sw, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
@@ -2560,21 +2627,21 @@ def build_workspace_from_sequence(
                                 "Functions": "RST", "Version": "1.0.0.2", "Switch": "", "Desc": "Acoustic TrustSystem RST"
                             })
                         c_steps = [
-                            {"Instrument": "RST", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "0", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
-                            {"Send": ':Dev.SN_Number,"*(ISN)"', "ExecMode": "0", "Description": "PC#-#TrustSystem SN_Number", "TestID": "ADOT009"},
+                            {"Instrument": "RST", "Switch": inst_nm, "Send": ":ObtainDevice", "Reply": "0", "ExecMode": "0", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                            {"Send": ':Dev.SN_Number,"*(ISN)"', "Reply": "1", "ExecMode": "0", "Description": "PC#-#TrustSystem SN_Number", "TestID": "ADOT009"},
                         ]
                         for ri_idx, rm in enumerate(rst_list):
                             goto_arg = "*$(TS_Phase),2000" if len(rst_list) == 1 else f"{rm['ts_phase']},2000"
                             rv = rm["ret_var"]
                             r_val_s = f"({rv},%f,{rm['dl']},{rm['ul']});" if (rm["dl"] or rm["ul"]) else ""
                             c_steps.extend([
-                                {"Send": f':Dev.Goto,"{goto_arg}"', "ExecMode": "0", "Description": f"TS#-#TrustSystem Goto ({rm['ts_phase']})", "TestID": "ADOT009"},
-                                {"Send": ':Dev.TSCommand,"Start,5000"', "ExecMode": "0", "Description": f"TS#-#Start TrustSystem ({rm['ts_phase']})", "TestID": "ADOT009"},
-                                {"Send": ':Func.ChkFileExit,"*$(exePath)\\ReturnData.txt","10000"', "ExecMode": "1", "Description": "TS#-#Check ReturnData.txt", "TestID": "B7PL025"},
-                                {"Send": ':Dev.TSEnd,"10000"', "ExecMode": "0", "Description": "TS#-#Wait TrustSystem Test End", "TestID": "ADOT009"},
-                                {"Send": f':Dev.ReturnData,"{rm["return_item"]}"', "Ref": f"${rv}" if rv else "", "Validation": r_val_s, "ExecMode": "1", "Description": f"TS#-#ReturnData {rm['return_item']}", "TestID": "IOSP126"},
+                                {"Send": f':Dev.Goto,"{goto_arg}"', "Reply": "1", "ExecMode": "0", "Description": f"TS#-#TrustSystem Goto ({rm['ts_phase']})", "TestID": "ADOT009"},
+                                {"Send": ':Dev.TSCommand,"Start,5000"', "Reply": "1", "ExecMode": "0", "Description": f"TS#-#Start TrustSystem ({rm['ts_phase']})", "TestID": "ADOT009"},
+                                {"Send": ':Func.ChkFileExit,"*$(exePath)\\ReturnData.txt","10000"', "Reply": "0", "ExecMode": "1", "Description": "TS#-#Check ReturnData.txt", "TestID": "B7PL025"},
+                                {"Send": ':Dev.TSEnd,"10000"', "Reply": "1", "ExecMode": "0", "Description": "TS#-#Wait TrustSystem Test End", "TestID": "ADOT009"},
+                                {"Send": f':Dev.ReturnData,"{rm["return_item"]}"', "Reply": "1", "Ref": f"${rv}" if rv else "", "Validation": r_val_s, "ExecMode": "1", "Description": f"TS#-#ReturnData {rm['return_item']}", "TestID": "IOSP126"},
                             ])
-                        c_steps.append({"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"})
+                        c_steps.append({"Send": ":ReleaseDevice", "Reply": "0", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"})
                     else:
                         parse_tool = str(icfg.get("parse_tool") or "TrustSystem_Return_Tool.exe").strip() or "TrustSystem_Return_Tool.exe"
                         c_steps = [{"Send": ':ObtainSubDevice,"RST"', "ExecMode": "1", "Description": "PC#-#Obtain TrustSystem SubDevice RST", "TestID": "B7PL025"}]

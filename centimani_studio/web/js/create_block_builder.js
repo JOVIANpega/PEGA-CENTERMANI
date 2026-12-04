@@ -449,7 +449,7 @@
       case 'start':
         return { project: 'PEGA_NEW', station: 'MB', dut_count: 1, debug_mode: '1', sfis_enable: '0' };
       case 'isn':
-        return { enable_scan: true, barcode_name: 'ISN', isn_len: 3, isn_pattern: '[0-9A-Z]' };
+        return { enable_scan: true, barcode_name: 'ISN', isn_len: '17', isn_pattern: '[0-9A-F]' };
       case 'sfis_route':
         return Object.assign({}, base, {
           sfis_mode: 'offline',
@@ -637,6 +637,9 @@
     fxDetailOpen: false,
     varCheckTipOpen: false,
     livePreviewOpen: false,
+    livePreviewShowAllRows: false,
+    instSummaryOpen: true,
+    instSummaryShowAll: false,
     iniPreviewOpen: false,
     stripExpandGroups: false,
     sfisProfilesLoaded: false,
@@ -1092,8 +1095,8 @@
     if (elProj) elProj.value = sc.project || ic.project || 'PEGA_NEW';
     if (elSt) elSt.value = sc.station || ic.station || 'MB';
     if (elDut) elDut.value = String(sc.dut_count || ic.dut_count || 1);
-    if (elLen) elLen.value = String(ic.isn_len || 3);
-    if (elPat) elPat.value = ic.isn_pattern || '[0-9A-Z]';
+    if (elLen) elLen.value = (ic.isn_len !== undefined && ic.isn_len !== null) ? String(ic.isn_len) : '17';
+    if (elPat) elPat.value = (ic.isn_pattern !== undefined && ic.isn_pattern !== null) ? ic.isn_pattern : '[0-9A-F]';
     if (typeof window.updateIsnRulePreview === 'function') window.updateIsnRulePreview();
   }
 
@@ -1572,6 +1575,60 @@
       if (typeof window.bbRefreshLiveScriptPreview === 'function') window.bbRefreshLiveScriptPreview(idx);
     }
     if (rerender) bbRender();
+  };
+
+  window.bbUpdateIsnLive = function (idx, key, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config[key] = val;
+    it.configured = true;
+    _syncCompatInputsFromIsnBlock();
+    const nm = String(it.config.barcode_name != null ? it.config.barcode_name : 'ISN').trim() || 'ISN';
+    const ln = it.config.isn_len == null ? '' : String(it.config.isn_len).trim();
+    const pt = it.config.isn_pattern == null ? '' : String(it.config.isn_pattern).trim();
+    const expr = (nm === 'QRISN' && !ln && !pt) ? '{QRISN,,}' : `{  ${nm},${ln},${pt}  }`;
+    const prevEl = document.getElementById(`bbIsnRulePreview_${idx}`);
+    if (prevEl) prevEl.textContent = expr;
+    const hintEl = document.getElementById(`bbIsnRuleHint_${idx}`);
+    if (hintEl) {
+      hintEl.textContent = (!ln && !pt)
+        ? `不限長度 QR / 複合條碼（常見於 11. LOCK，搭配下方 StringScan 依分隔符拆出多欄變數）`
+        : `傳統固定碼數條碼：掃碼必須滿 ${ln || '不限'} 碼且符合 ${pt || '任意字元'} 才允許開始測試`;
+    }
+    const iniBox = document.getElementById('bbLinkedIniBadgeBox');
+    if (iniBox) iniBox.innerHTML = _renderLinkedIniBadge(it, idx);
+    if (typeof window.bbRefreshLiveScriptPreview === 'function') window.bbRefreshLiveScriptPreview(idx);
+  };
+
+  window.bbSetIsnPreset = function (idx, presetKey) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.enable_scan = true;
+    it.config.string_scan_enabled = false;
+    if (presetKey === '15_num') {
+      Object.assign(it.config, { barcode_name: 'ISN', isn_len: '15', isn_pattern: '[0-9]' });
+    } else if (presetKey === '12_alnum') {
+      Object.assign(it.config, { barcode_name: 'ISN', isn_len: '12', isn_pattern: '[0-9A-Z]' });
+    } else {
+      Object.assign(it.config, { barcode_name: 'ISN', isn_len: '17', isn_pattern: '[0-9A-F]' });
+    }
+    it.configured = true;
+    _syncCompatInputsFromIsnBlock();
+    bbRender();
+  };
+
+  window.bbUpdateListField = function (idx, listKey, rowIdx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it || !it.config) return;
+    const arr = it.config[listKey];
+    if (!Array.isArray(arr) || !arr[rowIdx]) return;
+    arr[rowIdx][field] = val;
+    it.configured = true;
+    const iniBox = document.getElementById('bbLinkedIniBadgeBox');
+    if (iniBox) iniBox.innerHTML = _renderLinkedIniBadge(it, idx);
+    if (typeof window.bbRefreshLiveScriptPreview === 'function') window.bbRefreshLiveScriptPreview(idx);
   };
 
   window.bbToggleItemAdv = function (navIdx, checked) {
@@ -2791,6 +2848,7 @@
     it.config.string_scan_fmt = '-%en-%en-%en-%en-%en-%en';
     it.config.string_scan_ref = '$gL1;$gL2;$gL3;$gL4;$gL5;$gL6;';
     it.configured = true;
+    _syncCompatInputsFromIsnBlock();
     bbRender();
   };
 
@@ -2954,6 +3012,10 @@
     BB_STATE.instListCollapsed = false;
     BB_STATE.showPendingInsts = false;
     BB_STATE.showPendingRfInsts = false;
+    BB_STATE.instSummaryOpen = true;
+    BB_STATE.instSummaryShowAll = false;
+    BB_STATE.livePreviewOpen = false;
+    BB_STATE.livePreviewShowAllRows = false;
     BB_STATE.qaIdx = 0;
     BB_STATE.exportOpts = {
       station_name_mode: 'fixed',
@@ -3480,10 +3542,186 @@
           out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.${pfn},"${pm.freq}","${pm.loss}"`, reply: '0', ref: `$${vn}`, val: `(${vn},%f,${pm.dl},${pm.ul})`, em: '2:0', tid: 'WFOT036' });
         });
         out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else if (/pph1503|pss1503|ps2005|ipower|ipro|chroma615/i.test(nm)) {
+        const lowN = nm.toLowerCase();
+        const isPph = lowN.includes('pph1503');
+        const isPss = lowN.includes('pss1503');
+        const isPs2005 = lowN.includes('ps2005');
+        const pAct = String(c.pwr_action || 'mscurr').toLowerCase();
+        const pCh = String(c.pwr_ch || '1').trim() || '1';
+        const pVolt = String(c.pwr_volt || '12').trim() || '12';
+        const pCurr = String(c.pwr_curr || (isPs2005 ? '4' : '2')).trim() || (isPs2005 ? '4' : '2');
+        const pWait = String(c.pwr_wait_ms || '500').trim() || '500';
+        const sCnt = String(c.pwr_sample_cnt || '').trim();
+        const offCmd = isPph ? ':Dev.OUTONOFF,"OFF"' : ((isPss || isPs2005) ? ':Dev.OutOnOff,"OFF"' : `:Dev.SwitchOFF,"${pCh}"`);
+        const onTog = isPph ? ':Dev.OUTONOFF,"ON"' : ((isPss || isPs2005) ? ':Dev.OutOnOff,"ON"' : `:Dev.SwitchON,"${pCh}"`);
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        if (Array.isArray(c.psu_items) && c.psu_items.length && (pAct === 'multi' || c.psu_multi_enabled)) {
+          let vc = 0; let ic = 0;
+          c.psu_items.forEach((pi) => {
+            const pcmd = String((pi && pi.cmd) || 'mscurr').toLowerCase();
+            if (pcmd === 'seton') {
+              const pv = String(pi.volt || pVolt || '12').trim();
+              const pc = String(pi.curr || pCurr || '4').trim();
+              const pw = String(pi.wait_ms != null ? pi.wait_ms : pWait).trim();
+              out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: (isPph || isPss || isPs2005) ? `:Dev.SetON,"${pv}","${pc}"` : `:Dev.SwitchON,"${pCh}"`, reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+              if (pw && pw !== '0') out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Delay,"${pw}"`, reply: '0', ref: '', val: '', em: '0', tid: 'B7PL025' });
+            } else if (pcmd === 'delay') {
+              out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Delay,"${pi.wait_ms || '500'}"`, reply: '0', ref: '', val: '', em: '0', tid: 'B7PL025' });
+            } else if (pcmd === 'off') {
+              out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: offCmd, reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+            } else if (pcmd === 'msvolt' || pcmd === 'mvolt') {
+              vc++;
+              const vn = String(pi.name || (vc === 1 ? 'gVolt' : `gVolt_${vc}`)).replace(/\s+/g, '_');
+              out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: (isPph && pcmd === 'mvolt') ? ':Dev.MVolt' : ':Dev.MSVolt', reply: '0', ref: `$${vn}`, val: `(${vn},%f,${pi.dl || '11.4'},${pi.ul || '12.6'});`, em: '2:0', tid: 'B7PL025' });
+            } else {
+              ic++;
+              const cn = String(pi.name || (ic === 1 ? 'gCurr' : `gCurr_${ic}`)).replace(/\s+/g, '_');
+              const mb = (isPs2005 || isPss) ? ':Dev.MSCurr' : (isPph ? ':Dev.MSCurr' : `:Dev.Measure,"${pCh}"`);
+              const mc = (pi.cnt && mb === ':Dev.MSCurr') ? `${mb},${pi.cnt}` : mb;
+              out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: mc, reply: '0', ref: `$${cn}`, val: `(${cn},%f,${pi.dl || c.dl_val || '0.15'},${pi.ul || c.ul_val || '2.0'});`, em: '2:0', tid: 'B7PL025' });
+            }
+          });
+        } else if (pAct === 'cycle') {
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: offCmd, reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Delay,"${pWait}"`, reply: '0', ref: '', val: '', em: '0', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: onTog, reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        } else if (pAct === 'off') {
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: offCmd, reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        } else if (pAct === 'msvolt') {
+          const vDl = c.dl_val || '11.4';
+          const vUl = c.ul_val || '12.6';
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: (isPph || isPss || isPs2005) ? `:Dev.SetON,"${pVolt}","${pCurr}"` : `:Dev.SwitchON,"${pCh}"`, reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Delay,"${pWait}"`, reply: '0', ref: '', val: '', em: '0', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Dev.MSVolt', reply: '0', ref: '$gVolt', val: `(gVolt,%f,${vDl},${vUl});`, em: '2:0', tid: 'B7PL025' });
+          if (c.pwr_auto_off) out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: offCmd, reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+        } else if (pAct === 'mcurr' || pAct === 'mscurr') {
+          const mDl = c.dl_val || '0.15';
+          const mUl = c.ul_val || '2.0';
+          const mb = (pAct === 'mscurr' || isPs2005 || isPss) ? ':Dev.MSCurr' : (isPph ? ':Dev.MCurr' : `:Dev.Measure,"${pCh}"`);
+          const mc = (sCnt && mb === ':Dev.MSCurr') ? `${mb},${sCnt}` : mb;
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: (isPph || isPss || isPs2005) ? `:Dev.SetON,"${pVolt}","${pCurr}"` : `:Dev.SwitchON,"${pCh}"`, reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Delay,"${pWait}"`, reply: '0', ref: '', val: '', em: '0', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: mc, reply: '0', ref: '$gCurr', val: `(gCurr,%f,${mDl},${mUl});`, em: '2:0', tid: 'B7PL025' });
+          if (c.pwr_auto_off) out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: offCmd, reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+        } else {
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: (isPph || isPss || isPs2005) ? `:Dev.SetON,"${pVolt}","${pCurr}"` : `:Dev.SwitchON,"${pCh}"`, reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        }
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else if (/keithley2302/i.test(nm)) {
+        const pAct = String(c.pwr_action || 'mcurr').toLowerCase();
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        if (pAct === 'off') {
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Dev.Send,"*RST"', reply: '0', ref: '', val: '', em: '1', tid: 'BRME027' });
+        } else {
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.Send,":VOLT ${c.pwr_volt || '2.85'};:CURR ${c.pwr_curr || '3'};:OUTP ON;"`, reply: '0', ref: '', val: '', em: '1', tid: 'BRME027' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Dev.MSCURR,"DC"', reply: '0', ref: '$gCurr', val: `(gCurr,%f,${c.dl_val || '0.05'},${c.ul_val || '0.80'});`, em: '2:0', tid: 'BRME027' });
+        }
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else if (/^rst/i.test(nm)) {
+        const rsts = _ensureRstItems(c);
+        const rstDrv = c.rst_driver_mode || 'main';
+        if (rstDrv === 'main') {
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '0', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Dev.SN_Number,"*(ISN)"', reply: '1', ref: '', val: '', em: '0', tid: 'ADOT009' });
+          rsts.forEach((rm) => {
+            const gArg = rsts.length === 1 ? '*$(TS_Phase),2000' : `${rm.ts_phase},2000`;
+            const rv = rm.ret_var || 'TS_SPL';
+            out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.Goto,"${gArg}"`, reply: '1', ref: '', val: '', em: '0', tid: 'ADOT009' });
+            out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Dev.TSCommand,"Start,5000"', reply: '1', ref: '', val: '', em: '0', tid: 'ADOT009' });
+            out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Func.ChkFileExit,"*$(exePath)\\ReturnData.txt","10000"', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+            out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Dev.TSEnd,"10000"', reply: '1', ref: '', val: '', em: '0', tid: 'ADOT009' });
+            out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.ReturnData,"${rm.return_item || 'Freqresp -SPK-in1,0'}"`, reply: '1', ref: `$${rv}`, val: (rm.dl || rm.ul) ? `(${rv},%f,${rm.dl},${rm.ul});` : '', em: '1', tid: 'IOSP126' });
+          });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+        } else {
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainSubDevice,"RST"', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+          rsts.forEach((rm) => {
+            const gArg = rsts.length === 1 ? '*$(TS_Phase),2000' : `${rm.ts_phase},2000`;
+            const rv = rm.ret_var || 'TS_SPL';
+            out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Utility.DFile,"ReturnData.txt"', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+            out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:sDev.Goto,"${gArg}"`, reply: '0', ref: '', val: '', em: '1', tid: 'ADOT009' });
+            out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':sDev.TSCommand,"Start,5000"', reply: '0', ref: '', val: '', em: '2:0', tid: 'ADOT009' });
+            out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':sDev.TSEnd,"10000"', reply: '0', ref: '', val: '', em: '2:0', tid: 'ADOT009' });
+            out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Utility.CMD,"${c.parse_tool || 'TrustSystem_Return_Tool.exe'}","ReturnData.txt","on"`, reply: '0', ref: `$${rv}`, val: `(${rv},%f,${rm.dl || '50.0'},${rm.ul || '105.0'})`, em: '2:0', tid: 'IOSP126' });
+          });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseSubDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+        }
+      } else if (/fc6000/i.test(nm)) {
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        if ((c.fc_mode || 'fcrg') === 'rst') {
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Dev.Rst', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        } else {
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Dev.GSN', reply: '0', ref: '$fcSN', val: '', em: '1', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Dev.CHECK,"FCPM-6000RC,1,500"', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Dev.rFRPW', reply: '0', ref: '$sg_Freq;\n$sg_PWR;', val: `(sg_Freq,%f,${c.dl_val || '433.4200'},${c.ul_val || '434.4200'});\n(sg_PWR,%f,${c.pwr_dl || '-20'},${c.pwr_ul || '20'});`, em: '2:1', tid: 'WFOT036' });
+        }
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else if (/scptds/i.test(nm)) {
+        const scs = _ensureScopeItems(c);
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        scs.forEach((sc, si) => {
+          const vn = scs.length === 1 ? 'gScopeVal' : `gScopeVal_${si + 1}`;
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.${sc.func || 'PK2PK'},"${sc.ch || 'CH1'}"`, reply: '0', ref: `$${vn}`, val: `(${vn},%f,${sc.dl},${sc.ul})`, em: '2:0', tid: 'IOMD100' });
+        });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else if (/dio6509/i.test(nm)) {
+        const dp = c.dio_pin || 'P0.0';
+        const da = (c.dio_action || 'high').toLowerCase();
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        if (da === 'read') {
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.DI_Read,"${dp}"`, reply: '0', ref: '$gDioState', val: `(gDioState,%d,${c.dl_val || '1'},${c.ul_val || '1'})`, em: '2:0', tid: 'B7PL025' });
+        } else {
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.DO_Write,"${dp}","${da === 'high' ? '1' : '0'}"`, reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        }
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else if (/san9000/i.test(nm)) {
+        const sm = String(c.sa_mode || 'RFPWR').toUpperCase();
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.${sm},"${c.sa_freq || '2437'}","${c.sa_span || '20'}"`, reply: '0', ref: '$gSaVal', val: `(gSaVal,%f,${c.dl_val || '-10'},${c.ul_val || '25'})`, em: '2:0', tid: 'WFOT036' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else if (/osp120/i.test(nm)) {
+        const sp = String(c.rf_sw_port || '1');
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.Power,"${sp}","${c.osp_freq || '2441'}"`, reply: '0', ref: '$gNftPwr', val: `(gNftPwr,%f,${c.dl_val || '-60'},${c.ul_val || '25'})`, em: '2:0', tid: 'WFOT036' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else if (/vnxrfsw/i.test(nm)) {
+        const sp = String(c.rf_sw_port || '1');
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:ObtainSubDevice,"${nm}"`, reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        if (!c.subdev_cmd) {
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':sDev.gInfo', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:sDev.setSwitch,"1","${sp}"`, reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        } else {
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: c.subdev_cmd, reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        }
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseSubDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else if (/chroma6310|keithley2380/i.test(nm)) {
+        const elFn = /chroma6310/i.test(nm) ? 'DCLoad' : 'E-Load';
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.${elFn},"${c.eload_mode || 'CC'}","${c.eload_val || '1.0'}"`, reply: '0', ref: '$gLoadVal', val: `(gLoadVal,%f,${c.dl_val || '0.9'},${c.ul_val || '1.1'})`, em: '2:0', tid: 'BRME027' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else if (/ni4461|hxtaudio|sau3751/i.test(nm)) {
+        const auFn = (/ni4461|hxtaudio/i.test(nm)) ? 'Audio' : 'RFPWR';
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.${auFn},"${c.audio_freq || '1000'}"`, reply: '0', ref: '$gAudioVal', val: `(gAudioVal,%f,${c.dl_val || '60.0'},${c.ul_val || '100.0'})`, em: '2:0', tid: 'ADOT009' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else if (/devuart|scpicontroller|transmitter/i.test(nm)) {
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:ObtainSubDevice,"${nm}"`, reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: c.subdev_cmd || (/devuart/i.test(nm) ? ':sDev.Announce,"SAT{1},start"' : ':sDev.OnOff,"ON"'), reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseSubDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
       } else {
         out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
         out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.${nm}`, reply: '0', ref: '', val: (c.dl_val || c.ul_val) ? `(${c.dl_val || ''}~${c.ul_val || ''})` : '', em: c.exec_mode || '1', tid: c.test_id || 'B7PL025' });
         out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      }
+    } else if (it.kind === 'isn') {
+      const bName = String(c.barcode_name != null ? c.barcode_name : 'ISN').trim() || 'ISN';
+      const bLen = c.isn_len == null ? '' : String(c.isn_len).trim();
+      const bPat = c.isn_pattern == null ? '' : String(c.isn_pattern).trim();
+      const scanExpr = (c.enable_scan === false) ? '(免掃條碼 — 留空)' : ((bName === 'QRISN' && !bLen && !bPat) ? '{QRISN,,}' : `{  ${bName},${bLen},${bPat}  }`);
+      out.push({ titleBase: '[DUTs] ScanBarcode', overridePhase: 'DUTs 分頁', defRm: '0', defRt: '', send: `ScanBarcode = ${scanExpr}`, reply: '', ref: '', val: '', em: '-', tid: '-' });
+      if (c.string_scan_enabled) {
+        out.push({ titleBase: '0,GetQRLabel', overridePhase: '0', defRm: 'none', defRt: '', send: `:Utility.StringScan,"*(${bName})","${c.string_scan_fmt || '-%en-%en-%en'}"`, reply: '0', ref: c.string_scan_ref || '$gL1;$gL2;$gL3;', val: '', em: '1', tid: 'B7PL025' });
       }
     } else {
       const m = META_BY_KIND[it.kind] || {};
@@ -3501,7 +3739,7 @@
     if (!entry || !entry.item) return '';
     const item = entry.item;
     const parentGrp = entry.parentGroup;
-    const showPreview = (item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || item.kind === 'var_check' || item.kind === 'inst' || (item.kind === 'fixture' && item.config && item.config.fixture_type !== 'none') || !!parentGrp);
+    const showPreview = (item.kind === 'isn' || item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || item.kind === 'var_check' || item.kind === 'inst' || (item.kind === 'fixture' && item.config && item.config.fixture_type !== 'none') || !!parentGrp);
     if (!showPreview) return '';
 
     const rows = [];
@@ -3539,11 +3777,22 @@
       });
     }
 
+    const foldLimit = 5;
+    const isMany = rows.length > foldLimit;
+    const showAllRows = !!BB_STATE.livePreviewShowAllRows;
+    const visibleRows = (isMany && !showAllRows) ? rows.slice(0, foldLimit) : rows;
     const firstSend = (rows[0] && rows[0].send) ? String(rows[0].send) : '';
     const titleHtml = `<span style="font-size:0.94rem; font-weight:900; color:#1E3A8A;">📄 即時 Excel 腳本列預覽（共 ${rows.length} 列${parentGrp ? ' · 藍底為目前編輯子步驟' : ''}）</span>`;
-    const summaryHtml = firstSend ? `${_esc(firstSend)}${rows.length > 1 ? ` … 共 ${rows.length} 列` : ''}` : `共 ${rows.length} 列`;
+    const summaryHtml = firstSend ? `${_esc(firstSend)}${rows.length > 1 ? ` … 共 ${rows.length} 列（點右側 >> 展開）` : ''}` : `共 ${rows.length} 列`;
     const tableHtml = `
-      <div style="font-size:0.84rem; color:#475569; font-weight:700; margin-bottom:6px;">Station Sheet 寫入格式（修改欄位即時連動）</div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+        <span style="font-size:0.84rem; color:#475569; font-weight:700;">Station Sheet / DUTs 寫入格式（輸入文字與參數即時連動）</span>
+        ${isMany ? `
+          <button type="button" class="bb-hmi-btn" style="padding:3px 10px; font-size:0.82rem;" onclick="BB_STATE.livePreviewShowAllRows=!BB_STATE.livePreviewShowAllRows; bbRefreshLiveScriptPreview(${navIdx});">
+            ${showAllRows ? `▲ 收合僅看前 ${foldLimit} 列` : `▼ 展開全部 ${rows.length} 列（目前已摺疊 ${rows.length - foldLimit} 列）`}
+          </button>
+        ` : ''}
+      </div>
       <div style="overflow-x:auto;">
         <table class="mono" style="width:100%; border-collapse:collapse; font-size:0.86rem; background:#F8FAFC;">
           <thead>
@@ -3559,7 +3808,7 @@
             </tr>
           </thead>
           <tbody>
-            ${rows.map(r => `
+            ${visibleRows.map(r => `
               <tr style="background:${(parentGrp && r.isCurrentSub) ? '#EFF6FF' : (r.overridePhase ? '#FFFBEB' : '#FFFFFF')}; color:#0F172A;">
                 <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; font-weight:800; color:#1D4ED8;">${_esc(r.phaseCell)}</td>
                 <td style="padding:4px 8px; border:1px solid #CBD5E1; white-space:nowrap; font-weight:700;">${_esc(r.titleCell)}</td>
@@ -4620,7 +4869,7 @@
     if (!it) return { sub: '', chip: '' };
     switch (it.kind) {
       case 'start': return { sub: `${c.dut_count || 1} DUT · ${c.station || 'MB'}`, chip: '' };
-      case 'isn': return { sub: c.enable_scan === false ? '免掃碼' : `${c.isn_len ?? 3}碼 ${c.isn_pattern || ''}`, chip: '' };
+      case 'isn': return { sub: c.enable_scan === false ? '免掃碼' : `${(c.isn_len !== undefined && c.isn_len !== '') ? c.isn_len : '不限'}碼 ${c.isn_pattern || ''}`, chip: '' };
       case 'sfis_route': return { sub: c.sfis_mode === 'online' ? '連線 CheckRoute' : '離線 / CheckRoute', chip: '' };
       case 'sfis_rw': {
         const fn = String(c.field_name != null ? c.field_name : (c.table_name || 'MAC1')).trim() || String(c.table_name || 'ASSIGN_SSN');
@@ -5684,15 +5933,17 @@
     const k = String(nm || '').trim().toLowerCase();
     if (/pph1503|pss1503|ps2005/.test(k)) {
       const offCmd = /pph1503/.test(k) ? ':Dev.OUTONOFF,"OFF"' : ':Dev.OutOnOff,"OFF"';
+      const defC = /ps2005/.test(k) ? '4' : '2';
       return {
         badge: '🟢 Peter 產線實戰已驗證',
         presets: [
-          { lbl: '⚡ 上電並量開機電流 (SetON + MSCurr)', tag: '🟢 實戰主力', patch: { pwr_action: 'mscurr', pwr_auto_off: false, pwr_volt: '12', pwr_curr: /ps2005/.test(k) ? '4' : '2', pwr_wait_ms: '500', pwr_sample_cnt: '', dl_val: '50', ul_val: '800', title_name: `${nm} Power On & Current` } },
-          { lbl: '🔌 上電量電流 ＋ 測完自動關電 (一條龍)', tag: '🟢 全套組合', patch: { pwr_action: 'mscurr', pwr_auto_off: true, pwr_volt: '12', pwr_curr: /ps2005/.test(k) ? '4' : '2', pwr_wait_ms: '500', pwr_sample_cnt: '5', dl_val: '50', ul_val: '800', title_name: `${nm} Power Cycle & Current` } },
-          { lbl: '📊 採樣 5 次平均電流 (MSCurr,5)', tag: '🟢 Peter 推薦', patch: { pwr_action: 'mscurr', pwr_auto_off: false, pwr_volt: '12', pwr_curr: /ps2005/.test(k) ? '4' : '2', pwr_wait_ms: '500', pwr_sample_cnt: '5', dl_val: '50', ul_val: '800', title_name: `${nm} Avg 5 Current` } },
-          { lbl: '🔴 安全關閉供電 (OFF)', tag: '🟢 實戰必備', patch: { pwr_action: 'off', title_name: `${nm} Power OFF` } },
+          { lbl: '⚡ 上電並量開機電流 (SetON + MSCurr)', tag: '🟢 實戰主力', patch: { pwr_action: 'mscurr', psu_multi_enabled: false, pwr_auto_off: false, pwr_volt: '12', pwr_curr: defC, pwr_wait_ms: '500', pwr_sample_cnt: '', dl_val: '0.15', ul_val: '2.0', title_name: `${nm} Power On & Current` } },
+          { lbl: '🔋⚡ 上電並同測：電流 ＋ 電壓 (SetON + MSCurr + MSVolt)', tag: '🟢 雙測組合', patch: { pwr_action: 'multi', psu_multi_enabled: true, pwr_volt: '12', pwr_curr: defC, pwr_wait_ms: '500', psu_items: [{ cmd: 'seton', volt: '12', curr: defC, wait_ms: '500' }, { cmd: 'mscurr', name: 'gCurr', dl: '0.15', ul: '2.0', cnt: '' }, { cmd: 'msvolt', name: 'gVolt', dl: '11.4', ul: '12.6', cnt: '' }], title_name: `${nm} Power On V+I Check` } },
+          { lbl: '🔌 上電量電流 ＋ 測完自動關電 (一條龍)', tag: '🟢 全套組合', patch: { pwr_action: 'mscurr', psu_multi_enabled: false, pwr_auto_off: true, pwr_volt: '12', pwr_curr: defC, pwr_wait_ms: '500', pwr_sample_cnt: '5', dl_val: '0.15', ul_val: '2.0', title_name: `${nm} Power Cycle & Current` } },
+          { lbl: '📊 採樣 5 次平均電流 (MSCurr,5)', tag: '🟢 Peter 推薦', patch: { pwr_action: 'mscurr', psu_multi_enabled: false, pwr_auto_off: false, pwr_volt: '12', pwr_curr: defC, pwr_wait_ms: '500', pwr_sample_cnt: '5', dl_val: '0.15', ul_val: '2.0', title_name: `${nm} Avg 5 Current` } },
+          { lbl: '🔴 安全關閉供電 (OFF)', tag: '🟢 實戰必備', patch: { pwr_action: 'off', psu_multi_enabled: false, title_name: `${nm} Power OFF` } },
         ],
-        verifiedCmds: [`:Dev.SetON,"12","2" (🟢 產線實戰)`, `:Dev.MSCurr / :Dev.MSCurr,5 (🟢 產線實戰)`, `${offCmd} (🟢 產線實戰)`],
+        verifiedCmds: [`:Dev.SetON,"12","${defC}" (🟢 產線實戰)`, `:Dev.MSCurr / :Dev.MSCurr,5 (🟢 產線實戰)`, `:Dev.MSVolt (🔵 ${/pph1503/.test(k) ? 'PPH1503.dll' : 'PSS2005.dll'})`, `${offCmd} (🟢 產線實戰)`],
       };
     }
     if (/ipower2401/.test(k)) {
@@ -6086,6 +6337,202 @@
     bbRender();
   };
 
+  function _ensurePsuItems(c, selectedName) {
+    const isPs2005 = /ps2005/i.test(selectedName || '');
+    const pv = String(c.pwr_volt || '12').trim() || '12';
+    const pc = String(c.pwr_curr || (isPs2005 ? '4' : '2')).trim() || (isPs2005 ? '4' : '2');
+    const pw = String(c.pwr_wait_ms || '500').trim() || '500';
+    if (!Array.isArray(c.psu_items) || !c.psu_items.length) {
+      c.psu_items = [
+        { cmd: 'seton', volt: pv, curr: pc, wait_ms: pw },
+        { cmd: 'mscurr', name: 'gCurr', dl: String(c.dl_val || '0.15'), ul: String(c.ul_val || '2.0'), cnt: String(c.pwr_sample_cnt || '') },
+      ];
+      if (c.pwr_action === 'msvolt') {
+        c.psu_items[1] = { cmd: 'msvolt', name: 'gVolt', dl: String(c.dl_val || '11.4'), ul: String(c.ul_val || '12.6'), cnt: '' };
+      }
+      if (c.pwr_auto_off) {
+        c.psu_items.push({ cmd: 'off' });
+      }
+    }
+    return c.psu_items;
+  }
+
+  window.bbPsuSetAction = function (idx, act) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.pwr_action = act;
+    it.config.psu_multi_enabled = (act === 'multi');
+    if (act === 'multi') _ensurePsuItems(it.config, it.config.inst_name || 'PS2005');
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbPsuQuickCombo = function (idx, comboKey) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const nm = it.config.inst_name || 'PS2005';
+    const isPs2005 = /ps2005/i.test(nm);
+    const pv = String(it.config.pwr_volt || '12').trim() || '12';
+    const pc = String(it.config.pwr_curr || (isPs2005 ? '4' : '2')).trim() || (isPs2005 ? '4' : '2');
+    const pw = String(it.config.pwr_wait_ms || '500').trim() || '500';
+    it.config.pwr_action = 'multi';
+    it.config.psu_multi_enabled = true;
+    if (comboKey === 'vi_both') {
+      it.config.psu_items = [
+        { cmd: 'seton', volt: pv, curr: pc, wait_ms: pw },
+        { cmd: 'mscurr', name: 'gCurr', dl: '0.15', ul: '2.0', cnt: '' },
+        { cmd: 'msvolt', name: 'gVolt', dl: '11.4', ul: '12.6', cnt: '' },
+      ];
+      it.config.title_name = `${nm} Power On V+I Check`;
+    } else if (comboKey === 'dual_rail_5_12') {
+      it.config.psu_items = [
+        { cmd: 'seton', volt: '5', curr: pc, wait_ms: '500' },
+        { cmd: 'msvolt', name: 'V_5V', dl: '4.75', ul: '5.25', cnt: '' },
+        { cmd: 'mscurr', name: 'I_5V', dl: '0.05', ul: '1.5', cnt: '' },
+        { cmd: 'seton', volt: '12', curr: pc, wait_ms: '500' },
+        { cmd: 'msvolt', name: 'V_12V', dl: '11.4', ul: '12.6', cnt: '' },
+        { cmd: 'mscurr', name: 'I_12V', dl: '0.15', ul: '2.0', cnt: '' },
+        { cmd: 'off' },
+      ];
+      it.config.title_name = `${nm} 5V & 12V Sweep V+I`;
+    }
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbPsuAddRow = function (idx, cmdKind) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const nm = it.config.inst_name || 'PS2005';
+    const items = _ensurePsuItems(it.config, nm);
+    it.config.pwr_action = 'multi';
+    it.config.psu_multi_enabled = true;
+    const n = items.length + 1;
+    if (cmdKind === 'msvolt') {
+      const pv = parseFloat(it.config.pwr_volt || '12') || 12;
+      items.push({ cmd: 'msvolt', name: `gVolt_${n}`, dl: (pv * 0.95).toFixed(2), ul: (pv * 1.05).toFixed(2), cnt: '' });
+    } else if (cmdKind === 'mscurr') {
+      items.push({ cmd: 'mscurr', name: `gCurr_${n}`, dl: '0.15', ul: '2.0', cnt: '' });
+    } else if (cmdKind === 'seton') {
+      items.push({ cmd: 'seton', volt: String(it.config.pwr_volt || '12'), curr: String(it.config.pwr_curr || '4'), wait_ms: '500' });
+    } else if (cmdKind === 'delay') {
+      items.push({ cmd: 'delay', wait_ms: '500' });
+    } else if (cmdKind === 'off') {
+      items.push({ cmd: 'off' });
+    }
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbPsuUpdateVoltCurrLive = function (idx, field, val) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config[field] = val;
+    it.configured = true;
+    const vEl = document.getElementById(`bbPsuLcdVolt_${idx}`);
+    if (vEl && field === 'pwr_volt') vEl.textContent = `${val || '0'} V`;
+    const cEl = document.getElementById(`bbPsuLcdCurr_${idx}`);
+    if (cEl && field === 'pwr_curr') cEl.textContent = `${val || '0'} A`;
+    const iniBox = document.getElementById('bbLinkedIniBadgeBox');
+    if (iniBox) iniBox.innerHTML = _renderLinkedIniBadge(it, idx);
+    if (typeof window.bbRefreshLiveScriptPreview === 'function') window.bbRefreshLiveScriptPreview(idx);
+  };
+
+  function _renderInstScheduledSummary(c, selectedName, hmiKind) {
+    const rows = [];
+    if (hmiKind === 'ni6009') {
+      (c.channels || []).forEach(ch => {
+        rows.push({ kind: 'Voltage (NI)', target: `AI${ch.ch}`, varName: `$${ch.name}`, range: `${ch.dl} ~ ${ch.ul} V` });
+      });
+    } else if (hmiKind === 'dmm') {
+      _ensureDmmItems(c, selectedName).forEach(dm => {
+        rows.push({ kind: dm.func || 'MSVOLT', target: `CH ${dm.ch || '1'}`, varName: `$${dm.name || 'gDmmVal'}`, range: `${dm.dl} ~ ${dm.ul}` });
+      });
+    } else if (hmiKind === 'feasa') {
+      _ensureLedItems(c).forEach(ld => {
+        rows.push({ kind: 'LED Capture', target: `Ch ${ld.ch} (${ld.label || ''})`, varName: `$LED_Wave`, range: `${ld.wave_dl} ~ ${ld.wave_ul} nm` });
+      });
+    } else if (hmiKind === 'rst') {
+      _ensureRstItems(c).forEach(rm => {
+        rows.push({ kind: `Acoustic (${rm.ts_phase})`, target: rm.return_item || rm.ts_phase, varName: `$${rm.ret_var}`, range: `${rm.dl} ~ ${rm.ul}` });
+      });
+    } else if (hmiKind === 'rf_pmeter') {
+      _ensurePmItems(c).forEach((pm, i) => {
+        rows.push({ kind: 'RF Power', target: `${pm.freq} MHz (Loss ${pm.loss})`, varName: `$gRfPwr_${i + 1}`, range: `${pm.dl} ~ ${pm.ul} dBm` });
+      });
+    } else if (hmiKind === 'scope') {
+      _ensureScopeItems(c).forEach((sc, i) => {
+        rows.push({ kind: `Scope ${sc.func}`, target: sc.ch, varName: `$gScopeVal_${i + 1}`, range: `${sc.dl} ~ ${sc.ul}` });
+      });
+    } else if (hmiKind === 'psu') {
+      const pAct = String(c.pwr_action || 'mscurr').toLowerCase();
+      if (Array.isArray(c.psu_items) && c.psu_items.length && (pAct === 'multi' || c.psu_multi_enabled)) {
+        c.psu_items.forEach(pi => {
+          const cmd = String(pi.cmd || 'mscurr').toLowerCase();
+          if (cmd === 'seton') rows.push({ kind: '送電 SetON', target: `${pi.volt}V / ${pi.curr}A (等 ${pi.wait_ms || 0}ms)`, varName: '-', range: 'ON' });
+          else if (cmd === 'mscurr') rows.push({ kind: '量電流 MSCurr', target: pi.cnt ? `平均 ${pi.cnt} 次` : '單次', varName: `$${pi.name || 'gCurr'}`, range: `${pi.dl} ~ ${pi.ul} A` });
+          else if (cmd === 'msvolt' || cmd === 'mvolt') rows.push({ kind: '量電壓 MSVolt', target: '輸出端', varName: `$${pi.name || 'gVolt'}`, range: `${pi.dl} ~ ${pi.ul} V` });
+          else if (cmd === 'delay') rows.push({ kind: '等待 Delay', target: `${pi.wait_ms || 500} ms`, varName: '-', range: '-' });
+          else if (cmd === 'off') rows.push({ kind: '關電 OFF', target: 'OutOnOff OFF', varName: '-', range: 'OFF' });
+        });
+      } else if (pAct === 'mscurr' || pAct === 'mcurr') {
+        rows.push({ kind: '送電 SetON', target: `${c.pwr_volt || 12}V / ${c.pwr_curr || 4}A`, varName: '-', range: `Wait ${c.pwr_wait_ms || 500}ms` });
+        rows.push({ kind: '量電流 MSCurr', target: c.pwr_sample_cnt ? `平均 ${c.pwr_sample_cnt} 次` : '單次', varName: '$gCurr', range: `${c.dl_val || '0.15'} ~ ${c.ul_val || '2.0'} A` });
+        if (c.pwr_auto_off) rows.push({ kind: '自動關電 OFF', target: 'OutOnOff OFF', varName: '-', range: 'OFF' });
+      } else if (pAct === 'msvolt') {
+        rows.push({ kind: '送電 SetON', target: `${c.pwr_volt || 12}V / ${c.pwr_curr || 4}A`, varName: '-', range: `Wait ${c.pwr_wait_ms || 500}ms` });
+        rows.push({ kind: '量電壓 MSVolt', target: '輸出端', varName: '$gVolt', range: `${c.dl_val || '11.4'} ~ ${c.ul_val || '12.6'} V` });
+      }
+    }
+    if (!rows.length) return '';
+    const isMany = rows.length > 3;
+    const isExpanded = !!BB_STATE.instSummaryShowAll;
+    const visible = (isMany && !isExpanded) ? rows.slice(0, 3) : rows;
+    const titleHtml = `<span style="font-size:0.93rem; font-weight:900; color:#1E40AF;">📋 已排定測試項目清單（共 ${rows.length} 項${isMany ? ' · 預設摺疊顯示前 3 項' : ''}）</span>`;
+    const summaryHtml = rows.slice(0, 2).map(r => `${r.kind}:${r.target}`).join(' / ') + (rows.length > 2 ? ' …' : '');
+    const bodyHtml = `
+      <div style="overflow-x:auto;">
+        <table class="mono" style="width:100%; border-collapse:collapse; font-size:0.84rem; background:#FFFFFF;">
+          <thead>
+            <tr style="background:#EFF6FF; color:#1E3A8A; text-align:left;">
+              <th style="padding:4px 8px; border:1px solid #BFDBFE;">#</th>
+              <th style="padding:4px 8px; border:1px solid #BFDBFE;">測試動作</th>
+              <th style="padding:4px 8px; border:1px solid #BFDBFE;">通道 / 對象</th>
+              <th style="padding:4px 8px; border:1px solid #BFDBFE;">回傳變數</th>
+              <th style="padding:4px 8px; border:1px solid #BFDBFE;">規格上下限</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${visible.map((r, ri) => `
+              <tr>
+                <td style="padding:3px 8px; border:1px solid #E2E8F0; font-weight:800;">${ri + 1}</td>
+                <td style="padding:3px 8px; border:1px solid #E2E8F0; font-weight:700; color:#0F172A;">${_esc(r.kind)}</td>
+                <td style="padding:3px 8px; border:1px solid #E2E8F0; color:#334155;">${_esc(r.target)}</td>
+                <td style="padding:3px 8px; border:1px solid #E2E8F0; color:#B45309; font-weight:700;">${_esc(r.varName)}</td>
+                <td style="padding:3px 8px; border:1px solid #E2E8F0; color:#0369A1;">${_esc(r.range)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${isMany ? `
+        <div style="margin-top:6px; text-align:right;">
+          <button type="button" class="bb-hmi-btn" style="padding:3px 10px; font-size:0.82rem;" onclick="BB_STATE.instSummaryShowAll=!BB_STATE.instSummaryShowAll; bbRender();">
+            ${isExpanded ? '▲ 收合僅看前 3 項' : `▼ 展開檢視全部 ${rows.length} 項（已摺疊 ${rows.length - 3} 項）`}
+          </button>
+        </div>
+      ` : ''}
+    `;
+    return _bbRenderStyleCAccordion('instSummaryOpen', titleHtml, summaryHtml, bodyHtml, {
+      accentClass: 'accent-sky',
+      style: 'margin-top:4px;'
+    });
+  }
+
   function _wrapInstHmiWithVerifiedWizard(idx, c, selectedName, hmiKind, hmiHtml) {
     if (hmiKind === 'rf') return hmiHtml;
     const hmiPhotoGallery = {
@@ -6133,7 +6580,8 @@
       `;
     }
     const spec = _getVerifiedWizardSpec(selectedName);
-    if (!spec) return `${photoStripHtml}${hmiHtml}`;
+    const summaryCardHtml = _renderInstScheduledSummary(c, selectedName, hmiKind);
+    if (!spec) return `${photoStripHtml}${hmiHtml}${summaryCardHtml}`;
     return `
       ${photoStripHtml}
       <div style="background:linear-gradient(135deg, #F0FDF4 0%, #EFF6FF 100%); border:1.5px solid #16A34A; border-radius:10px; padding:10px 14px; display:flex; flex-direction:column; gap:8px;">
@@ -6160,6 +6608,7 @@
         </details>
       </div>
       ${hmiHtml}
+      ${summaryCardHtml}
     `;
   }
 
@@ -6223,7 +6672,15 @@
           </div>
         `;
 
-      case 'isn':
+      case 'isn': {
+        const bName = String(c.barcode_name != null ? c.barcode_name : 'ISN');
+        const bLen = (c.isn_len !== undefined && c.isn_len !== null) ? String(c.isn_len) : '17';
+        const bPat = (c.isn_pattern !== undefined && c.isn_pattern !== null) ? String(c.isn_pattern) : '[0-9A-F]';
+        const previewStr = (bName === 'QRISN' && !bLen && !bPat) ? '{QRISN,,}' : `{  ${bName || 'ISN'},${bLen},${bPat}  }`;
+        const is17Hex = (bName === 'ISN' && bLen === '17' && bPat === '[0-9A-F]' && !c.string_scan_enabled);
+        const is15Num = (bName === 'ISN' && bLen === '15' && bPat === '[0-9]' && !c.string_scan_enabled);
+        const is12Al = (bName === 'ISN' && bLen === '12' && bPat === '[0-9A-Z]' && !c.string_scan_enabled);
+        const isQr = (bName === 'QRISN' && !bLen && !bPat);
         return `
           <div class="bb-step-stack">
             ${_bbStepBox('STEP 1', '設定條碼掃描開關', `
@@ -6232,31 +6689,38 @@
                 <span>啟用條碼槍掃描 ISN（若本工站無掃碼改由指令讀序號，請取消勾選）</span>
               </label>
             `, { subtitle: '控制 DUTs 工作表 ScanBarcode 規則' })}
-            ${c.enable_scan !== false ? _bbStepBox('STEP 2', '條碼格式規則與即時預覽', `
+            ${c.enable_scan !== false ? _bbStepBox('STEP 2', '條碼格式規則與即時預覽（產線常用傳統條碼 / QR Code）', `
               <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-                <button type="button" class="bb-hmi-btn" onclick="bbUpdateField(${idx},'barcode_name','ISN');bbUpdateField(${idx},'isn_len','17');bbUpdateField(${idx},'isn_pattern','[0-9A-F]',true)">📋 17 碼 Hex ISN</button>
-                <button type="button" class="bb-hmi-btn" onclick="bbSetQrIsnPreset(${idx})">📷 {QRISN,,} QR 掃碼 ＋ StringScan 拆解 (11. LOCK)</button>
+                <button type="button" class="bb-hmi-btn ${is17Hex ? 'active' : ''}" onclick="bbSetIsnPreset(${idx},'17_hex')">📋 17 碼 Hex 傳統條碼 (ISN,17,[0-9A-F] · 產線主力)</button>
+                <button type="button" class="bb-hmi-btn ${is15Num ? 'active' : ''}" onclick="bbSetIsnPreset(${idx},'15_num')">📋 15 碼純數字條碼 (ISN,15,[0-9])</button>
+                <button type="button" class="bb-hmi-btn ${is12Al ? 'active' : ''}" onclick="bbSetIsnPreset(${idx},'12_alnum')">📋 12 碼英數條碼 (ISN,12,[0-9A-Z])</button>
+                <button type="button" class="bb-hmi-btn ${isQr ? 'active' : ''}" onclick="bbSetQrIsnPreset(${idx})">📷 {QRISN,,} QR 掃碼 ＋ StringScan 拆解 (11. LOCK)</button>
               </div>
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px;">
                 <label style="font-weight:800; font-size:0.93rem;">條碼欄位名稱 (Name)
-                  <input value="${_esc(c.barcode_name || 'ISN')}" oninput="bbUpdateField(${idx},'barcode_name',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  <input value="${_esc(bName)}" oninput="bbUpdateIsnLive(${idx},'barcode_name',this.value)" class="mono" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <label style="font-weight:800; font-size:0.93rem;">條碼位數 (Length，可留空)
-                  <input value="${_esc(c.isn_len ?? 3)}" placeholder="3 或留空" oninput="bbUpdateField(${idx},'isn_len',this.value.trim(),true)" class="mono" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                <label style="font-weight:800; font-size:0.93rem;">條碼位數 (Length，QRCode 可留空)
+                  <input value="${_esc(bLen)}" placeholder="17 或留空" oninput="bbUpdateIsnLive(${idx},'isn_len',this.value.trim())" class="mono" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <label style="font-weight:800; font-size:0.93rem;">字元規則 (Pattern，可留空)
-                  <input value="${_esc(c.isn_pattern ?? '[0-9A-Z]')}" list="bbIsnPatList_${idx}" oninput="bbUpdateField(${idx},'isn_pattern',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                <label style="font-weight:800; font-size:0.93rem;">字元規則 (Pattern，QRCode 可留空)
+                  <input value="${_esc(bPat)}" list="bbIsnPatList_${idx}" oninput="bbUpdateIsnLive(${idx},'isn_pattern',this.value)" class="mono" style="width:100%; margin-top:4px; padding:7px 10px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   <datalist id="bbIsnPatList_${idx}">
+                    <option value="[0-9A-F]">[0-9A-F] 十六進位 (產線主力)</option>
                     <option value="[0-9A-Z]">[0-9A-Z] 大寫英數字</option>
-                    <option value="[0-9A-F]">[0-9A-F] 十六進位</option>
                     <option value="[0-9]">[0-9] 純數字</option>
                     <option value="[0-9A-Za-z]">[0-9A-Za-z] 大小寫英數</option>
                   </datalist>
                 </label>
                 <div style="display:flex; flex-direction:column; justify-content:flex-end;">
-                  <div style="font-weight:800; font-size:0.93rem; margin-bottom:4px;">ScanBarcode 預覽</div>
-                  <div class="mono" style="background:#EFF6FF; border:1.5px solid #2563EB; color:#1E3A8A; font-weight:800; padding:7px 10px; border-radius:6px;">{${_esc(c.barcode_name || 'ISN')},${_esc(c.isn_len ?? '')},${_esc(c.isn_pattern ?? '')}}</div>
+                  <div style="font-weight:800; font-size:0.93rem; margin-bottom:4px;">ScanBarcode 即時預覽</div>
+                  <div id="bbIsnRulePreview_${idx}" class="mono" style="background:#EFF6FF; border:1.5px solid #2563EB; color:#1E3A8A; font-weight:800; padding:7px 10px; border-radius:6px;">${_esc(previewStr)}</div>
                 </div>
+              </div>
+              <div id="bbIsnRuleHint_${idx}" style="margin-top:8px; font-size:0.86rem; font-weight:700; color:#1E40AF; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:6px 10px;">
+                ${(!bLen && !bPat)
+                  ? '不限長度 QR / 複合條碼（常見於 11. LOCK，搭配下方 StringScan 依分隔符拆出多欄變數）'
+                  : `傳統固定碼數條碼：掃碼必須滿 ${_esc(bLen || '不限')} 碼且符合 ${_esc(bPat || '任意字元')} 才允許開始測試`}
               </div>
               <div style="margin-top:10px; padding-top:8px; border-top:1px dashed #CBD5E1;">
                 <label style="display:inline-flex; align-items:center; gap:7px; font-weight:800; font-size:0.9rem; cursor:pointer;">
@@ -6281,6 +6745,7 @@
             `, { tinted: true })}
           </div>
         `;
+      }
 
       case 'end':
         return `
@@ -7189,12 +7654,17 @@
                   <div style="font-weight:900; color:#1E3A8A; font-size:0.98rem;">
                     目前已配孔：<span class="mono">${_esc(c.mode || 'RSE')}</span> 模式 · 裝置 <span class="mono">${_esc(c.dev_id || 'Dev1')}</span> · 共 <b>${(c.channels || []).length}</b> 路通道
                   </div>
-                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    ${(c.channels || []).map(ch => `
+                  <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                    ${(c.channels || []).slice(0, 3).map(ch => `
                       <span class="mono" style="background:#FFFFFF; border:1px solid #93C5FD; border-radius:999px; padding:3px 10px; font-size:0.84rem; font-weight:800; color:#1E3A8A;">
                         AI${_esc(ch.ch)} ${_esc(ch.name)} (${_esc(ch.dl)}~${_esc(ch.ul)}V)
                       </span>
                     `).join('')}
+                    ${(c.channels || []).length > 3 ? `
+                      <span style="background:#DBEAFE; border:1px solid #60A5FA; border-radius:999px; padding:3px 10px; font-size:0.82rem; font-weight:800; color:#1E40AF;">
+                        … 其餘 ${(c.channels || []).length - 3} 路（見下方折疊清單）
+                      </span>
+                    ` : ''}
                   </div>
                 </div>
                 <button type="button" class="btn btn-primary-blue" style="padding:11px 18px; font-size:1rem; font-weight:900; white-space:nowrap;" onclick="bbOpenNi6DiagramFromBuilder(${idx})">🔌 開啟圖解接線大視窗</button>
@@ -7234,14 +7704,14 @@
                 ${ledItems.map((ld, li) => `
                   <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:#F8FAFC; padding:6px 10px; border-radius:7px; border:1px solid #CBD5E1;">
                     <span class="mono" style="font-weight:900; color:#065F46;">Ch</span>
-                    <input value="${_esc(ld.ch)}" oninput="BB_STATE.stack[${idx}].config.led_items[${li}].ch=this.value" class="mono" style="width:46px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
-                    <input value="${_esc(ld.label || '')}" placeholder="Green LED" oninput="BB_STATE.stack[${idx}].config.led_items[${li}].label=this.value" style="width:100px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(ld.ch)}" oninput="bbUpdateListField(${idx},'led_items',${li},'ch',this.value)" class="mono" style="width:46px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(ld.label || '')}" placeholder="Green LED" oninput="bbUpdateListField(${idx},'led_items',${li},'label',this.value)" style="width:100px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     <span style="font-weight:700;">波長</span>
-                    <input value="${_esc(ld.wave_dl)}" oninput="BB_STATE.stack[${idx}].config.led_items[${li}].wave_dl=this.value" class="mono" style="width:60px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(ld.wave_dl)}" oninput="bbUpdateListField(${idx},'led_items',${li},'wave_dl',this.value)" class="mono" style="width:60px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     <span>~</span>
-                    <input value="${_esc(ld.wave_ul)}" oninput="BB_STATE.stack[${idx}].config.led_items[${li}].wave_ul=this.value" class="mono" style="width:60px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(ld.wave_ul)}" oninput="bbUpdateListField(${idx},'led_items',${li},'wave_ul',this.value)" class="mono" style="width:60px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     <span style="font-weight:700;">亮度下限</span>
-                    <input value="${_esc(ld.int_min)}" oninput="BB_STATE.stack[${idx}].config.led_items[${li}].int_min=this.value" class="mono" style="width:68px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(ld.int_min)}" oninput="bbUpdateListField(${idx},'led_items',${li},'int_min',this.value)" class="mono" style="width:68px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     ${ledItems.length > 1 ? `<button type="button" class="bb-hmi-btn" style="padding:3px 8px; color:#DC2626;" onclick="BB_STATE.stack[${idx}].config.led_items.splice(${li},1); bbRender();">✕</button>` : ''}
                   </div>
                 `).join('')}
@@ -7314,12 +7784,12 @@
                     <select onchange="BB_STATE.stack[${idx}].config.rst_items[${ri}].ts_phase=this.value; bbRender();" class="mono" style="padding:4px 6px; border:1px solid #94A3B8; border-radius:5px; font-weight:800;">
                       ${['SPK','MIC1','RECMIC','SPKFR'].map(p => `<option value="${p}" ${rm.ts_phase === p ? 'selected' : ''}>${p}</option>`).join('')}
                     </select>
-                    ${rstDrv === 'main' ? `<input value="${_esc(rm.return_item || '')}" placeholder="Freqresp -SPK-in1,0" oninput="BB_STATE.stack[${idx}].config.rst_items[${ri}].return_item=this.value" class="mono" style="width:165px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">` : ''}
-                    <input value="${_esc(rm.ret_var || 'TS_SPL')}" placeholder="TS_SPL" oninput="BB_STATE.stack[${idx}].config.rst_items[${ri}].ret_var=this.value" class="mono" style="width:88px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    ${rstDrv === 'main' ? `<input value="${_esc(rm.return_item || '')}" placeholder="Freqresp -SPK-in1,0" oninput="bbUpdateListField(${idx},'rst_items',${ri},'return_item',this.value)" class="mono" style="width:165px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">` : ''}
+                    <input value="${_esc(rm.ret_var || 'TS_SPL')}" placeholder="TS_SPL" oninput="bbUpdateListField(${idx},'rst_items',${ri},'ret_var',this.value)" class="mono" style="width:88px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     <span style="font-weight:700;">DL</span>
-                    <input value="${_esc(rm.dl)}" oninput="BB_STATE.stack[${idx}].config.rst_items[${ri}].dl=this.value" class="mono" style="width:65px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(rm.dl)}" oninput="bbUpdateListField(${idx},'rst_items',${ri},'dl',this.value)" class="mono" style="width:65px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     <span style="font-weight:700;">UL</span>
-                    <input value="${_esc(rm.ul)}" oninput="BB_STATE.stack[${idx}].config.rst_items[${ri}].ul=this.value" class="mono" style="width:65px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(rm.ul)}" oninput="bbUpdateListField(${idx},'rst_items',${ri},'ul',this.value)" class="mono" style="width:65px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     ${rstItems.length > 1 ? `<button type="button" class="bb-hmi-btn" style="padding:3px 8px; color:#DC2626;" onclick="BB_STATE.stack[${idx}].config.rst_items.splice(${ri},1); bbRender();">✕</button>` : ''}
                   </div>
                 `).join('')}
@@ -7366,14 +7836,19 @@
               </div>
             `;
           } else if (hmiKind === 'psu') {
-            const pAct = c.pwr_action || 'mcurr';
+            const pAct = String(c.pwr_action || 'mscurr').toLowerCase();
+            const isCurrAct = (pAct === 'mcurr' || pAct === 'mscurr');
+            const isVoltAct = (pAct === 'msvolt');
+            const isMultiAct = (pAct === 'multi' || !!c.psu_multi_enabled);
             const pVolt = String(c.pwr_volt || '12');
-            const pCurr = String(c.pwr_curr || '4');
+            const pCurr = String(c.pwr_curr || (/ps2005/i.test(selectedName) ? '4' : '2'));
+            const psuItems = isMultiAct ? _ensurePsuItems(c, selectedName) : [];
+            const modeLabelMap = { mcurr: '上電＋量開機電流', mscurr: '上電＋量開機電流 (MSCurr)', msvolt: '上電＋量輸出電壓 (MSVolt)', multi: `複合序列（${psuItems.length} 步：電流＋多段電壓）`, on: '僅開啟供電 ON', off: '關閉電源 OFF', cycle: '冷重開 Cycle' };
             hmiHtml = `
-              <div style="font-weight:900; color:#92400E; font-size:1.05rem;">🔋 ${_esc(selectedName)} 程控電源供應器人機面板</div>
+              <div style="font-weight:900; color:#92400E; font-size:1.05rem;">🔋 ${_esc(selectedName)} 程控電源供應器人機面板（支援上電同測電流＋多段電壓）</div>
               <div class="bb-hmi-lcd" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                <span>SET OUTPUT: <b style="color:#FDE047; font-size:1.15em;">${_esc(pVolt)} V</b> / <b style="color:#4ADE80;">${_esc(pCurr)} A</b></span>
-                <span>MODE: <b>${pAct === 'mcurr' ? '上電並量電流' : pAct.toUpperCase()}</b></span>
+                <span>SET OUTPUT: <b id="bbPsuLcdVolt_${idx}" style="color:#FDE047; font-size:1.15em;">${_esc(pVolt)} V</b> / <b id="bbPsuLcdCurr_${idx}" style="color:#4ADE80;">${_esc(pCurr)} A</b></span>
+                <span>MODE: <b>${_esc(modeLabelMap[isMultiAct ? 'multi' : pAct] || pAct.toUpperCase())}</b></span>
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                 <span style="font-weight:800;">快選電壓：</span>
@@ -7382,45 +7857,90 @@
                 `).join('')}
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                ${[['mcurr','⚡ 送電 + 量測電流'],['on','🟢 僅開啟供電 ON'],['off','🔴 關閉電源 OFF'],['cycle','🔄 冷重開 Cycle']].map(([act, lbl]) => `
-                  <button type="button" class="bb-hmi-btn ${pAct === act ? 'active' : ''}" onclick="bbUpdateField(${idx},'pwr_action','${act}',true)">${lbl}</button>
-                `).join('')}
+                <button type="button" class="bb-hmi-btn ${(!isMultiAct && isCurrAct) ? 'active' : ''}" onclick="bbPsuSetAction(${idx},'mscurr')">⚡ 送電 + 量電流 (MSCurr)</button>
+                <button type="button" class="bb-hmi-btn ${(!isMultiAct && isVoltAct) ? 'active' : ''}" onclick="bbPsuSetAction(${idx},'msvolt')">📏 送電 + 量電壓 (MSVolt)</button>
+                <button type="button" class="bb-hmi-btn ${isMultiAct ? 'active' : ''}" style="${isMultiAct ? '' : 'background:#EFF6FF; border-color:#3B82F6; color:#1D4ED8;'}" onclick="bbPsuQuickCombo(${idx},'vi_both')">🔋⚡ 上電並同測：電流 ＋ 電壓</button>
+                <button type="button" class="bb-hmi-btn" style="background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbPsuQuickCombo(${idx},'dual_rail_5_12')">🔁 5V/12V 雙電軌輪測 (V+I)</button>
+                <button type="button" class="bb-hmi-btn ${(!isMultiAct && pAct === 'on') ? 'active' : ''}" onclick="bbPsuSetAction(${idx},'on')">🟢 僅開啟供電 ON</button>
+                <button type="button" class="bb-hmi-btn ${(!isMultiAct && pAct === 'off') ? 'active' : ''}" onclick="bbPsuSetAction(${idx},'off')">🔴 關閉電源 OFF</button>
+                <button type="button" class="bb-hmi-btn ${(!isMultiAct && pAct === 'cycle') ? 'active' : ''}" onclick="bbPsuSetAction(${idx},'cycle')">🔄 冷重開 Cycle</button>
+              </div>
+              <div style="background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:8px; padding:8px 12px; font-size:0.86rem; color:#78350F; line-height:1.5;">
+                <b>💡 上電怎麼同時量電流與多個電壓？</b>
+                ① 先點上方「<b>🔋⚡ 上電並同測：電流 ＋ 電壓</b>」或使用下方「<b>＋ 新增量測電壓 / ＋ 新增量測電流 / ＋ 切換電壓</b>」，即可在同一次 <code>:ObtainDevice</code> 鎖定內執行 <code>:Dev.SetON</code> ➔ <code>:Delay</code> ➔ <code>:Dev.MSCurr</code> ➔ <code>:Dev.MSVolt</code>。
+                ② 若要同時量測待測板上多點降壓電源軌（例 <code>5V / 3.3V / 1.8V</code>），請於左側再加入一顆 <b>🧪 儀器</b>（選 <code>NI6008</code> 或 <code>Agilent34401A</code>），放入 📦 群組即可同 Phase 連續量測！
               </div>
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
-                <label style="font-weight:700;">輸出電壓 (V)
-                  <input value="${_esc(pVolt)}" oninput="bbUpdateField(${idx},'pwr_volt',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                <label style="font-weight:700;">預設輸出電壓 (V)
+                  <input value="${_esc(pVolt)}" oninput="bbPsuUpdateVoltCurrLive(${idx},'pwr_volt',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <label style="font-weight:700;">限流 (A)
-                  <input value="${_esc(pCurr)}" oninput="bbUpdateField(${idx},'pwr_curr',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                <label style="font-weight:700;">預設限流 (A)
+                  <input value="${_esc(pCurr)}" oninput="bbPsuUpdateVoltCurrLive(${idx},'pwr_curr',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                ${(pAct === 'mcurr' || pAct === 'cycle') ? `
+                ${(!isMultiAct && (isCurrAct || isVoltAct || pAct === 'cycle')) ? `
                   <label style="font-weight:700;">穩壓等待 (ms)
                     <input type="number" value="${_esc(c.pwr_wait_ms || '500')}" oninput="bbUpdateField(${idx},'pwr_wait_ms',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
                 ` : ''}
-                ${pAct === 'mcurr' ? `
-                  <label style="font-weight:700;">電流下限 DL
-                    <input value="${_esc(c.dl_val || '50')}" oninput="bbUpdateField(${idx},'dl_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                ${(!isMultiAct && (isCurrAct || isVoltAct)) ? `
+                  <label style="font-weight:700;">${isVoltAct ? '電壓下限 DL (V)' : '電流下限 DL (A)'}
+                    <input value="${_esc(c.dl_val || (isVoltAct ? '11.4' : '0.15'))}" oninput="bbUpdateField(${idx},'dl_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
-                  <label style="font-weight:700;">電流上限 UL
-                    <input value="${_esc(c.ul_val || '800')}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  <label style="font-weight:700;">${isVoltAct ? '電壓上限 UL (V)' : '電流上限 UL (A)'}
+                    <input value="${_esc(c.ul_val || (isVoltAct ? '12.6' : '2.0'))}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
-                  <label style="font-weight:700;">採樣次數 (例 5 -> MSCurr,5)
-                    <input value="${_esc(c.pwr_sample_cnt || '')}" placeholder="空白單次" oninput="bbUpdateField(${idx},'pwr_sample_cnt',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                  </label>
-                ` : ''}
-                ${pAct === 'mcurr' ? `
+                  ${isCurrAct ? `
+                    <label style="font-weight:700;">採樣次數 (例 5 -> MSCurr,5)
+                      <input value="${_esc(c.pwr_sample_cnt || '')}" placeholder="空白單次" oninput="bbUpdateField(${idx},'pwr_sample_cnt',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                    </label>
+                  ` : ''}
                   <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; padding-top:20px; cursor:pointer; color:#991B1B;">
                     <input type="checkbox" ${c.pwr_auto_off ? 'checked' : ''} onchange="bbUpdateField(${idx},'pwr_auto_off',this.checked,true)">
-                    <span>測完電流後自動關閉供電 (OFF)</span>
+                    <span>測完後自動關閉供電 (OFF)</span>
                   </label>
                 ` : ''}
                 ${/pss1503|ps2005/i.test(selectedName) ? `
                   <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; padding-top:20px; cursor:pointer;">
                     <input type="checkbox" ${c.use_slot_switch ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_slot_switch',this.checked,true)">
-                    <span>Switch 多槽參數 (例 PSS1503-{1})</span>
+                    <span>Switch 多槽參數 (例 ${_esc(selectedName.split('-')[0])}-{1})</span>
                   </label>
                 ` : ''}
+              </div>
+              <div style="background:#F8FAFC; border:1.5px solid #93C5FD; border-radius:9px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                  <span style="font-weight:900; color:#1E3A8A; font-size:0.93rem;">➕ 複數上電與量測編排（要在單次鎖定內增測多個電流／電壓請按下方按鈕）：</span>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="bb-hmi-btn" onclick="bbPsuAddRow(${idx},'mscurr')">+ 新增量測電流</button>
+                    <button type="button" class="bb-hmi-btn" onclick="bbPsuAddRow(${idx},'msvolt')">+ 新增量測電壓</button>
+                    <button type="button" class="bb-hmi-btn" onclick="bbPsuAddRow(${idx},'seton')">+ 新增送電/切電壓</button>
+                    <button type="button" class="bb-hmi-btn" onclick="bbPsuAddRow(${idx},'off')">+ 關閉供電 OFF</button>
+                  </div>
+                </div>
+                ${isMultiAct ? `
+                  <div style="display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto;">
+                    ${psuItems.map((pi, ri) => `
+                      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:#FFFFFF; padding:6px 10px; border-radius:7px; border:1px solid #CBD5E1;">
+                        <span class="mono" style="font-weight:900; color:#1E40AF;">#${ri + 1}</span>
+                        <select onchange="BB_STATE.stack[${idx}].config.psu_items[${ri}].cmd=this.value; bbRender();" class="mono" style="padding:4px 6px; border:1px solid #94A3B8; border-radius:5px; font-weight:800;">
+                          ${[['seton','送電 SetON'],['mscurr','量電流 MSCurr'],['msvolt','量電壓 MSVolt'],['delay','等待 Delay'],['off','關閉電源 OFF']].map(([ck, cl]) => `<option value="${ck}" ${pi.cmd === ck ? 'selected' : ''}>${cl}</option>`).join('')}
+                        </select>
+                        ${pi.cmd === 'seton' ? `
+                          <span>電壓V</span><input value="${_esc(pi.volt || '12')}" oninput="bbUpdateListField(${idx},'psu_items',${ri},'volt',this.value)" class="mono" style="width:58px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                          <span>限流A</span><input value="${_esc(pi.curr || '4')}" oninput="bbUpdateListField(${idx},'psu_items',${ri},'curr',this.value)" class="mono" style="width:52px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                          <span>穩壓ms</span><input value="${_esc(pi.wait_ms || '500')}" oninput="bbUpdateListField(${idx},'psu_items',${ri},'wait_ms',this.value)" class="mono" style="width:62px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                        ` : (pi.cmd === 'delay' ? `
+                          <span>等待ms</span><input value="${_esc(pi.wait_ms || '500')}" oninput="bbUpdateListField(${idx},'psu_items',${ri},'wait_ms',this.value)" class="mono" style="width:72px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                        ` : (pi.cmd === 'off' ? `<span style="color:#991B1B; font-weight:700;">切斷電源輸出</span>` : `
+                          <span>變數</span><input value="${_esc(pi.name || '')}" oninput="bbUpdateListField(${idx},'psu_items',${ri},'name',this.value)" class="mono" style="width:82px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                          <span>DL</span><input value="${_esc(pi.dl || '')}" oninput="bbUpdateListField(${idx},'psu_items',${ri},'dl',this.value)" class="mono" style="width:62px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                          <span>UL</span><input value="${_esc(pi.ul || '')}" oninput="bbUpdateListField(${idx},'psu_items',${ri},'ul',this.value)" class="mono" style="width:62px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                          ${pi.cmd === 'mscurr' ? `<span>次數</span><input value="${_esc(pi.cnt || '')}" placeholder="1" oninput="bbUpdateListField(${idx},'psu_items',${ri},'cnt',this.value)" class="mono" style="width:44px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">` : ''}
+                        `))}
+                        ${psuItems.length > 1 ? `<button type="button" class="bb-hmi-btn" style="padding:3px 8px; color:#DC2626;" onclick="BB_STATE.stack[${idx}].config.psu_items.splice(${ri},1); bbRender();">✕</button>` : ''}
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : '<div style="font-size:0.84rem; color:#475569;">目前為單項快速模式；點擊上方任一「+ 新增…」按鈕即自動切換為多步驟序列編排。</div>'}
               </div>
             `;
           } else if (hmiKind === 'dmm') {
@@ -7487,13 +8007,13 @@
                       ${dModes.map(([fn, lbl]) => `<option value="${fn}" ${String(dm.func || '').toUpperCase() === fn ? 'selected' : ''}>${lbl}</option>`).join('')}
                     </select>
                     <span style="font-weight:700;">CH</span>
-                    <input value="${_esc(dm.ch || '1')}" oninput="BB_STATE.stack[${idx}].config.dmm_items[${di}].ch=this.value" class="mono" style="width:68px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(dm.ch || '1')}" oninput="bbUpdateListField(${idx},'dmm_items',${di},'ch',this.value)" class="mono" style="width:68px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     <span style="font-weight:700;">變數</span>
-                    <input value="${_esc(dm.name || '')}" placeholder="DMM_Val" oninput="BB_STATE.stack[${idx}].config.dmm_items[${di}].name=this.value" class="mono" style="width:110px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(dm.name || '')}" placeholder="DMM_Val" oninput="bbUpdateListField(${idx},'dmm_items',${di},'name',this.value)" class="mono" style="width:110px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     <span style="font-weight:700;">DL</span>
-                    <input value="${_esc(dm.dl)}" oninput="BB_STATE.stack[${idx}].config.dmm_items[${di}].dl=this.value" class="mono" style="width:68px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(dm.dl)}" oninput="bbUpdateListField(${idx},'dmm_items',${di},'dl',this.value)" class="mono" style="width:68px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     <span style="font-weight:700;">UL</span>
-                    <input value="${_esc(dm.ul)}" oninput="BB_STATE.stack[${idx}].config.dmm_items[${di}].ul=this.value" class="mono" style="width:68px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(dm.ul)}" oninput="bbUpdateListField(${idx},'dmm_items',${di},'ul',this.value)" class="mono" style="width:68px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     ${dmmItems.length > 1 ? `<button type="button" class="bb-hmi-btn" style="padding:3px 8px; color:#DC2626;" onclick="BB_STATE.stack[${idx}].config.dmm_items.splice(${di},1); bbRender();">✕</button>` : ''}
                   </div>
                 `).join('')}
@@ -7545,13 +8065,13 @@
                   <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:#F8FAFC; padding:6px 10px; border-radius:7px; border:1px solid #CBD5E1;">
                     <span class="mono" style="font-weight:900; color:#92400E;">#${pi + 1}</span>
                     <span style="font-weight:700;">MHz</span>
-                    <input value="${_esc(pm.freq)}" oninput="BB_STATE.stack[${idx}].config.pm_items[${pi}].freq=this.value" class="mono" style="width:74px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(pm.freq)}" oninput="bbUpdateListField(${idx},'pm_items',${pi},'freq',this.value)" class="mono" style="width:74px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     <span style="font-weight:700;">Loss</span>
-                    <input value="${_esc(pm.loss)}" oninput="BB_STATE.stack[${idx}].config.pm_items[${pi}].loss=this.value" class="mono" style="width:55px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(pm.loss)}" oninput="bbUpdateListField(${idx},'pm_items',${pi},'loss',this.value)" class="mono" style="width:55px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     <span style="font-weight:700;">DL</span>
-                    <input value="${_esc(pm.dl)}" oninput="BB_STATE.stack[${idx}].config.pm_items[${pi}].dl=this.value" class="mono" style="width:62px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(pm.dl)}" oninput="bbUpdateListField(${idx},'pm_items',${pi},'dl',this.value)" class="mono" style="width:62px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     <span style="font-weight:700;">UL</span>
-                    <input value="${_esc(pm.ul)}" oninput="BB_STATE.stack[${idx}].config.pm_items[${pi}].ul=this.value" class="mono" style="width:62px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(pm.ul)}" oninput="bbUpdateListField(${idx},'pm_items',${pi},'ul',this.value)" class="mono" style="width:62px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     ${pmItems.length > 1 ? `<button type="button" class="bb-hmi-btn" style="padding:3px 8px; color:#DC2626;" onclick="BB_STATE.stack[${idx}].config.pm_items.splice(${pi},1); bbRender();">✕</button>` : ''}
                   </div>
                 `).join('')}
@@ -7641,9 +8161,9 @@
                       ${[['PK2PK','峰對峰 Vpp'],['RMS','均方根 RMS'],['FREQ','頻率 Hz'],['MEAN','平均值'],['AMPL','振幅']].map(([fn, lbl]) => `<option value="${fn}" ${sc.func === fn ? 'selected' : ''}>${lbl}</option>`).join('')}
                     </select>
                     <span style="font-weight:700;">DL</span>
-                    <input value="${_esc(sc.dl)}" oninput="BB_STATE.stack[${idx}].config.scope_items[${si}].dl=this.value" class="mono" style="width:65px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(sc.dl)}" oninput="bbUpdateListField(${idx},'scope_items',${si},'dl',this.value)" class="mono" style="width:65px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     <span style="font-weight:700;">UL</span>
-                    <input value="${_esc(sc.ul)}" oninput="BB_STATE.stack[${idx}].config.scope_items[${si}].ul=this.value" class="mono" style="width:65px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(sc.ul)}" oninput="bbUpdateListField(${idx},'scope_items',${si},'ul',this.value)" class="mono" style="width:65px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
                     ${scopeItems.length > 1 ? `<button type="button" class="bb-hmi-btn" style="padding:3px 8px; color:#DC2626;" onclick="BB_STATE.stack[${idx}].config.scope_items.splice(${si},1); bbRender();">✕</button>` : ''}
                   </div>
                 `).join('')}

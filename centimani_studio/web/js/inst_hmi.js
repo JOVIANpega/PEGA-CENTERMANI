@@ -357,6 +357,9 @@ function setIntroFontSize(sz, persist = false) {
   if (persist) {
     if (typeof saveAppSettings === 'function') saveAppSettings({ intro_font_size: valid }, false);
     if (typeof applyLoadedSettings === 'function') applyLoadedSettings({ intro_font_size: valid });
+  } else {
+    const bbRoot = document.getElementById('createBlockBuilderRoot');
+    if (bbRoot) bbRoot.style.fontSize = valid + 'px';
   }
 }
 
