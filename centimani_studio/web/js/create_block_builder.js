@@ -815,12 +815,21 @@
         #bbPopWindow { display:none !important; }
         .bb-inspector-bar { width:fit-content; max-width:min(620px, 100%); background:#FFFBEB; border:2px solid #78350F; border-radius:12px; padding:7px 14px; margin-top:12px; min-height:46px; display:flex; flex-direction:column; justify-content:center; gap:4px; box-shadow:0 4px 0 #D97706, 0 8px 16px rgba(180,83,9,0.09); }
         .bb-inspector-bar.is-comic-pop { animation:appComicPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1); }
-        /* 方案 B 儀器設定頁（左側可摺疊垂直清單 ＋ 右側人機介面優先；RF 分類開啟全寬大圖牆） */
+        /* 方案 B 儀器設定頁（全分類統一 3 欄大圖卡挑選牆 ＋ 選用後全寬專用人機介面） */
         .bb-inst-split { display:flex; gap:12px; align-items:stretch; min-height:420px; }
-        .bb-inst-split.is-rf-gallery { display:block; min-height:0; }
-        .bb-inst-split.is-rf-gallery .bb-inst-list-col { flex:none; width:100%; max-width:100%; }
-        .bb-inst-split.is-rf-gallery .bb-inst-list-wrap { max-height:none; overflow-y:visible; }
-        .bb-inst-split.is-rf-gallery .bb-inst-hmi-col { display:none; }
+        .bb-inst-split.is-rf-gallery,
+        .bb-inst-split.is-all-gallery { display:block; min-height:0; }
+        .bb-inst-split.is-rf-gallery .bb-inst-list-col,
+        .bb-inst-split.is-all-gallery .bb-inst-list-col { flex:none; width:100%; max-width:100%; }
+        .bb-inst-split.is-rf-gallery .bb-inst-list-wrap,
+        .bb-inst-split.is-all-gallery .bb-inst-list-wrap { max-height:none; overflow-y:visible; }
+        .bb-inst-split.is-rf-gallery .bb-inst-hmi-col,
+        .bb-inst-split.is-all-gallery .bb-inst-hmi-col { display:none; }
+        .bb-rf-family-card.bb-inst-list-row { width:100%; border-left:1.5px solid #CBD5E1; border-radius:12px; padding:14px 15px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; }
+        .bb-rf-family-card.bb-inst-list-row:hover { transform:translateY(-6px) scale(1.015); border-color:#2563EB; background:#F8FBFF !important; }
+        .bb-rf-family-card.bb-inst-list-row.selected { background:#FFFDFD; border:2.5px solid #DC2626; box-shadow:0 6px 18px rgba(220,38,38,0.18); }
+        @keyframes bbSvgDashFlow { to { stroke-dashoffset: -28; } }
+        .bb-svg-flow-line { stroke-dasharray: 8 6; animation: bbSvgDashFlow 1.05s linear infinite; }
         .bb-rf-cat-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); column-gap:18px; row-gap:36px; }
         @keyframes bbRfCardRise {
           from { opacity:0; transform:translateY(12px) scale(0.98); }
@@ -2595,6 +2604,7 @@
     const base = nm.replace(/-\d+$/, '');
     it.config.inst_name = nm;
     if (/ni6008/i.test(base)) {
+      BB_STATE.instListCollapsed = true;
       it.config.inst_mode = 'ni6009';
       it.config.title_name = 'Measure Voltage Test';
       if (!Array.isArray(it.config.channels) || !it.config.channels.length) {
@@ -2629,9 +2639,7 @@
         it.config.rf_port = 'RF1A';
       }
     } else {
-      if (BB_STATE.instFilter === 'RF' || /u2004|e4418|fc6000|san9000|osp120|vnxrfsw/i.test(nm)) {
-        BB_STATE.instListCollapsed = true;
-      }
+      BB_STATE.instListCollapsed = true;
       it.config.inst_mode = 'catalog';
       it.config.title_name = `${nm} Test`;
       if (/feasa/i.test(base)) {
@@ -2658,6 +2666,39 @@
         it.config.ul_val = '434.4200';
         it.config.pwr_dl = it.config.pwr_dl || '-20';
         it.config.pwr_ul = it.config.pwr_ul || '20';
+      } else if (/u2004|e4418/i.test(base)) {
+        it.config.title_name = `${nm} RF Power Test`;
+        it.config.pm_freq = it.config.pm_freq || '2437';
+        it.config.pm_loss = it.config.pm_loss || '0.5';
+        it.config.dl_val = '12.0';
+        it.config.ul_val = '18.0';
+      } else if (/san9000/i.test(base)) {
+        it.config.title_name = 'Spectrum Analyzer Test';
+        it.config.sa_mode = it.config.sa_mode || 'RFPWR';
+        it.config.sa_freq = it.config.sa_freq || '2437';
+        it.config.sa_span = it.config.sa_span || '20';
+        it.config.dl_val = '-10';
+        it.config.ul_val = '25';
+      } else if (/osp120/i.test(base)) {
+        it.config.title_name = 'RF Switch Routing';
+        it.config.rf_sw_port = it.config.rf_sw_port || '1';
+      } else if (/scptds/i.test(base)) {
+        it.config.title_name = 'Scope Measure Test';
+        it.config.scope_ch = it.config.scope_ch || 'CH1';
+        it.config.scope_func = it.config.scope_func || 'PK2PK';
+        it.config.dl_val = '3.0';
+        it.config.ul_val = '3.6';
+      } else if (/chroma6310|keithley2380/i.test(base)) {
+        it.config.title_name = `${nm} E-Load Test`;
+        it.config.eload_mode = it.config.eload_mode || 'CC';
+        it.config.eload_val = it.config.eload_val || '1.0';
+        it.config.dl_val = '0.9';
+        it.config.ul_val = '1.1';
+      } else if (/ni4461|hxtaudio|sau3751/i.test(base)) {
+        it.config.title_name = `${nm} Audio Analysis`;
+        it.config.audio_freq = it.config.audio_freq || '1000';
+        it.config.dl_val = '60.0';
+        it.config.ul_val = '100.0';
       } else if (/dio6509/i.test(base)) {
         it.config.title_name = 'DIO6509 Pin Control';
         it.config.dio_pin = it.config.dio_pin || 'P0.0';
@@ -2673,7 +2714,7 @@
         it.config.pwr_wait_ms = it.config.pwr_wait_ms || '500';
         it.config.dl_val = '50';
         it.config.ul_val = '800';
-      } else if (/agilent34401|keithley2700|mda2700|daq970a|gdm|u2004a/i.test(base)) {
+      } else if (/agilent34401|keithley2700|mda2700|daq970a|gdm/i.test(base)) {
         it.config.title_name = `${nm} Voltage Check`;
         it.config.dmm_func = it.config.dmm_func || 'DCV';
         it.config.dmm_ch = it.config.dmm_ch || (/2700/i.test(base) ? '101' : '1');
@@ -5031,74 +5072,151 @@
         ? { hdr: '▶ IQflex 前面板：點選 RF1 / RF2 接孔', src: '/images/IQFlex-A.png', pins: hpBtn('RF1', 'RF1', '16.2%', '65.5%', '1', 'RF1 (Chain 1)') + hpBtn('RF2', 'RF2', '27.0%', '65.5%', '2', 'RF2 (Chain 2)'), backSrc: '/images/IQFlex_Back.png', backLan: ['33.8%', '58%', '① 後面板 Ethernet LAN 孔'] }
         : { hdr: '▶ IQxel-MW 前面板：直接點擊 RF Port（連動 Chain）', src: '/images/InstIQApiA.png', pins: [['RF1A', '1A', '33.6%', '1'], ['RF2A', '2A', '46.2%', '2'], ['RF3A', '3A', '59.1%', '3'], ['RF4A', '4A', '72.0%', '4']].map(([p, lb, lx, a]) => hpBtn(p, lb, lx, '47.5%', a, `點選前面板 ${p} (Chain=${a})`)).join(''), backSrc: '/images/IQxelM_Back.png', backLan: ['42.2%', '53.5%', '① 後面板 Ethernet LAN 孔 (192.168.100.254)'] };
 
+    // 方案 A：動態多天線 SVG 實機接線圖（依 1~8 根天線數即時繪製 SMA 同軸線與自動判斷 Switch 分路）
+    const maxStepAnt = Math.max(1, ...[].concat(c.tx_tests || [], c.rx_tests || []).map(r => Number(r.antenna) || 1));
+    const antCount = Math.min(8, Math.max(1, Number(c.rf_wiring_ants || c.rf_wiz_wifi_ants || maxStepAnt || 1)));
+    const directPorts = (isMt8870 || isIqFlex) ? 2 : 4;
+    const needSwitch = (antCount > directPorts);
+    const cableCols = ['#EA580C', '#2563EB', '#059669', '#7C3AED', '#DC2626', '#0891B2', '#CA8A04', '#DB2777'];
+    const portLabels = isMt8870 ? ['T1', 'T2'] : (isIqFlex ? ['RF1', 'RF2'] : ['1A', '2A', '3A', '4A']);
+    const svgH = Math.max(255, 108 + antCount * 30);
+    const swX = 485;
+    const dutX = needSwitch ? 688 : 570;
+
+    let svgPorts = '';
+    let svgCables = '';
+    let svgDutAnts = '';
+    const shownPorts = Math.min(antCount, directPorts);
+    for (let i = 0; i < directPorts; i++) {
+      const py = 72 + i * 32;
+      const on = (i < shownPorts);
+      const col = on ? cableCols[i] : '#94A3B8';
+      svgPorts += `
+        <circle cx="424" cy="${py}" r="11.5" fill="${col}" stroke="#FFFFFF" stroke-width="2"/>
+        <text x="424" y="${py + 4}" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="900">${_esc(portLabels[i] || (i + 1))}</text>
+      `;
+    }
+    for (let i = 0; i < antCount; i++) {
+      const col = cableCols[i % cableCols.length];
+      const startY = 72 + (i % directPorts) * 32;
+      const antY = 58 + i * ((svgH - 96) / Math.max(antCount - 1, 1));
+      const endX = dutX + 20;
+      if (!needSwitch) {
+        svgCables += `
+          <path d="M 436 ${startY} C 495 ${startY}, 512 ${antY}, ${endX} ${antY}" fill="none" stroke="${col}" stroke-width="3.2"/>
+          <path d="M 436 ${startY} C 495 ${startY}, 512 ${antY}, ${endX} ${antY}" fill="none" stroke="#FFFBEB" stroke-width="1.5" class="bb-svg-flow-line"/>
+          <rect x="480" y="${(startY + antY) / 2 - 9}" width="46" height="16" rx="4" fill="#FFFFFF" stroke="${col}" stroke-width="1"/>
+          <text x="503" y="${(startY + antY) / 2 + 3}" text-anchor="middle" fill="${col}" font-size="9.5" font-weight="900">SMA ${i + 1}</text>
+        `;
+      } else {
+        const swOutY = 96 + i * ((Math.max(150, antCount * 24) - 56) / Math.max(antCount - 1, 1));
+        if (i < directPorts) {
+          svgCables += `<path d="M 436 ${startY} L ${swX} ${startY}" fill="none" stroke="${col}" stroke-width="2.6"/>`;
+        }
+        svgCables += `
+          <path d="M ${swX + 125} ${swOutY} C ${swX + 158} ${swOutY}, ${dutX - 18} ${antY}, ${endX} ${antY}" fill="none" stroke="${col}" stroke-width="2.4"/>
+          <path d="M ${swX + 125} ${swOutY} C ${swX + 158} ${swOutY}, ${dutX - 18} ${antY}, ${endX} ${antY}" fill="none" stroke="#FFFBEB" stroke-width="1.2" class="bb-svg-flow-line"/>
+        `;
+      }
+      svgDutAnts += `
+        <circle cx="${endX}" cy="${antY}" r="7" fill="${col}" stroke="#FFFFFF" stroke-width="1.5"/>
+        <text x="${endX + 12}" y="${antY + 4}" fill="#065F46" font-size="11" font-weight="900">Ant ${i + 1} (${dir === 'tx' ? 'TX→' : '←RX'})</text>
+      `;
+    }
+    const svgSwitchBox = needSwitch ? `
+      <rect x="${swX}" y="46" width="125" height="${Math.max(155, antCount * 24 + 28)}" rx="10" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+      <text x="${swX + 62}" y="68" text-anchor="middle" fill="#1E40AF" font-size="11" font-weight="900">RF Switch 分路箱</text>
+      <text x="${swX + 62}" y="84" text-anchor="middle" fill="#475569" font-size="9.5" font-weight="800">(OSP120 擴充 1→${antCount})</text>
+    ` : '';
+    const instIp = isMt8870 ? '192.168.2.1' : '192.168.100.254';
+    const dynamicWiringSvgHtml = `
+      <div style="background:#FFFFFF; border:1.5px solid #BFDBFE; border-radius:9px; padding:10px; overflow-x:auto;">
+        <svg viewBox="0 0 920 ${svgH + 46}" width="100%" style="min-width:680px; max-height:390px; display:block;">
+          <rect x="14" y="55" width="122" height="115" rx="10" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>
+          <image href="/images/PC.png" x="47" y="63" width="56" height="48" preserveAspectRatio="xMidYMid meet"/>
+          <text x="75" y="130" text-anchor="middle" font-size="13" font-weight="900" fill="#0F172A">PC 控制電腦</text>
+          <text x="75" y="148" text-anchor="middle" font-size="10.5" fill="#475569">Centimani 主控</text>
+
+          <line x1="136" y1="112" x2="212" y2="112" stroke="#2563EB" stroke-width="3.5"/>
+          <text x="174" y="102" text-anchor="middle" font-size="10.5" font-weight="900" fill="#1D4ED8">① LAN 控儀線</text>
+          <text x="174" y="129" text-anchor="middle" font-size="9.5" fill="#475569">${_esc(instIp)}</text>
+
+          <rect x="212" y="42" width="234" height="176" rx="10" fill="#FFFBEB" stroke="#F59E0B" stroke-width="2.2"/>
+          <text x="316" y="64" text-anchor="middle" font-size="11.5" font-weight="900" fill="#B45309">${_esc(selectedName)}（直出 ${directPorts} 孔）</text>
+          <rect x="224" y="82" width="170" height="92" rx="6" fill="#FFFFFF" stroke="#FCD34D"/>
+          <text x="309" y="118" text-anchor="middle" font-size="12" font-weight="900" fill="#0F172A">目前設定：${antCount} 根天線</text>
+          <text x="309" y="138" text-anchor="middle" font-size="10" fill="#475569">${needSwitch ? '孔數不足 → 需加 RF Switch 分路' : '同軸線直連免經 Switch'} (${dir.toUpperCase()})</text>
+          <text x="309" y="156" text-anchor="middle" font-size="9.5" font-weight="800" fill="#B45309">主用孔：${_esc(activePort)}</text>
+          ${svgPorts}
+
+          ${svgSwitchBox}
+          ${svgCables}
+
+          <rect x="${dutX}" y="30" width="215" height="${svgH - 15}" rx="12" fill="#ECFDF5" stroke="#10B981" stroke-width="2.2" stroke-dasharray="6 4"/>
+          <text x="${dutX + 108}" y="48" text-anchor="middle" font-size="12" font-weight="900" fill="#065F46">📦 RF 屏蔽箱內 DUT (${antCount}T${antCount}R)</text>
+          <rect x="${dutX + 20}" y="54" width="175" height="${svgH - 52}" rx="8" fill="#FFFFFF" stroke="#34D399" stroke-width="1.5"/>
+          ${svgDutAnts}
+
+          <path d="M 75 170 L 75 ${svgH + 22} L ${dutX + 108} ${svgH + 22} L ${dutX + 108} ${svgH + 14}" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-dasharray="6 4"/>
+          <rect x="255" y="${svgH + 8}" width="340" height="24" rx="12" fill="#F0FDF4" stroke="#16A34A" stroke-width="1.5"/>
+          <text x="425" y="${svgH + 24}" text-anchor="middle" font-size="11" font-weight="900" fill="#166534">③ ${_esc(ctrlLineText)}：叫 DUT ${dir === 'tx' ? '輪流發射 Ant1~Ant' + antCount : '進入收包並讀取 RxOK'}</text>
+        </svg>
+      </div>
+    `;
+
     const instFrontHtml = `
-      <div style="display:flex;flex-direction:column;gap:7px;width:100%;max-width:${maxW};margin:0 auto;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; width:100%; align-items:start;">
         <div>
-          <div style="font-size:0.77rem;font-weight:900;color:#B45309;margin-bottom:2px;text-align:left;">${frontSpec.hdr}</div>
-          <div style="position:relative;width:100%;background:#FFFFFF;border:1.5px solid #F59E0B;border-radius:7px;overflow:hidden;">
-            <img src="${frontSpec.src}" alt="${_esc(selectedName)} 前面板" style="width:100%;display:block;object-fit:contain;">
+          <div style="font-size:0.84rem; font-weight:900; color:#B45309; margin-bottom:4px; text-align:left;">${frontSpec.hdr}</div>
+          <div style="position:relative; width:100%; max-width:${maxW}; background:#FFFFFF; border:1.5px solid #F59E0B; border-radius:8px; overflow:hidden;">
+            <img src="${frontSpec.src}" alt="${_esc(selectedName)} 前面板" style="width:100%; display:block; object-fit:contain;">
             ${frontSpec.pins}
           </div>
         </div>
         ${frontSpec.backSrc ? `
           <div>
-            <div style="font-size:0.77rem;font-weight:900;color:#1D4ED8;margin-bottom:2px;text-align:left;">▶ 後面板：Ethernet LAN 控制孔</div>
-            <div style="position:relative;width:100%;background:#FFFFFF;border:1.5px solid #3B82F6;border-radius:7px;overflow:hidden;">
-              <img src="${frontSpec.backSrc}" alt="${_esc(selectedName)} 後面板" style="width:100%;display:block;object-fit:contain;">
+            <div style="font-size:0.84rem; font-weight:900; color:#1D4ED8; margin-bottom:4px; text-align:left;">▶ 後面板：Ethernet LAN 控制孔</div>
+            <div style="position:relative; width:100%; max-width:${maxW}; background:#FFFFFF; border:1.5px solid #3B82F6; border-radius:8px; overflow:hidden;">
+              <img src="${frontSpec.backSrc}" alt="${_esc(selectedName)} 後面板" style="width:100%; display:block; object-fit:contain;">
               ${lanDot(frontSpec.backLan[0], frontSpec.backLan[1], frontSpec.backLan[2])}
             </div>
           </div>
         ` : ''}
       </div>
-      <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:5px;font-size:0.81rem;font-weight:800;">
-        <span style="color:#1D4ED8;">① Ethernet LAN 控制孔</span>
-        <span style="color:#B45309;">② 目前選定：${_esc(activePort)}</span>
+      <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:0.86rem;font-weight:800;">
+        <span style="color:#1D4ED8;">① Ethernet LAN 控制孔 (${_esc(instIp)})</span>
+        <span style="color:#B45309;">② 目前主接孔：${_esc(activePort)}</span>
       </div>
     `;
 
     const explainText = dir === 'tx'
-      ? `<b>📤 TX 發射怎麼跑：</b>① PC 先走【綠線】叫 DUT 持續發射封包 ➔ ② 訊號透過【橘線 SMA】進入儀器 <b>${_esc(activePort)}</b> ➔ ③ 儀器量測 <code>Power (dBm)</code> 與 <code>EVM</code> 後走【藍線 LAN】回傳 PC 判 PASS/FAIL。`
-      : `<b>📥 RX 接收怎麼跑：</b>① PC 先走【綠線】讓 DUT 進入收包待機並歸零計數器 ➔ ② PC 命令儀器走【橘線 SMA】送出微弱測試包（如 <code>-59 dBm</code>）➔ ③ PC 再走【綠線】讀取 DUT 收到幾包 (<code>RxOK</code>)。`;
+      ? `<b>📤 TX 發射怎麼跑：</b>① PC 先走【綠線】叫 DUT 輪流透過 Ant1~Ant${antCount} 發射封包 ➔ ② 訊號經【橘線 SMA 同軸線】進儀器 <b>${_esc(activePort)}</b> ➔ ③ 量測 <code>Power (dBm)</code> 與 <code>EVM</code> 後走【藍線 LAN】回傳判 PASS/FAIL。`
+      : `<b>📥 RX 接收怎麼跑：</b>① PC 先走【綠線】叫 DUT 歸零收包計數器 ➔ ② 儀器經【橘線 SMA】對 Ant1~Ant${antCount} 送出微弱封包（如 <code>-59 dBm</code>）➔ ③ PC 再走【綠線】問 DUT 收到幾包 (<code>RxOK</code>)。`;
 
     return `
-      <div style="background:#F8FAFC; border:1.5px solid #93C5FD; border-radius:9px; padding:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <span style="font-weight:900; color:#1E3A8A; font-size:0.98rem;">🔌 實機三線接線概念圖（點圖片接孔可切換 Port：${_esc(rfPortText)}）</span>
+      <div style="background:#F8FAFC; border:1.5px solid #93C5FD; border-radius:9px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <span style="font-weight:900; color:#1E3A8A; font-size:0.98rem;">🔌 方案 A 動態多天線實機接線圖（依天線數自動繪製 SMA 同軸線與 Switch 分路）</span>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <span style="font-size:0.86rem; font-weight:800; color:#1E3A8A;">📡 天線數：</span>
+            ${[1, 2, 4, 6, 8].map(n => `
+              <button type="button" class="bb-opt-pill ${antCount === n ? 'active' : ''}" data-pop-tip="切換接線圖模擬 ${n} 根天線（超過機台孔數會自動加畫 Switch 分路）" style="padding:3px 10px; font-size:0.84rem;" onclick="bbUpdateField(${idx},'rf_wiring_ants',${n},true)">${n} 根</button>
+            `).join('')}
             <button type="button" class="bb-opt-pill ${dir === 'tx' ? 'active' : ''}" data-pop-tip="切換動畫箭頭顯示「TX 發射功率量測」訊號流向" style="padding:4px 11px; font-size:0.86rem;" onclick="bbUpdateField(${idx},'rf_wiring_dir','tx',true)">📤 看 TX 訊號流向</button>
             <button type="button" class="bb-opt-pill ${dir === 'rx' ? 'active' : ''}" data-pop-tip="切換動畫箭頭顯示「RX 接收靈敏度」訊號流向" style="padding:4px 11px; font-size:0.86rem;" onclick="bbUpdateField(${idx},'rf_wiring_dir','rx',true)">📥 看 RX 訊號流向</button>
             ${!isTabMode ? `<button type="button" class="bb-hmi-btn" style="padding:3px 10px; font-size:0.84rem;" onclick="bbUpdateField(${idx},'rf_wiring_zoom',${!isZoom},true)">${isZoom ? '🔽 收合接線圖' : '🔍 放大看實體接孔'}</button>` : ''}
           </div>
         </div>
-        <div style="display:grid; grid-template-columns:minmax(95px, 120px) minmax(52px, 0.28fr) minmax(${isTabMode ? '360px' : (isZoom ? '310px' : '225px')}, 1.4fr) minmax(52px, 0.28fr) minmax(115px, 145px); gap:6px; align-items:center;">
-          <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:8px 6px; text-align:center;">
-            <img src="/images/PC.png" alt="PC Centimani" style="width:${isZoom ? '54px' : '44px'}; height:${isZoom ? '54px' : '44px'}; object-fit:contain;">
-            <div style="font-weight:900; font-size:0.86rem; color:#0F172A; margin-top:3px;">PC 電腦</div>
-            <div style="font-size:0.76rem; color:#475569;">Centimani 主控</div>
-          </div>
-          <div style="text-align:center;">
-            <div style="font-size:0.78rem; font-weight:900; color:#1D4ED8; margin-bottom:2px;">① LAN 線</div>
-            <div style="font-size:1.15rem; font-weight:900; color:#2563EB; line-height:1;">${dir === 'tx' ? '◀━━' : '━━▶'}</div>
-            <div style="font-size:0.72rem; color:#475569;">${dir === 'tx' ? '回傳測值' : '下令發包'}</div>
-          </div>
-          <div style="background:#FFFFFF; border:1.5px solid #93C5FD; border-radius:8px; padding:9px; text-align:center;">${instFrontHtml}</div>
-          <div style="text-align:center;">
-            <div style="font-size:0.78rem; font-weight:900; color:#B45309; margin-bottom:2px;">② SMA 線</div>
-            <div style="font-size:1.15rem; font-weight:900; color:#D97706; line-height:1;">${dir === 'tx' ? '◀━━' : '━━▶'}</div>
-            <div style="font-size:0.72rem; color:#92400E;">${dir === 'tx' ? 'DUT 發射' : '送小訊號'}</div>
-          </div>
-          <div style="background:#ECFDF5; border:2px dashed #10B981; border-radius:8px; padding:8px 6px; text-align:center;">
-            <div style="font-size:${isZoom ? '1.8rem' : '1.45rem'}; line-height:1.1;">📦📡</div>
-            <div style="font-weight:900; font-size:0.86rem; color:#065F46; margin-top:2px;">RF 屏蔽箱</div>
-            <div style="font-size:0.76rem; color:#047857; font-weight:800;">內放 DUT 待測板</div>
-            <div style="font-size:0.72rem; color:#065F46; margin-top:2px;">天線頭務必轉緊</div>
-          </div>
+        ${dynamicWiringSvgHtml}
+        <div style="background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:8px; padding:10px;">
+          <div style="font-size:0.88rem; font-weight:900; color:#0F172A; margin-bottom:6px;">🎛️ 實機前／後面板接孔點選對照（點圖片橘色圓孔可直接切換主用 Port：${_esc(rfPortText)}）</div>
+          ${instFrontHtml}
         </div>
-        <div style="margin-top:8px; border:1.5px dashed #16A34A; background:#F0FDF4; border-radius:6px; padding:6px 10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.85rem; color:#166534;">
+        <div style="border:1.5px dashed #16A34A; background:#F0FDF4; border-radius:6px; padding:6px 10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.85rem; color:#166534;">
           <span><b>③ 控板線 (${_esc(ctrlLineText)})</b>：PC ${dir === 'tx' ? '━━▶ 下指令叫 DUT 開始發射' : '◀━━▶ 設收包模式並問 DUT 收到幾包 (RxOK)'}</span>
           <span style="background:#FEF3C7; color:#92400E; padding:2px 8px; border-radius:999px; font-weight:800; font-size:0.78rem;">💡 記得依線材衰減設好 PathLoss.ini</span>
         </div>
-        <div style="margin-top:7px; padding:7px 10px; background:#FFFFFF; border-left:4px solid ${dir === 'tx' ? '#2563EB' : '#059669'}; border-radius:4px; font-size:0.87rem; color:#334155; line-height:1.5;">${explainText}</div>
+        <div style="padding:7px 10px; background:#FFFFFF; border-left:4px solid ${dir === 'tx' ? '#2563EB' : '#059669'}; border-radius:4px; font-size:0.87rem; color:#334155; line-height:1.5;">${explainText}</div>
       </div>
     `;
   }
@@ -5240,7 +5358,7 @@
           `).join('')}
           ${intentKey !== 'all' ? `<button type="button" class="bb-hmi-btn" style="padding:5px 11px; font-size:0.9rem;" onclick="bbSetRfIntentFilter('all')">↺ 全部</button>` : ''}
           <div style="margin-left:auto; display:flex; gap:7px; flex-wrap:wrap; align-items:center;">
-            <button type="button" class="bb-hmi-btn" data-pop-tip="切換回 DAQ / 電源 / 電錶 / 聲學 / 色光儀器左右清單" style="padding:5px 11px; font-size:0.88rem; background:#F8FAFC; border-color:#CBD5E1; color:#334155;" onclick="bbOpenInstChooser('USABLE')">◀ 一般儀器</button>
+            <button type="button" class="bb-hmi-btn" data-pop-tip="切換為 DAQ / 電源 / 電錶 / 聲學 / 色光 3 欄大圖卡挑選牆" style="padding:5px 11px; font-size:0.88rem; background:#F8FAFC; border-color:#CBD5E1; color:#334155;" onclick="bbOpenInstChooser('USABLE')">◀ 一般儀器</button>
             <button type="button" class="bb-hmi-btn" data-pop-tip="收合挑選牆，回到目前選用儀器（${_esc(selectedName)}）設定畫面" style="padding:5px 11px; font-size:0.88rem; background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbToggleInstListCollapse()">🔼 回目前設定（${_esc(selectedName)}）</button>
           </div>
         </div>
@@ -5273,6 +5391,95 @@
             `;
           }).join('')}
         </div>
+      </div>
+    `;
+  }
+
+  function _buildGeneralInstGalleryHtml(idx, filtered, selectedName, catBadge) {
+    const realPhotos = {
+      feasaled: '/images/FeasaLED.png',
+      instiqapia: '/images/InstIQApiA.png',
+      'xelm8-a': '/images/InstIQApiA.png',
+      'xelm8-b': '/images/InstIQApiA.png',
+      'iqflex-a': '/images/IQFlex-A.png',
+      mt8870a: '/images/MT8870A.png',
+      u2004a: '/images/U2004A.png',
+      e4418b: '/images/E4418B.png',
+      fc6000: '/images/FC6000-1.png',
+      san9000: '/images/SAn9000.png',
+      osp120: '/images/OSP120.png',
+    };
+    const blueprintMeta = (nm, desc) => {
+      const k = String(nm || '').toLowerCase();
+      if (/ni6008/.test(k)) return { icon: '⚡', title: 'USB 類比/數位 DAQ 卡', spec: 'AI0~AI7 電壓擷取｜USB 免接 GPIB', hint: '多點板端電源腳電壓同步量測（VCC5V / 3V3）' };
+      if (/dio6509/.test(k)) return { icon: '🎛️', title: 'NI PCI-6509 數位 I/O', spec: 'Port 0~11 32-Pin TTL High/Low', hint: '控制治具 Relay、讀取按鍵或 LED IO 腳位電平' };
+      if (/agilent34401/.test(k)) return { icon: '📟', title: 'Agilent 34401A 6½ 電錶', spec: 'GPIB / RS-232｜DCV / ACV / Ω / DCI', hint: '高精度數位萬用電錶量測電壓與靜態電流' };
+      if (/keithley2700|mda2700/.test(k)) return { icon: '🔀', title: '20 通道多點掃描電錶', spec: 'CH101~CH120｜內建 Relay 切換卡', hint: '多點待測電壓輪流掃描量測' };
+      if (/daq970/.test(k)) return { icon: '📊', title: 'Keysight DAQ970A 掃描機箱', spec: 'USB / LAN｜DC/AC 多通道掃描', hint: '新世代高速多通道電壓與頻率量測' };
+      if (/gdm906/.test(k)) return { icon: '📏', title: '固緯 GDM-906x 數位電錶', spec: 'USB / LAN｜DCV / ACV / DCI / FREQ', hint: '6½ 位數數位電錶通用直流/交流量測' };
+      if (/scptds/.test(k)) return { icon: '〰️', title: 'Tektronix TDS3014B 示波器', spec: 'CH1~CH4｜Vpp / RMS / Freq / Mean', hint: '量測 PWM 波形頻率、峰對峰振幅與均方根值' };
+      if (/pph1503|pss1503|ps2005|keithley2302/.test(k)) return { icon: '🔋', title: '程控直流電源供應器', spec: 'GPIB｜SetON / 限流 / MSCurr 量電流', hint: '供電給待測板並量測開機／待機／峰值電流' };
+      if (/ipower|ipro/.test(k)) return { icon: '🔌', title: '網路程控電源排插 (PDU)', spec: 'Outlet 1~4｜SwitchON / OFF / Cycle', hint: '遠端控制測試機台 AC 插座上電或冷重開' };
+      if (/chroma6310|keithley2380/.test(k)) return { icon: '🪫', title: '程控電子負載 (E-Load)', spec: 'CC / CV 定電流定電壓抽載驗證', hint: '模擬電源供應器帶載並驗證輸出壓降表現' };
+      if (/chroma615/.test(k)) return { icon: '⚡', title: 'Chroma AC 交流電源', spec: 'GPIB / LAN｜110V~220V / 50~60Hz', hint: '供應交流市電並檢查上電電源穩定度' };
+      if (/^rst$/.test(k)) return { icon: '🔊', title: 'TrustSystem 13.0 聲學分析', spec: 'SPK / MIC / RECMIC｜SPL & 頻響', hint: '搭配 TrustSystem 軟體做喇叭響度、頻響與麥克風測試' };
+      if (/ni4461|hxtaudio|sau3751/.test(k)) return { icon: '🎵', title: '聲學音訊DAQ／分析儀', spec: 'Audio 1000Hz / THD / Vrms 擷取', hint: '量測麥克風與喇叭音訊頻響振幅或失真度' };
+      if (/vnxrfsw/.test(k)) return { icon: '🔀', title: 'Vaunix USB RF 切換器', spec: 'SubDevice｜:sDev.SetSwitch,"1~4"', hint: 'USB 供電輕巧型 1 分多 RF 同軸路徑切換器' };
+      return { icon: '🧪', title: String(desc || nm || '專用測試儀器'), spec: '已建置專用互動控制面板', hint: String(desc || '點擊卡片即展開專屬人機設定參數') };
+    };
+
+    if (!filtered.length) {
+      return '<div style="text-align:center; padding:24px; color:#64748B; background:#FFFFFF; border:1px dashed #CBD5E1; border-radius:10px;">找不到符合的儀器，請清除搜尋字或點「全部」</div>';
+    }
+
+    return `
+      <div class="bb-rf-family-grid">
+        ${filtered.map((inst, ci) => {
+          const nm = inst.Name || '';
+          const isSel = (selectedName === nm);
+          const missingDll = (inst.dll_exists === false);
+          const missingDrv = !!inst.driver_missing;
+          const photoSrc = realPhotos[nm.toLowerCase()] || '';
+          const bp = blueprintMeta(nm, inst.Desc);
+          const statusBg = isSel ? '#DC2626' : (missingDll ? '#FEF3C7' : (missingDrv ? '#FEF3C7' : '#DCFCE7'));
+          const statusFg = isSel ? '#FFFFFF' : (missingDll ? '#92400E' : (missingDrv ? '#92400E' : '#166534'));
+          const statusText = isSel ? '✓ 已選用' : (missingDll ? '可產檔(缺DLL)' : (missingDrv ? '⚠️ 缺系統驅動' : '✅ 實機可用'));
+          const funcsPreview = String(inst.Functions || '').split(',').filter(Boolean).slice(0, 4).join(' / ');
+
+          return `
+            <button type="button"
+              class="bb-rf-family-card bb-inst-list-row ${isSel ? 'is-sel selected' : ''} ${(missingDll || missingDrv) ? 'missing-dll' : ''}"
+              data-pop-tip="${_esc(nm)} — ${_esc(inst.driver_note || bp.hint)}（點擊卡片直接進入專屬人機介面）"
+              style="text-align:left; animation-delay:${Math.min(ci, 12) * 35}ms;"
+              onclick="bbSelectBuilderInst(${idx},'${_esc(nm)}')">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; width:100%;">
+                <div style="min-width:0;">
+                  <div class="mono" style="font-weight:900; font-size:1.05rem; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(nm)}</div>
+                  <div style="font-size:0.84rem; font-weight:800; color:#475569; margin-top:2px;">${catBadge(nm)} · <span class="mono">${_esc(inst.ControlDLL || '')}</span></div>
+                </div>
+                <span style="font-size:0.82rem; font-weight:900; padding:3px 9px; border-radius:999px; background:${statusBg}; color:${statusFg}; white-space:nowrap; flex-shrink:0;">${statusText}</span>
+              </div>
+
+              ${photoSrc ? `
+                <div style="width:100%; height:148px; background:#FFFFFF; border:1px solid #CBD5E1; border-radius:9px; padding:6px; display:flex; align-items:center; justify-content:center; box-sizing:border-box; overflow:hidden;">
+                  <img src="${photoSrc}" alt="${_esc(nm)}" style="max-width:100%; max-height:134px; object-fit:contain; display:block;">
+                </div>
+              ` : `
+                <div style="width:100%; height:148px; background:linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 100%); border:1.5px dashed #93C5FD; border-radius:9px; padding:12px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:6px; box-sizing:border-box;">
+                  <div style="font-size:1.75rem; line-height:1;">${bp.icon}</div>
+                  <div style="font-weight:900; font-size:0.96rem; color:#1E3A8A;">${_esc(bp.title)}</div>
+                  <div class="mono" style="font-size:0.8rem; color:#334155; background:#FFFFFF; border:1px solid #BFDBFE; padding:2px 8px; border-radius:999px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_esc(bp.spec)}</div>
+                  ${funcsPreview ? `<div style="font-size:0.76rem; color:#64748B;">指令：${_esc(funcsPreview)}</div>` : ''}
+                </div>
+              `}
+
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; width:100%; padding-top:2px;">
+                <span style="font-size:0.84rem; color:#334155; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(inst.driver_note || bp.hint)}</span>
+                <span style="font-size:0.8rem; font-weight:900; color:#1D4ED8; background:#EFF6FF; border:1px solid #BFDBFE; padding:2px 8px; border-radius:6px; white-space:nowrap; flex-shrink:0;">進入人機 ▶</span>
+              </div>
+            </button>
+          `;
+        }).join('')}
       </div>
     `;
   }
@@ -6231,13 +6438,19 @@
           if (c.inst_mode === 'ni6009' || /ni6008/i.test(selectedName)) return 'ni6009';
           if (c.inst_mode === 'rf' || /iqapi|iqflex|xelm8|mt8870/i.test(selectedName)) return 'rf';
           if (/fc6000/i.test(selectedName)) return 'fc6000';
+          if (/u2004|e4418/i.test(selectedName)) return 'rf_pmeter';
+          if (/san9000/i.test(selectedName)) return 'spec_analyzer';
+          if (/osp120|vnxrfsw/i.test(selectedName)) return 'rf_switch';
+          if (/scptds/i.test(selectedName)) return 'scope';
+          if (/chroma6310|keithley2380/i.test(selectedName)) return 'eload';
+          if (/ni4461|hxtaudio|sau3751/i.test(selectedName)) return 'audio_ana';
           if (/feasa/i.test(selectedName)) return 'feasa';
           if (/^rst$/i.test(selectedName)) return 'rst';
           if (/ipower|ipro/i.test(selectedName)) return 'ipower';
-          if (/pph1503|pss1503|ps2005|keithley2302|chroma615|keithley2380/i.test(selectedName)) return 'psu';
-          if (/agilent34401|keithley2700|mda2700|daq970a|gdm|u2004a/i.test(selectedName)) return 'dmm';
+          if (/pph1503|pss1503|ps2005|keithley2302|chroma615/i.test(selectedName)) return 'psu';
+          if (/agilent34401|keithley2700|mda2700|daq970a|gdm/i.test(selectedName)) return 'dmm';
           if (/dio6509/i.test(selectedName)) return 'dio';
-          return '';
+          return 'utility_dev';
         })();
         const hasHmi = !!hmiKind;
         const showHmi = hasHmi;
@@ -6587,6 +6800,195 @@
               <label style="font-weight:700;">測項標題
                 <input value="${_esc(c.title_name || `DIO ${dPin} Control`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
               </label>
+            `;
+          } else if (hmiKind === 'rf_pmeter') {
+            const pmImg = /u2004/i.test(selectedName) ? '/images/U2004A.png' : '/images/E4418B.png';
+            const pmFreq = String(c.pm_freq || '2437');
+            hmiHtml = `
+              <div style="font-weight:900; color:#92400E; font-size:1.05rem;">⚡ ${_esc(selectedName)} 純 RF 功率計人機介面 (只量總功率 dBm)</div>
+              <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; background:#FFFBEB; border:1.5px solid #FCD34D; border-radius:9px; padding:10px 14px;">
+                <img src="${pmImg}" alt="${_esc(selectedName)}" style="width:190px; height:95px; object-fit:contain; background:#FFFFFF; border:1px solid #FDE68A; border-radius:8px; padding:4px;">
+                <div style="display:flex; flex-direction:column; gap:6px; flex:1; min-width:220px;">
+                  <div style="font-weight:800; color:#78350F;">常用校正中心頻率快選：</div>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    ${[['2412', '2.4G CH1 (2412)'], ['2437', '2.4G CH6 (2437)'], ['2462', '2.4G CH11 (2462)'], ['5180', '5G CH36 (5180)'], ['5500', '5G CH100 (5500)']].map(([fq, lbl]) => `
+                      <button type="button" class="bb-hmi-btn mono ${pmFreq === fq ? 'active' : ''}" onclick="bbUpdateField(${idx},'pm_freq','${fq}',true)">${lbl}</button>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                <label style="font-weight:700;">測項標題 (Title)
+                  <input value="${_esc(c.title_name || `${selectedName} RF Power Test`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">量測頻率 (MHz)
+                  <input value="${_esc(pmFreq)}" oninput="bbUpdateField(${idx},'pm_freq',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">線損補償 Loss (dB)
+                  <input value="${_esc(c.pm_loss || '0.5')}" oninput="bbUpdateField(${idx},'pm_loss',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">功率下限 DL (dBm)
+                  <input value="${_esc(c.dl_val || '12.0')}" oninput="bbUpdateField(${idx},'dl_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">功率上限 UL (dBm)
+                  <input value="${_esc(c.ul_val || '18.0')}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+              </div>
+            `;
+          } else if (hmiKind === 'spec_analyzer') {
+            const saMode = String(c.sa_mode || 'RFPWR');
+            hmiHtml = `
+              <div style="font-weight:900; color:#5B21B6; font-size:1.05rem;">📻 Keysight N9000A (SAn9000) 頻譜分析儀人機介面</div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; background:#F5F3FF; border:1.5px solid #C4B5FD; border-radius:9px; padding:10px;">
+                <div style="background:#FFFFFF; border:1px solid #DDD6FE; border-radius:8px; padding:6px; text-align:center;">
+                  <div style="font-size:0.8rem; font-weight:800; color:#5B21B6; margin-bottom:4px;">前面板（RF IN 50Ω）</div>
+                  <img src="/images/SAn9000.png" alt="Keysight N9000A 前面板" style="width:100%; height:110px; object-fit:contain;">
+                </div>
+                <div style="background:#FFFFFF; border:1px solid #DDD6FE; border-radius:8px; padding:6px; text-align:center;">
+                  <div style="font-size:0.8rem; font-weight:800; color:#1D4ED8; margin-bottom:4px;">後面板（LAN / GPIB / USB / 10MHz）</div>
+                  <img src="/images/SAn9000_Back.png" alt="Keysight N9000A 後面板" style="width:100%; height:110px; object-fit:contain;">
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                ${[['RFPWR', '📶 峰值功率 dBm'], ['FREQ', '🎯 單音頻率精度 MHz'], ['SMASK', '📉 頻譜遮罩 / 雜散 Mask']].map(([md, lbl]) => `
+                  <button type="button" class="bb-hmi-btn ${saMode === md ? 'active' : ''}" onclick="bbUpdateField(${idx},'sa_mode','${md}',true)">${lbl}</button>
+                `).join('')}
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                <label style="font-weight:700;">中心頻率 (MHz)
+                  <input value="${_esc(c.sa_freq || '2437')}" oninput="bbUpdateField(${idx},'sa_freq',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">掃描頻寬 Span (MHz)
+                  <input value="${_esc(c.sa_span || '20')}" oninput="bbUpdateField(${idx},'sa_span',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">下限 DL
+                  <input value="${_esc(c.dl_val || '-10')}" oninput="bbUpdateField(${idx},'dl_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">上限 UL
+                  <input value="${_esc(c.ul_val || '25')}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+              </div>
+            `;
+          } else if (hmiKind === 'rf_switch') {
+            const swPort = String(c.rf_sw_port || '1');
+            const isOsp = /osp120/i.test(selectedName);
+            hmiHtml = `
+              <div style="font-weight:900; color:#334155; font-size:1.05rem;">🔀 ${_esc(selectedName)} RF 射頻切換開關人機介面</div>
+              ${isOsp ? `
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; background:#F8FAFC; border:1.5px solid #CBD5E1; border-radius:9px; padding:10px;">
+                  <img src="/images/OSP120.png" alt="R&S OSP120" style="width:100%; height:105px; object-fit:contain; background:#FFFFFF; border-radius:6px;">
+                  <img src="/images/OSP120_Module.png" alt="OSP120 切換模組" style="width:100%; height:105px; object-fit:contain; background:#FFFFFF; border-radius:6px;">
+                </div>
+              ` : ''}
+              <div>
+                <div style="font-weight:800; margin-bottom:6px;">選擇切換路徑 / 天線槽位：</div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  ${['1', '2', '3', '4', '5', '6', '7', '8'].map(p => `
+                    <button type="button" class="bb-hmi-btn mono ${swPort === p ? 'active' : ''}" onclick="bbUpdateField(${idx},'rf_sw_port','${p}',true); bbUpdateField(${idx},'subdev_cmd',':sDev.SetSwitch,\\"${p}\\"')">Path ${p}</button>
+                  `).join('')}
+                </div>
+              </div>
+              <label style="font-weight:700;">測項標題 (Title)
+                <input value="${_esc(c.title_name || `${selectedName} Switch Path ${swPort}`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+            `;
+          } else if (hmiKind === 'scope') {
+            const scCh = String(c.scope_ch || 'CH1');
+            const scFn = String(c.scope_func || 'PK2PK');
+            hmiHtml = `
+              <div style="font-weight:900; color:#1E40AF; font-size:1.05rem;">〰️ ${_esc(selectedName)} 示波器波形量測人機介面</div>
+              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
+                <span style="font-weight:800;">波道：</span>
+                ${['CH1', 'CH2', 'CH3', 'CH4'].map(ch => `
+                  <button type="button" class="bb-hmi-btn mono ${scCh === ch ? 'active' : ''}" onclick="bbUpdateField(${idx},'scope_ch','${ch}',true)">${ch}</button>
+                `).join('')}
+                <span style="font-weight:800; margin-left:8px;">項目：</span>
+                ${[['PK2PK', '峰對峰 Vpp'], ['RMS', '均方根 RMS'], ['FREQ', '頻率 Hz'], ['MEAN', '平均值'], ['AMPL', '振幅']].map(([fn, lbl]) => `
+                  <button type="button" class="bb-hmi-btn ${scFn === fn ? 'active' : ''}" onclick="bbUpdateField(${idx},'scope_func','${fn}',true)">${lbl}</button>
+                `).join('')}
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                <label style="font-weight:700;">測項標題 (Title)
+                  <input value="${_esc(c.title_name || `Scope ${scCh} ${scFn}`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">下限 DL
+                  <input value="${_esc(c.dl_val || '3.0')}" oninput="bbUpdateField(${idx},'dl_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">上限 UL
+                  <input value="${_esc(c.ul_val || '3.6')}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+              </div>
+            `;
+          } else if (hmiKind === 'eload') {
+            const elMode = String(c.eload_mode || 'CC');
+            hmiHtml = `
+              <div style="font-weight:900; color:#92400E; font-size:1.05rem;">🪫 ${_esc(selectedName)} 程控電子負載人機介面</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                ${[['CC', '⚡ 定電流模式 CC (A)'], ['CV', '🔋 定電壓模式 CV (V)'], ['CR', '🔌 定電阻模式 CR (Ω)'], ['OFF', '🔴 關閉負載 OFF']].map(([m, lbl]) => `
+                  <button type="button" class="bb-hmi-btn ${elMode === m ? 'active' : ''}" onclick="bbUpdateField(${idx},'eload_mode','${m}',true)">${lbl}</button>
+                `).join('')}
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                <label style="font-weight:700;">測項標題 (Title)
+                  <input value="${_esc(c.title_name || `${selectedName} E-Load ${elMode}`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">抽載設定值
+                  <input value="${_esc(c.eload_val || '1.0')}" oninput="bbUpdateField(${idx},'eload_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">回讀下限 DL
+                  <input value="${_esc(c.dl_val || '0.9')}" oninput="bbUpdateField(${idx},'dl_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">回讀上限 UL
+                  <input value="${_esc(c.ul_val || '1.1')}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+              </div>
+            `;
+          } else if (hmiKind === 'audio_ana') {
+            const auFreq = String(c.audio_freq || '1000');
+            hmiHtml = `
+              <div style="font-weight:900; color:#0F766E; font-size:1.05rem;">🎵 ${_esc(selectedName)} 聲學音訊分析人機介面</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <span style="font-weight:800;">測試音頻：</span>
+                ${['500', '1000', '2000', '4000'].map(f => `
+                  <button type="button" class="bb-hmi-btn mono ${auFreq === f ? 'active' : ''}" onclick="bbUpdateField(${idx},'audio_freq','${f}',true)">${f} Hz</button>
+                `).join('')}
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                <label style="font-weight:700;">測項標題 (Title)
+                  <input value="${_esc(c.title_name || `${selectedName} Audio ${auFreq}Hz`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">下限 DL
+                  <input value="${_esc(c.dl_val || '60.0')}" oninput="bbUpdateField(${idx},'dl_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">上限 UL
+                  <input value="${_esc(c.ul_val || '100.0')}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+              </div>
+            `;
+          } else if (hmiKind === 'utility_dev') {
+            const isSubDev = /devuart|scpicontroller|transmitter|vnxrfsw/i.test(selectedName);
+            const curMeta = (insts.find(i => i.Name === selectedName) || {});
+            hmiHtml = `
+              <div style="font-weight:900; color:#1E40AF; font-size:1.05rem;">🧪 ${_esc(selectedName)} 專用儀器控制人機面板</div>
+              <div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; padding:8px 12px; font-size:0.88rem; color:#334155;">
+                <b>機台說明：</b>${_esc(curMeta.Desc || selectedName)}｜<span class="mono">${_esc(curMeta.ControlDLL || '')}</span>（可用指令：<code>${_esc(curMeta.Functions || 'Standard')}</code>）
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+                <label style="font-weight:700;">測項名稱 (Title)
+                  <input value="${_esc(c.title_name || `${selectedName} Test`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">下限 DL
+                  <input value="${_esc(c.dl_val || '')}" oninput="bbUpdateField(${idx},'dl_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-weight:700;">上限 UL
+                  <input value="${_esc(c.ul_val || '')}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                ${isSubDev ? `
+                  <label style="grid-column:1/-1; font-weight:700;">SubDevice 控制指令 (:sDev.*)
+                    <input value="${_esc(c.subdev_cmd || (/devuart/i.test(selectedName) ? ':sDev.Announce,"SAT{1},start"' : ':sDev.OnOff,"ON"'))}" oninput="bbUpdateField(${idx},'subdev_cmd',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  </label>
+                ` : ''}
+              </div>
             `;
           } else if (hmiKind === 'rf') {
             const rfEng = _getRfEngine(c);
@@ -7154,6 +7556,7 @@
         }
 
         const isRfGalleryOpen = (!isCollapsed && activeFilter === 'RF' && !q);
+        const isAnyGalleryOpen = !isCollapsed;
 
         return `
           <div style="background:#FEF2F2; border:1.5px solid #EF4444; border-radius:10px; padding:12px;">
@@ -7161,22 +7564,23 @@
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                   ${isCollapsed ? `
-                    <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="bbOpenInstChooser('USABLE')">◀ 回到左右儀器清單（DAQ/電源/電錶）</button>
+                    <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="bbOpenInstChooser('USABLE')">◀ 展開儀器大圖卡（DAQ/電源/電錶/聲學/色光）</button>
                     <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbOpenInstChooser('RF')">📶 切換 RF 大圖挑選牆（6 大類）</button>
                   ` : `
-                    <span style="font-weight:900; font-size:0.96rem; color:#991B1B;">🔴 請由左側挑選儀器（目前已選：<span class="mono">${_esc(selectedName)}</span>）</span>
-                    <button type="button" class="bb-hmi-btn" style="padding:3px 10px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="BB_STATE.instListCollapsed=true; bbRender();">◀ 收合左側清單專注右區</button>
+                    <span style="font-weight:900; font-size:0.96rem; color:#991B1B;">🧩 請從下方大圖卡挑選儀器（點卡片即開啟專屬人機，目前已選：<span class="mono">${_esc(selectedName)}</span>）</span>
+                    <button type="button" class="bb-hmi-btn" style="padding:3px 10px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="BB_STATE.instListCollapsed=true; bbRender();">🔼 收合挑選牆回人機（${_esc(selectedName)}）</button>
                   `}
                 </div>
                 ${isCollapsed ? `<span class="mono" style="font-size:0.9rem; font-weight:900; color:#991B1B; background:#FFFFFF; border:1px solid #FCA5A5; padding:4px 10px; border-radius:999px;">目前已選：${_esc(selectedName)}</span>` : ''}
               </div>
             ` : ''}
 
-            <div class="bb-inst-split ${isRfGalleryOpen ? 'is-rf-gallery' : ''}">
+            <div class="bb-inst-split ${isRfGalleryOpen ? 'is-rf-gallery' : ''} ${isAnyGalleryOpen ? 'is-all-gallery' : ''}">
               ${!isCollapsed ? `
-                <div class="bb-inst-list-col" style="${isRfGalleryOpen ? 'padding:0; border:none; background:transparent;' : ''}">
+                <div class="bb-inst-list-col" style="${isAnyGalleryOpen ? 'padding:0; border:none; background:transparent;' : ''}">
                   ${!isRfGalleryOpen ? `
-                    <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; background:#FFFFFF; border:1.5px solid #FECACA; border-radius:10px; padding:10px 12px; align-items:center;">
+                      <span style="font-weight:900; font-size:0.95rem; color:#991B1B; margin-right:4px;">🗂️ 分類大圖牆：</span>
                       ${[
                         ['USABLE', `✅ 實機 (${usableCount})`],
                         ['DAQ', '⚡ DAQ'],
@@ -7194,28 +7598,7 @@
                   <div class="bb-inst-list-wrap">
                     ${(activeFilter === 'RF' && !q)
                       ? _buildRf4CategoryCardsHtml(idx, insts, selectedName)
-                      : (filtered.map(inst => {
-                          const nm = inst.Name || '';
-                          const isSel = (selectedName === nm);
-                          const missingDll = (inst.dll_exists === false);
-                          const missingDrv = !!inst.driver_missing;
-                          const statusColor = isSel ? '#DC2626' : (missingDll ? '#B45309' : (missingDrv ? '#B45309' : '#15803D'));
-                          const statusText = isSel ? '✓已選' : (missingDll ? '可產檔(缺本機DLL)' : (missingDrv ? '⚠️缺驅動' : '實機'));
-                          return `
-                            <button type="button" class="bb-inst-list-row ${isSel ? 'selected' : ''} ${(missingDll || missingDrv) ? 'missing-dll' : ''}"
-                              onclick="bbSelectBuilderInst(${idx},'${_esc(nm)}')"
-                              title="${_esc((inst.driver_note ? inst.driver_note + '｜' : '') + (inst.Desc || inst.Functions || nm))}">
-                              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; width:100%;">
-                                <span class="mono" style="font-weight:900; font-size:0.98rem; color:#0F172A;">${_esc(nm)}</span>
-                                <span style="display:inline-flex; gap:4px; align-items:center; flex-shrink:0;">
-                                  <span style="font-size:0.86rem; font-weight:800; padding:1px 6px; border-radius:999px; background:${missingDll ? '#FEE2E2' : (missingDrv ? '#FEF3C7' : '#EEF2FF')}; color:${missingDll ? '#B91C1C' : (missingDrv ? '#92400E' : '#3730A3')};">${catBadge(nm)}</span>
-                                  <span style="font-size:0.86rem; font-weight:900; color:${statusColor};">${statusText}</span>
-                                </span>
-                              </div>
-                              <div style="font-size:0.9rem; color:#64748B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_esc(inst.driver_note || inst.Desc || inst.Functions || '')}</div>
-                            </button>
-                          `;
-                        }).join('') || '<div style="text-align:center; padding:16px; color:#64748B;">找不到符合的儀器，請清除搜尋字或點「全部」</div>')}
+                      : _buildGeneralInstGalleryHtml(idx, filtered, selectedName, catBadge)}
                   </div>
                 </div>
               ` : ''}

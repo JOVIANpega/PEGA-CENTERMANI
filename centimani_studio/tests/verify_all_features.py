@@ -5164,7 +5164,7 @@ def run_all_verifications():
                     srv_155 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "app_server.py"), "r", encoding="utf-8").read()
                     osp_dir = os.path.join(PROJECT_ROOT, "IMAGE", "instruments")
                     check("window.bbOpenInstChooser = function" in cb_151
-                          and "◀ 回到左右儀器清單（DAQ/電源/電錶）" in cb_151
+                          and ("◀ 展開儀器大圖卡（DAQ/電源/電錶/聲學/色光）" in cb_151 or "◀ 回到左右儀器清單（DAQ/電源/電錶）" in cb_151)
                           and "📶 切換 RF 大圖挑選牆（6 大類）" in cb_151
                           and "row-gap:36px;" in cb_151
                           and "target.classList.contains('bb-rf-family-card')" in idx_155
@@ -5245,7 +5245,7 @@ def run_all_verifications():
                     cb_159 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
                     check("if (tabKey === 'wiring') BB_STATE.instListCollapsed = true;" in cb_159
                           and "cur.config.rf_ui_tab === 'wiring'" in cb_159
-                          and "◀ 收合左側清單專注右區" in cb_159
+                          and "🔼 收合挑選牆回人機" in cb_159
                           and "/Agilent34401|Keithley27|MDA2700|GDM|DAQ970|ScpTDS/i" in cb_159
                           and "/IQ|XelM8|MT8870|U2004|E4418|RFSW|OSP|SAn|SFE|FC6000/i" in cb_159
                           and os.path.getsize(os.path.join(osp_dir, "U2004A.png")) > 50000
@@ -5254,6 +5254,47 @@ def run_all_verifications():
                           and os.path.getsize(os.path.join(osp_dir, "SAn9000.png")) > 100000
                           and os.path.getsize(os.path.join(osp_dir, "SAn9000_Back.png")) > 100000,
                           "v0.8.159 實機大圖全寬收合左視窗防混雜、電錶分類淨化與 U2004A/E4418B/FC6000/N9000 實拍圖檢查通過")
+
+                    # [v0.8.160] RF 方案 A 動態多天線 SVG 接線圖 + 全分類 3 欄大圖卡挑選牆 + 全機型專屬 HMI 後端産檔 0 Error
+                    res_160_hmi = post_json("/api/generate_new_standalone", {
+                        "project_name": "ALL_HMI_160",
+                        "station_name": "FT_ALL",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "run_syntax_check": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": "", "isn_pattern": ""},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "ALL_HMI_160", "station": "FT_ALL", "dut_count": 1}},
+                            {"kind": "inst", "config": {"inst_name": "U2004A", "title_name": "U2004A RF Pwr", "pm_freq": "2437", "pm_loss": "0.5", "dl_val": "12.0", "ul_val": "18.0"}},
+                            {"kind": "inst", "config": {"inst_name": "SAn9000", "title_name": "N9000 SA Test", "sa_mode": "RFPWR", "sa_freq": "2437", "sa_span": "20", "dl_val": "-10", "ul_val": "25"}},
+                            {"kind": "inst", "config": {"inst_name": "OSP120", "title_name": "OSP Switch 2", "rf_sw_port": "2"}},
+                            {"kind": "inst", "config": {"inst_name": "ScpTDS3014B", "title_name": "Scope CH1", "scope_ch": "CH1", "scope_func": "PK2PK", "dl_val": "3.0", "ul_val": "3.6"}},
+                            {"kind": "inst", "config": {"inst_name": "Chroma6310A", "title_name": "Chroma ELoad", "eload_mode": "CC", "eload_val": "1.5", "dl_val": "1.4", "ul_val": "1.6"}},
+                            {"kind": "inst", "config": {"inst_name": "NI4461", "title_name": "Audio 1kHz", "audio_freq": "1000", "dl_val": "60.0", "ul_val": "100.0"}},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_98_99"}},
+                        ],
+                    })
+                    ws_160 = _parse_v50(res_160_hmi["excel_path"])
+                    rows_160 = ws_160.get("stations", {}).get("FT_ALL") or []
+                    sends_160 = [str(r.get("Send") or "") for r in rows_160]
+                    check("方案 A 動態多天線實機接線圖" in cb_159
+                          and "rf_wiring_ants" in cb_159
+                          and "RF Switch 分路箱" in cb_159
+                          and "bb-svg-flow-line" in cb_159
+                          and "function _buildGeneralInstGalleryHtml" in cb_159
+                          and "bb-inst-split ${isRfGalleryOpen ? 'is-rf-gallery' : ''} ${isAnyGalleryOpen ? 'is-all-gallery' : ''}" in cb_159
+                          and all(k in cb_159 for k in ("'rf_pmeter'", "'spec_analyzer'", "'rf_switch'", "'scope'", "'eload'", "'audio_ana'", "'utility_dev'"))
+                          and res_160_hmi.get("status") == "ok"
+                          and (res_160_hmi.get("audit_report") or {}).get("error_count") == 0
+                          and any(':Dev.txPWR,"2437","0.5"' in s for s in sends_160)
+                          and any(':Dev.RFPWR,"2437","20"' in s for s in sends_160)
+                          and any(':Dev.RFSW,"2"' in s for s in sends_160)
+                          and any(':Dev.PK2PK,"CH1"' in s for s in sends_160)
+                          and any(':Dev.DCLoad,"CC","1.5"' in s for s in sends_160)
+                          and any(':Dev.Audio,"1000"' in s for s in sends_160),
+                          "v0.8.160 方案 A 多天線動態接線 SVG、全分類 3 欄大圖牆與 6 類新儀器 HMI 産檔 0 Error 通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

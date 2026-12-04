@@ -2222,7 +2222,67 @@ def build_workspace_from_sequence(
                         on_cmd = f':Dev.SetON,"{p_volt}","{p_curr}"' if (is_pph or is_pss or is_ps2005) else f':Dev.SwitchON,"{p_ch}"'
                         c_steps.append({"Send": on_cmd, "ExecMode": "1", "Description": f"Power#-#{inst_nm} Power ON"})
                     c_steps.append({"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"})
-                elif any(k in low_nm for k in ("agilent34401", "keithley2700", "mda2700", "daq970a", "gdm", "u2004a")):
+                elif any(k in low_nm for k in ("u2004a", "e4418b")):
+                    pm_freq = str(icfg.get("pm_freq") or "2437").strip() or "2437"
+                    pm_loss = str(icfg.get("pm_loss") or "0.5").strip() or "0.5"
+                    pm_dl = dl_s or "12.0"
+                    pm_ul = ul_s or "18.0"
+                    pm_fn = "txPWR" if "u2004a" in low_nm else "RFPWR"
+                    c_steps = [
+                        {"Instrument": "PMeter", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                        {"Send": f':Dev.{pm_fn},"{pm_freq}","{pm_loss}"', "Ref": "$gRfPwr", "Validation": f"(gRfPwr,%f,{pm_dl},{pm_ul})", "ExecMode": "2:0", "Description": f"RF#-#Power Meter {pm_freq}MHz ({pm_dl}~{pm_ul}dBm)", "TestID": "WFOT036"},
+                        {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                    ]
+                elif "san9000" in low_nm:
+                    sa_mode = str(icfg.get("sa_mode") or "RFPWR").strip().upper()
+                    sa_freq = str(icfg.get("sa_freq") or "2437").strip() or "2437"
+                    sa_span = str(icfg.get("sa_span") or "20").strip() or "20"
+                    sa_dl = dl_s or ("-10" if sa_mode == "RFPWR" else "2436.95")
+                    sa_ul = ul_s or ("25" if sa_mode == "RFPWR" else "2437.05")
+                    c_steps = [
+                        {"Instrument": "SA", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                        {"Send": f':Dev.{sa_mode},"{sa_freq}","{sa_span}"', "Ref": "$gSaVal", "Validation": f"(gSaVal,%f,{sa_dl},{sa_ul})", "ExecMode": "2:0", "Description": f"RF#-#SA {sa_mode} {sa_freq}MHz ({sa_dl}~{sa_ul})", "TestID": "WFOT036"},
+                        {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                    ]
+                elif "osp120" in low_nm:
+                    sw_port = str(icfg.get("rf_sw_port") or "1").strip() or "1"
+                    c_steps = [
+                        {"Instrument": "RFSW", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                        {"Send": f':Dev.RFSW,"{sw_port}"', "ExecMode": "1", "Description": f"RF#-#Switch {inst_nm} Path {sw_port}", "TestID": "B7PL025"},
+                        {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                    ]
+                elif "scptds" in low_nm:
+                    sc_ch = str(icfg.get("scope_ch") or "CH1").strip() or "CH1"
+                    sc_fn = str(icfg.get("scope_func") or "PK2PK").strip().upper()
+                    sc_dl = dl_s or "3.0"
+                    sc_ul = ul_s or "3.6"
+                    c_steps = [
+                        {"Instrument": "Scope", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                        {"Send": f':Dev.{sc_fn},"{sc_ch}"', "Ref": "$gScopeVal", "Validation": f"(gScopeVal,%f,{sc_dl},{sc_ul})", "ExecMode": "2:0", "Description": f"Scope#-#{sc_ch} {sc_fn} ({sc_dl}~{sc_ul})", "TestID": "IOMD100"},
+                        {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                    ]
+                elif any(k in low_nm for k in ("chroma6310", "keithley2380")):
+                    el_mode = str(icfg.get("eload_mode") or "CC").strip().upper()
+                    el_val = str(icfg.get("eload_val") or "1.0").strip() or "1.0"
+                    el_dl = dl_s or "0.9"
+                    el_ul = ul_s or "1.1"
+                    el_fn = "DCLoad" if "chroma6310" in low_nm else "E-Load"
+                    c_steps = [
+                        {"Instrument": el_fn, "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                        {"Send": f':Dev.{el_fn},"{el_mode}","{el_val}"', "Ref": "$gLoadVal", "Validation": f"(gLoadVal,%f,{el_dl},{el_ul})", "ExecMode": "2:0", "Description": f"Power#-#Load {el_mode} {el_val} ({el_dl}~{el_ul})", "TestID": "BRME027"},
+                        {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                    ]
+                elif any(k in low_nm for k in ("ni4461", "hxtaudio", "sau3751")):
+                    au_freq = str(icfg.get("audio_freq") or "1000").strip() or "1000"
+                    au_dl = dl_s or "60.0"
+                    au_ul = ul_s or "100.0"
+                    au_fn = "Audio" if ("ni4461" in low_nm or "hxtaudio" in low_nm) else "RFPWR"
+                    c_steps = [
+                        {"Instrument": "Audio", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
+                        {"Send": f':Dev.{au_fn},"{au_freq}"', "Ref": "$gAudioVal", "Validation": f"(gAudioVal,%f,{au_dl},{au_ul})", "ExecMode": "2:0", "Description": f"Audio#-#{inst_nm} {au_freq}Hz ({au_dl}~{au_ul})", "TestID": "ADOT009"},
+                        {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
+                    ]
+                elif any(k in low_nm for k in ("agilent34401", "keithley2700", "mda2700", "daq970a", "gdm")):
                     d_ch = str(icfg.get("dmm_ch") or "1").strip() or "1"
                     d_func = str(icfg.get("dmm_func") or "DCV").strip().upper()
                     d_dl = dl_s or "3.15"
