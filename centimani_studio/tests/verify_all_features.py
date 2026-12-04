@@ -5352,6 +5352,21 @@ def run_all_verifications():
                           and all(os.path.getsize(os.path.join(osp_dir, fn)) >= min_sz for fn, min_sz in new_photo_mins),
                           "v0.8.162 新增 NI6008/6009・34401A・2700・GDM906x・DAQ970A・TDS3014B前後・PPH1503・Chroma6150x前後・6310A・Redrat 實拍圖歸檔與 UI 連動檢查通過")
 
+                    # [v0.8.163] 首頁改為純卡牌樣式（去手風琴收合/灰階與截斷圖示）＋ PS2005 / vnxRFSW 實拍圖歸檔連動
+                    idx_163 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "index.html"), "r", encoding="utf-8").read()
+                    css_163 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "css", "app.css"), "r", encoding="utf-8").read()
+                    h_sec_163 = idx_163[idx_163.find('id="homeScheme2"'):idx_163.find('id="homeStatusFooter"')]
+                    check("onmouseenter=\"setActiveAccCard(" not in h_sec_163
+                          and 'class="acc-card active"' not in h_sec_163
+                          and "max-height: none;" in css_163
+                          and "transform-origin: left center;" in css_163
+                          and "filter: none;" in css_163
+                          and "/images/PS2005.png" in cb_162
+                          and "/images/vnxRFSW.png" in cb_162
+                          and os.path.getsize(os.path.join(osp_dir, "PS2005.png")) > 40000
+                          and os.path.getsize(os.path.join(osp_dir, "vnxRFSW.png")) > 100000,
+                          "v0.8.163 首頁純卡牌樣式（非手風琴・全彩無裁切圖示）與 PS2005 / vnxRFSW 實拍圖檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

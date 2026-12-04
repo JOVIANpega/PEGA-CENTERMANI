@@ -10,7 +10,7 @@
 
 <title>Centimani Studio V2.4 — 智慧腳本健檢修復與母體產生工作台</title>
 
-<link rel="stylesheet" href="/css/app.css?v=0.8.162">
+<link rel="stylesheet" href="/css/app.css?v=0.8.163">
 
 <script>
 
@@ -64,7 +64,7 @@
 
     <span class="brand-title">Centimani Studio V2.4</span>
 
-    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.162</span>
+    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.163</span>
 
     <div class="top-nav-pills">
 
@@ -200,11 +200,11 @@
 
 
 
-    <!-- 橫向功能卡片展開區 (5 張主要工作卡片：點擊直接進入對應工作區) -->
+    <!-- 5 張純功能入口卡片 (上排 3 張 ＋ 下排 2 張：點擊直接進入對應工作區) -->
 
     <div id="homeScheme2" class="acc-row">
 
-      <div id="accCard_audit" class="acc-card active" data-theme="blue" data-pop-tip="• 單檔與資料夾批次語法體檢 · 紅黃燈報告與跳轉分支診斷 · 一鍵補碼修復並寫回 Checksum" onmouseenter="setActiveAccCard('audit')" onclick="enterModule('audit')">
+      <div id="accCard_audit" class="acc-card" data-theme="blue" data-pop-tip="• 單檔與資料夾批次語法體檢 · 紅黃燈報告與跳轉分支診斷 · 一鍵補碼修復並寫回 Checksum" onclick="enterModule('audit')">
 
         <div>
 
@@ -228,7 +228,7 @@
 
 
 
-      <div id="accCard_gen" class="acc-card" data-theme="green" data-pop-tip="• 既有編修 (1→N)：分區設定、順序跳轉與跨檔複製 · 首次範本 (0→1)：積木拖曳排程與 34+ 款儀器人機" onmouseenter="setActiveAccCard('gen')" onclick="enterModule('gen')">
+      <div id="accCard_gen" class="acc-card" data-theme="green" data-pop-tip="• 既有編修 (1→N)：分區設定、順序跳轉與跨檔複製 · 首次範本 (0→1)：積木拖曳排程與 34+ 款儀器人機" onclick="enterModule('gen')">
 
         <div>
 
@@ -252,7 +252,7 @@
 
 
 
-      <div id="accCard_diagnose" class="acc-card" data-theme="amber" data-pop-tip="• 載入 FAIL Log 或貼上錯誤片段 · 定位超標數值、Ref 解析錯與耗時瓶頸 · 產出異常結論與修復對策" onmouseenter="setActiveAccCard('diagnose')" onclick="enterModule('diagnose')">
+      <div id="accCard_diagnose" class="acc-card" data-theme="amber" data-pop-tip="• 載入 FAIL Log 或貼上錯誤片段 · 定位超標數值、Ref 解析錯與耗時瓶頸 · 產出異常結論與修復對策" onclick="enterModule('diagnose')">
 
         <div>
 
@@ -276,7 +276,7 @@
 
 
 
-      <div id="accCard_tic" class="acc-card" data-theme="indigo" data-pop-tip="• 自動預載 Test Item Code V2.04 代碼庫 · 中英文關鍵字與 7 碼錯誤碼即時速查 · 整份 Excel 自動比對推薦 TestID" onmouseenter="setActiveAccCard('tic')" onclick="enterModule('tic')">
+      <div id="accCard_tic" class="acc-card" data-theme="indigo" data-pop-tip="• 自動預載 Test Item Code V2.04 代碼庫 · 中英文關鍵字與 7 碼錯誤碼即時速查 · 整份 Excel 自動比對推薦 TestID" onclick="enterModule('tic')">
 
         <div>
 
@@ -300,7 +300,7 @@
 
 
 
-      <div id="accCard_tools" class="acc-card" data-theme="rose" data-pop-tip="• 實機工廠內網 SFIS 刷卡過站與 GET/WRITE 驗證 · 離線模擬測試並產生驗證 Excel · 啟動 DLLtest.exe 單測" onmouseenter="setActiveAccCard('tools')" onclick="switchTab('tools')">
+      <div id="accCard_tools" class="acc-card" data-theme="rose" data-pop-tip="• 實機工廠內網 SFIS 刷卡過站與 GET/WRITE 驗證 · 離線模擬測試並產生驗證 Excel · 啟動 DLLtest.exe 單測" onclick="switchTab('tools')">
 
         <div>
 
@@ -4018,23 +4018,23 @@
 
 </svg>
 
-<script src="/js/inst_hmi.js?v=0.8.162"></script>
+<script src="/js/inst_hmi.js?v=0.8.163"></script>
 
-<script src="/js/audit_editors.js?v=0.8.162"></script>
+<script src="/js/audit_editors.js?v=0.8.163"></script>
 
-<script src="/js/flow_guide.js?v=0.8.162"></script>
+<script src="/js/flow_guide.js?v=0.8.163"></script>
 
-<script src="/js/block_sorter.js?v=0.8.162"></script>
+<script src="/js/block_sorter.js?v=0.8.163"></script>
 
-<script src="/js/script_qa.js?v=0.8.162"></script>
+<script src="/js/script_qa.js?v=0.8.163"></script>
 
-<script src="/js/sfis_hmi.js?v=0.8.162"></script>
+<script src="/js/sfis_hmi.js?v=0.8.163"></script>
 
-<script src="/js/template_sku_wizard.js?v=0.8.162"></script>
+<script src="/js/template_sku_wizard.js?v=0.8.163"></script>
 
-<script src="/js/create_block_builder.js?v=0.8.162"></script>
+<script src="/js/create_block_builder.js?v=0.8.163"></script>
 
-<script src="/js/mtp_wizard.js?v=0.8.162"></script>
+<script src="/js/mtp_wizard.js?v=0.8.163"></script>
 
 <script>
 

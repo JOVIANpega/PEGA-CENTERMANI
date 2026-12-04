@@ -5338,7 +5338,7 @@
         badge: '分路切換',
         badgeBg: '#E2E8F0', badgeColor: '#334155',
         cardBg: '#F8FAFC', border: '#94A3B8',
-        imgs: [{ src: '/images/OSP120.png', alt: 'R&S OSP120' }, { src: '/images/OSP120_Module.png', alt: 'R&S OSP120 切換模組' }],
+        imgs: [{ src: '/images/OSP120.png', alt: 'R&S OSP120' }, { src: '/images/OSP120_Module.png', alt: 'R&S OSP120 切換模組' }, { src: '/images/vnxRFSW.png', alt: 'Vaunix USB RF Switch' }],
         hintShort: '💡 游標移過查看功能說明與搭配用途（OSP120 / Vaunix）',
         tipText: '多天線或多槽位 RF 路徑切換矩陣（R&S OSP120 機架式 / Vaunix USB），用來幫雙孔或四孔儀器擴充成 4T~8T 分路量測；切換開關本身不量測數值。',
         intents: ['all', 'switch', 'wifi5_mimo'],
@@ -5368,7 +5368,7 @@
             <span style="font-size:0.84rem; font-weight:900; padding:3px 10px; border-radius:999px; background:${isPendingCard ? '#DC2626' : fc.badgeBg}; color:${isPendingCard ? '#FFFFFF' : fc.badgeColor}; white-space:nowrap; flex-shrink:0;">${isPendingCard ? '✖ 待補 Script' : fc.badge}</span>
           </div>
 
-          <div style="position:relative; background:#FFFFFF; border:1px solid ${isPendingCard ? '#FCA5A5' : '#CBD5E1'}; border-radius:10px; padding:4px; overflow:hidden; display:grid; grid-template-columns:${isDualImg ? '1fr 1fr' : '1fr'}; gap:6px; align-items:center;">
+          <div style="position:relative; background:#FFFFFF; border:1px solid ${isPendingCard ? '#FCA5A5' : '#CBD5E1'}; border-radius:10px; padding:4px; overflow:hidden; display:grid; grid-template-columns:repeat(${fc.imgs.length}, minmax(0, 1fr)); gap:6px; align-items:center;">
             ${fc.imgs.map(im => `<img src="${im.src}" alt="${_esc(im.alt)}" style="width:100%; height:185px; object-fit:contain; display:block;${isPendingCard ? ' opacity:0.65;' : ''}">`).join('')}
             ${isPendingCard ? `<div class="bb-pending-x-stamp">✖</div>` : ''}
           </div>
@@ -5443,6 +5443,8 @@
       scptds3014b: '/images/ScpTDS3014B.png',
       pph1503: '/images/PPH1503.png',
       pss1503: '/images/PSS1503.png',
+      ps2005: '/images/PS2005.png',
+      vnxrfsw: '/images/vnxRFSW.png',
       chroma6150x: '/images/Chroma6150x.png',
       chroma6310a: '/images/Chroma6310A.png',
       redrat: '/images/Redrat.png',
@@ -5753,6 +5755,8 @@
       scptds3014b: [['/images/ScpTDS3014B.png', 'Tektronix TDS3014B 前面板'], ['/images/ScpTDS3014B_Back.png', '後面板 (GPIB / RS-232)']],
       pph1503: [['/images/PPH1503.png', 'GW Instek PPH-1503 高精度電源']],
       pss1503: [['/images/PSS1503.png', 'GW Instek PPH-1503 / PSS-1503']],
+      ps2005: [['/images/PS2005.png', '固緯 GW Instek PSS-2005 程控電源']],
+      vnxrfsw: [['/images/vnxRFSW.png', 'Vaunix Lab Brick USB RF Switch']],
       chroma6150x: [['/images/Chroma6150x.png', 'Chroma 61504 AC 電源前面板'], ['/images/Chroma6150x_Back.png', '後面板 (GPIB / RS-232 / Terminal)']],
       chroma6310a: [['/images/Chroma6310A.png', 'Chroma 6314A / 63102A / 63103A 電子負載']],
       redrat: [['/images/Redrat.png', 'RedRat3 USB IR Blaster']],

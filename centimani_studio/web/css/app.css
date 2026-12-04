@@ -1065,82 +1065,90 @@
 }
 .acc-card {
   position: relative;
-  flex: 1.25 1 0%;
   min-width: 0;
-  background: #E2E8F0;
-  border: 1.5px solid #CBD5E1;
-  border-radius: 12px;
-  padding: 22px 16px;
+  background: #FFFFFF;
+  border: 2px solid #CBD5E1;
+  border-radius: 14px;
+  padding: 22px 20px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
   cursor: pointer;
-  transition: flex 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
 }
+.acc-card[data-theme="blue"] { border-top: 4px solid #0284C7; }
+.acc-card[data-theme="green"] { border-top: 4px solid #16A34A; }
+.acc-card[data-theme="amber"] { border-top: 4px solid #D97706; }
+.acc-card[data-theme="indigo"] { border-top: 4px solid #4F46E5; }
+.acc-card[data-theme="rose"],
+.acc-card[data-theme="slate"] { border-top: 4px solid #E11D48; }
 .acc-card > div:first-child {
-  min-height: 9.2rem;
+  min-height: 8.6rem;
 }
 .acc-card .acc-num {
   font-family: "Consolas", monospace;
   font-size: 0.87rem;
-  font-weight: 700;
+  font-weight: 800;
   color: #64748B;
 }
 .acc-card .acc-icon {
+  display: inline-block;
   font-size: 2.3rem;
   margin: 10px 0 8px 0;
-  filter: grayscale(100%);
-  opacity: 0.72;
-  transition: filter 0.24s ease, opacity 0.24s ease, transform 0.24s ease;
+  filter: none;
+  opacity: 1;
+  transform-origin: left center;
+  transition: transform 0.22s ease;
 }
 .acc-card .acc-title {
-  font-size: 1.12rem;
+  font-size: 1.15rem;
   min-height: 2.7rem;
-  font-weight: 700;
-  color: #334155;
+  font-weight: 800;
+  color: #0F172A;
   line-height: 1.32;
   word-break: keep-all;
   overflow-wrap: break-word;
 }
 .acc-card .acc-sub {
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   color: #64748B;
   margin-top: 3px;
 }
 .acc-card .acc-body {
-  opacity: 0;
-  max-height: 0;
-  overflow: hidden;
+  opacity: 1;
+  max-height: none;
+  overflow: visible;
   font-size: 0.88rem;
-  transform: translateY(8px);
-  transition: opacity 0.24s ease, max-height 0.3s ease, transform 0.24s ease;
+  transform: none;
+  margin-top: 12px;
 }
 .acc-enter-hint {
-  margin-top: 10px;
+  margin-top: 6px;
   text-align: right;
-  font-size: 0.82rem;
-  font-weight: 800;
-  opacity: 0.78;
+  font-size: 0.86rem;
+  font-weight: 900;
+  opacity: 0.92;
 }
 .acc-card.active,
 .acc-card:hover {
-  flex: 1.45 1 0%;
+  transform: translateY(-5px);
   border-style: dashed;
   border-width: 2.5px;
-  box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 14px 26px -6px rgba(15, 23, 42, 0.16);
 }
 .acc-card.active .acc-icon,
 .acc-card:hover .acc-icon {
-  filter: grayscale(0%);
+  filter: none;
   opacity: 1;
-  transform: scale(1.06);
+  transform: translateY(-2px) scale(1.06);
 }
 .acc-card.active .acc-body,
 .acc-card:hover .acc-body {
   opacity: 1;
-  max-height: 360px;
-  transform: translateY(0);
+  max-height: none;
+  transform: none;
   margin-top: 12px;
 }
 .acc-card[data-theme="blue"].active,
@@ -1176,6 +1184,8 @@ button:not(:disabled):hover {
   filter: brightness(0.94);
 }
 
+.acc-card[data-theme="rose"].active,
+.acc-card[data-theme="rose"]:hover,
 .acc-card[data-theme="slate"].active,
 .acc-card[data-theme="slate"]:hover {
   background: linear-gradient(145deg, #FFE4E6 0%, #FFF1F2 100%);
