@@ -6,31 +6,36 @@ let APP_SETTINGS = {
   auto_open_folder: true,
   auto_checksum: true,
   tic_generic_only: false,
-  intro_font_size: 15,
+  intro_font_size: 16,
   recent_scripts_limit: 3,
   skip_guides: {}
 };
+
+function _normalizeGlobalFontSize(rawFs) {
+  const n = parseInt(rawFs, 10);
+  if (n === 13) return 16;
+  return [14, 15, 16, 17, 18, 19, 20, 22].includes(n) ? n : 16;
+}
 
 try {
   const cached = localStorage.getItem('centimani_app_settings');
   if (cached) APP_SETTINGS = Object.assign({}, APP_SETTINGS, JSON.parse(cached));
   if (!APP_SETTINGS.intro_font_size) {
     const legacyFs = parseInt(localStorage.getItem('centimani_intro_font_size') || '0', 10);
-    if ([13, 15, 17, 19, 22].includes(legacyFs)) APP_SETTINGS.intro_font_size = legacyFs;
+    if (legacyFs) APP_SETTINGS.intro_font_size = _normalizeGlobalFontSize(legacyFs);
   }
+  APP_SETTINGS.intro_font_size = _normalizeGlobalFontSize(APP_SETTINGS.intro_font_size);
 } catch (e) {}
 
 let _settingsSaveSeq = 0;
 
 (function _bootApplyCachedFontSize() {
   try {
-    const fs = parseInt(APP_SETTINGS.intro_font_size, 10);
-    if ([13, 15, 17, 19, 22].includes(fs)) {
-      document.documentElement.style.fontSize = fs + 'px';
-      document.documentElement.style.setProperty('--app-font-size', fs + 'px');
-      document.documentElement.style.setProperty('--app-scale', (fs / 15).toFixed(4));
-      if (document.body) document.body.style.fontSize = fs + 'px';
-    }
+    const fs = _normalizeGlobalFontSize(APP_SETTINGS.intro_font_size);
+    document.documentElement.style.fontSize = fs + 'px';
+    document.documentElement.style.setProperty('--app-font-size', fs + 'px');
+    document.documentElement.style.setProperty('--app-scale', (fs / 15).toFixed(4));
+    if (document.body) document.body.style.fontSize = fs + 'px';
   } catch (e) {}
 })();
 
@@ -282,54 +287,26 @@ const FLOW_GUIDE_DATA = {
 function applyLoadedSettings(s) {
   if (!s) return;
   APP_SETTINGS = Object.assign({}, APP_SETTINGS, s);
+  const fs = _normalizeGlobalFontSize(APP_SETTINGS.intro_font_size);
+  APP_SETTINGS.intro_font_size = fs;
   try {
     localStorage.setItem('centimani_app_settings', JSON.stringify(APP_SETTINGS));
-    if (APP_SETTINGS.intro_font_size) {
-      localStorage.setItem('centimani_intro_font_size', String(APP_SETTINGS.intro_font_size));
-    }
+    localStorage.setItem('centimani_intro_font_size', String(fs));
   } catch (e) {}
-  const fs = parseInt(APP_SETTINGS.intro_font_size, 10) || 15;
   document.documentElement.style.fontSize = fs + 'px';
   document.body.style.fontSize = fs + 'px';
 
-  // 根據字型層級動態調整標題與各層級比例 (最高 22px 超大內文，標題相應縮放)
-  let h1Size = '22px';
-  let h2Size = '19px';
-  let h3Size = '17px';
-  let subSize = '13.5px';
-  if (fs === 13) {
-    h1Size = '19px';
-    h2Size = '17px';
-    h3Size = '15px';
-    subSize = '12px';
-  } else if (fs === 17) {
-    h1Size = '24px';
-    h2Size = '21px';
-    h3Size = '18.5px';
-    subSize = '15.5px';
-  } else if (fs === 19) {
-    h1Size = '27px';
-    h2Size = '23px';
-    h3Size = '20.5px';
-    subSize = '17.5px';
-  } else if (fs === 22) {
-    h1Size = '30px';
-    h2Size = '26px';
-    h3Size = '23px';
-    subSize = '20px';
-  }
-  document.documentElement.style.fontSize = fs + 'px';
+  // 根據字型層級等比設定 CSS 全域變數（全站唯一控制來源，不另設頁面個別蓋寫）
+  const h2Size = Math.round(fs * 1.25) + 'px';
+  const subSize = Math.round(fs * 0.92) + 'px';
   document.documentElement.style.setProperty('--app-font-size', fs + 'px');
   document.documentElement.style.setProperty('--app-scale', (fs / 15).toFixed(4));
   document.documentElement.style.setProperty('--app-h2-size', h2Size);
   document.documentElement.style.setProperty('--app-sub-size', subSize);
-  document.body.style.fontSize = fs + 'px';
 
   if (typeof setIntroFontSize === 'function') {
     setIntroFontSize(fs, false);
   }
-  document.documentElement.style.fontSize = fs + 'px';
-  document.body.style.fontSize = fs + 'px';
   const chkTic = document.getElementById('chkTicGenericOnly');
   if (chkTic) chkTic.checked = !!APP_SETTINGS.tic_generic_only;
 
@@ -370,11 +347,9 @@ async function saveAppSettings(patch, showToast = true) {
   APP_SETTINGS = Object.assign({}, APP_SETTINGS, patch || {});
   try {
     if (patch && Object.prototype.hasOwnProperty.call(patch, 'intro_font_size')) {
-      const pFs = parseInt(patch.intro_font_size, 10);
-      if ([13, 15, 17, 19, 22].includes(pFs)) {
-        APP_SETTINGS.intro_font_size = pFs;
-        localStorage.setItem('centimani_user_font_override', String(pFs));
-      }
+      const pFs = _normalizeGlobalFontSize(patch.intro_font_size);
+      APP_SETTINGS.intro_font_size = pFs;
+      localStorage.setItem('centimani_user_font_override', String(pFs));
     }
     localStorage.setItem('centimani_app_settings', JSON.stringify(APP_SETTINGS));
     if (APP_SETTINGS.intro_font_size) {
@@ -585,7 +560,7 @@ async function confirmFlowGuideProceed() {
 function renderSettingsPanel() {
   const s = APP_SETTINGS;
   const skipCnt = Object.values(s.skip_guides || {}).filter(Boolean).length;
-  const fs = parseInt(s.intro_font_size || 15, 10);
+  const fs = _normalizeGlobalFontSize(s.intro_font_size);
   const recLim = parseInt(s.recent_scripts_limit || 3, 10) || 3;
   const box = document.getElementById('panelSettings');
   if (!box) return;
@@ -596,14 +571,14 @@ function renderSettingsPanel() {
       : '<span style="color:#DC2626; font-weight:800;">⚠️ NI-DAQmx 系統驅動：未安裝（缺 nicaiu.dll，Office 電腦測試 NI6008 請勾 Phase=-1）</span>')
     : '';
   box.innerHTML = `
-    <div style="background:#FFFFFF; border:1.5px solid #E11D48; border-radius:12px; padding:20px 24px; max-width:860px;">
+    <div style="background:#FFFFFF; border:1.5px solid #E11D48; border-radius:12px; padding:20px 24px; max-width:920px;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid #E2E8F0; margin-bottom:16px;">
         <div>
           <h2 style="margin:0; font-size:1.27rem; color:#0F172A;">⚙️ 系統與環境設定 (Preferences)</h2>
-          <div style="font-size:0.87rem; color:#64748B; margin-top:2px;">勾選後即時保存至 config.json，字體大小會即時套用至全站</div>
+          <div style="font-size:0.92rem; color:#64748B; margin-top:2px;">勾選後即時保存至 config.json，這裡是全站字體大小的唯一控制開關</div>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
-          <span id="settingsSaveStatus" style="display:none; padding:4px 10px; border-radius:6px; border:1px solid #4ADE80; font-size:0.85rem; font-weight:700;"></span>
+          <span id="settingsSaveStatus" style="display:none; padding:4px 10px; border-radius:6px; border:1px solid #4ADE80; font-size:0.9rem; font-weight:700;"></span>
           <button onclick="switchTab('home')" class="btn" style="background:#E2E8F0; color:#1E293B; border-color:#94A3B8;">◀ 返回首頁</button>
         </div>
       </div>
@@ -612,77 +587,76 @@ function renderSettingsPanel() {
         <label style="display:flex; align-items:center; gap:10px; padding:10px 14px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; cursor:pointer;">
           <input type="checkbox" id="setChkFullscreen" ${s.auto_fullscreen ? 'checked' : ''} onchange="saveAppSettings({auto_fullscreen:this.checked})" style="width:18px; height:18px;">
           <div>
-            <div style="font-weight:700; color:#0F172A; font-size:0.97rem;">啟動時自動全螢幕 / 最大化瀏覽器視窗</div>
-            <div style="font-size:0.85rem; color:#64748B;">開啟工具時自動將 Chrome / Edge 視窗最大化（下次重啟 .bat 生效）</div>
+            <div style="font-weight:700; color:#0F172A; font-size:1rem;">啟動時自動全螢幕 / 最大化瀏覽器視窗</div>
+            <div style="font-size:0.92rem; color:#64748B;">開啟工具時自動將 Chrome / Edge 視窗最大化（下次重啟 .bat 生效）</div>
           </div>
         </label>
 
         <label style="display:flex; align-items:center; gap:10px; padding:10px 14px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; cursor:pointer;">
           <input type="checkbox" id="setChkFlowGuide" ${s.show_flow_guide ? 'checked' : ''} onchange="saveAppSettings({show_flow_guide:this.checked})" style="width:18px; height:18px;">
           <div style="flex:1;">
-            <div style="font-weight:700; color:#0F172A; font-size:0.97rem;">進入功能前顯示「流程圖導覽說明頁」</div>
-            <div style="font-size:0.85rem; color:#64748B;">點選首頁功能卡時先顯示操作流程圖與教學（目前已略過 ${skipCnt} 個模組）</div>
+            <div style="font-weight:700; color:#0F172A; font-size:1rem;">進入功能前顯示「流程圖導覽說明頁」</div>
+            <div style="font-size:0.92rem; color:#64748B;">點選首頁功能卡時先顯示操作流程圖與教學（目前已略過 ${skipCnt} 個模組）</div>
           </div>
-          ${skipCnt > 0 ? `<button onclick="event.preventDefault(); resetAllSkipGuides();" class="btn" style="padding:4px 10px; font-size:0.82rem; background:#DBEAFE; color:#1E3A8A;">🔄 重設所有導覽顯示</button>` : ''}
+          ${skipCnt > 0 ? `<button onclick="event.preventDefault(); resetAllSkipGuides();" class="btn" style="padding:4px 10px; font-size:0.88rem; background:#DBEAFE; color:#1E3A8A;">🔄 重設所有導覽顯示</button>` : ''}
         </label>
 
         <label style="display:flex; align-items:center; gap:10px; padding:10px 14px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; cursor:pointer;">
           <input type="checkbox" id="setChkOpenFolder" ${s.auto_open_folder ? 'checked' : ''} onchange="saveAppSettings({auto_open_folder:this.checked})" style="width:18px; height:18px;">
           <div>
-            <div style="font-weight:700; color:#0F172A; font-size:0.97rem;">匯出時自動開啟輸出資料夾（Excel 改由彈窗確認後開啟）</div>
-            <div style="font-size:0.85rem; color:#64748B;">匯出 *_FIXED.xlsx、新母體或儀器範本時一律先開啟 Windows 資料夾，並於畫面彈窗顯示 DLL 檢查後由您決定是否開啟 Excel</div>
+            <div style="font-weight:700; color:#0F172A; font-size:1rem;">匯出時自動開啟輸出資料夾（Excel 改由彈窗確認後開啟）</div>
+            <div style="font-size:0.92rem; color:#64748B;">匯出 *_FIXED.xlsx、新母體或儀器範本時一律先開啟 Windows 資料夾，並於畫面彈窗顯示 DLL 檢查後由您決定是否開啟 Excel</div>
           </div>
         </label>
 
         <label style="display:flex; align-items:center; gap:10px; padding:10px 14px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; cursor:pointer;">
           <input type="checkbox" id="setChkTicGeneric" ${s.tic_generic_only ? 'checked' : ''} onchange="saveAppSettings({tic_generic_only:this.checked}); applyLoadedSettings({tic_generic_only:this.checked});" style="width:18px; height:18px;">
           <div>
-            <div style="font-weight:700; color:#0F172A; font-size:0.97rem;">代碼速查預設勾選「僅顯示通用 TestID / Error Code」</div>
-            <div style="font-size:0.85rem; color:#64748B;">進入 TestID 速查頁面時優先顯示各機種通用代碼（預設已自動載入 V2.04）</div>
+            <div style="font-weight:700; color:#0F172A; font-size:1rem;">代碼速查預設勾選「僅顯示通用 TestID / Error Code」</div>
+            <div style="font-size:0.92rem; color:#64748B;">進入 TestID 速查頁面時優先顯示各機種通用代碼（預設已自動載入 V2.04）</div>
           </div>
         </label>
 
         <label style="display:flex; align-items:center; gap:10px; padding:10px 14px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; cursor:pointer;">
           <input type="checkbox" id="setChkTopRefresh" ${s.show_top_refresh !== false ? 'checked' : ''} onchange="saveAppSettings({show_top_refresh:this.checked}); applyLoadedSettings({show_top_refresh:this.checked});" style="width:18px; height:18px;">
           <div>
-            <div style="font-weight:700; color:#0F172A; font-size:0.97rem;">頂部導覽列顯示「🔄 重新整理」開發按鈕</div>
-            <div style="font-size:0.85rem; color:#64748B;">開發測試階段建議勾選方便重載；正式上線使用時可取消勾選讓頂部更精簡</div>
+            <div style="font-weight:700; color:#0F172A; font-size:1rem;">頂部導覽列顯示「🔄 重新整理」開發按鈕</div>
+            <div style="font-size:0.92rem; color:#64748B;">開發測試階段建議勾選方便重載；正式上線使用時可取消勾選讓頂部更精簡</div>
           </div>
         </label>
 
-        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:10px 14px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:12px 14px; background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:8px;">
           <div>
-            <div style="font-weight:700; color:#0F172A; font-size:0.97rem;">全站介面與教學說明預設字體大小</div>
-            <div style="font-size:0.85rem; color:#64748B;">切換後立即等比放大 / 縮小全站文字、功能說明、流程教學與儀器介紹頁</div>
+            <div style="font-weight:800; color:#0F172A; font-size:1rem;">🔤 全站唯一字體大小控制開關</div>
+            <div style="font-size:0.92rem; color:#334155;">所有分頁、積木、儀器介紹與人機面板統一跟隨此處設定（其他頁面不再重複提供獨立切換）</div>
           </div>
-          <div style="display:inline-flex; gap:6px; flex-wrap:wrap;">
-            <button onclick="applyLoadedSettings({intro_font_size:13}); saveAppSettings({intro_font_size:13}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===13?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">小 (13px)</button>
-            <button onclick="applyLoadedSettings({intro_font_size:15}); saveAppSettings({intro_font_size:15}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===15?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">中 (15px)</button>
-            <button onclick="applyLoadedSettings({intro_font_size:17}); saveAppSettings({intro_font_size:17}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===17?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">大 (17px)</button>
-            <button onclick="applyLoadedSettings({intro_font_size:19}); saveAppSettings({intro_font_size:19}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===19?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">特大 (19px)</button>
-            <button onclick="applyLoadedSettings({intro_font_size:22}); saveAppSettings({intro_font_size:22}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${fs===22?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">超大 (22px)</button>
+          <div style="display:inline-flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            ${[[14, '小 (14px)'], [16, '中・預設 (16px)'], [18, '大 (18px)'], [19, '特大 (19px)'], [22, '超大 (22px)']].map(([px, lbl]) => `
+              <button onclick="applyLoadedSettings({intro_font_size:${px}}); saveAppSettings({intro_font_size:${px}}); renderSettingsPanel();" class="btn" style="padding:5px 12px; font-size:0.9rem; ${fs===px?'background:#2563EB;color:#fff;border-color:#1D4ED8;font-weight:800;':''}">${lbl}</button>
+            `).join('')}
+            <button onclick="applyLoadedSettings({intro_font_size:16}); saveAppSettings({intro_font_size:16}); renderSettingsPanel();" class="btn" style="padding:5px 10px; font-size:0.88rem; background:#FFFFFF; color:#0F172A; border-color:#64748B;">🔄 還原預設</button>
           </div>
         </div>
 
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:10px 14px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px;">
           <div>
-            <div style="font-weight:700; color:#0F172A; font-size:0.97rem;">編修頁「最近編修腳本快速載入」預設顯示筆數</div>
-            <div style="font-size:0.85rem; color:#64748B;">選擇既有 TestFlow.xlsx 時最多顯示的最近腳本數量（預設 3 筆，畫面更精簡）</div>
+            <div style="font-weight:700; color:#0F172A; font-size:1rem;">編修頁「最近編修腳本快速載入」預設顯示筆數</div>
+            <div style="font-size:0.92rem; color:#64748B;">選擇既有 TestFlow.xlsx 時最多顯示的最近腳本數量（預設 3 筆，畫面更精簡）</div>
           </div>
           <div style="display:inline-flex; gap:6px; flex-wrap:wrap;">
             ${[[3, '3 筆 (預設・精簡)'], [5, '5 筆'], [8, '8 筆'], [99, '全部顯示']].map(([cnt, lbl]) => `
-              <button onclick="applyLoadedSettings({recent_scripts_limit:${cnt}}); saveAppSettings({recent_scripts_limit:${cnt}}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.88rem; ${recLim===cnt?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">${lbl}</button>
+              <button onclick="applyLoadedSettings({recent_scripts_limit:${cnt}}); saveAppSettings({recent_scripts_limit:${cnt}}); renderSettingsPanel();" class="btn" style="padding:4px 12px; font-size:0.9rem; ${recLim===cnt?'background:#2563EB;color:#fff;border-color:#1D4ED8;':''}">${lbl}</button>
             `).join('')}
           </div>
         </div>
 
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:10px 14px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px;">
           <div style="flex:1; min-width:220px;">
-            <div style="font-weight:700; color:#0F172A; font-size:0.97rem;">本機 Centimani 主程式目錄（檢查 <code>Device\\*.dll</code> 與 <code>LoadScript.dll</code>）</div>
-            <div class="mono" style="font-size:0.82rem; color:#334155; margin-top:2px; word-break:break-all;">${s.centimani_dir || '尚未指定（啟動時自動搜尋專案目錄內）'}</div>
-            ${niLineHtml ? `<div style="font-size:0.84rem; margin-top:4px;">${niLineHtml}</div>` : ''}
+            <div style="font-weight:700; color:#0F172A; font-size:1rem;">本機 Centimani 主程式目錄（檢查 <code>Device\\*.dll</code> 與 <code>LoadScript.dll</code>）</div>
+            <div class="mono" style="font-size:0.88rem; color:#334155; margin-top:2px; word-break:break-all;">${s.centimani_dir || '尚未指定（啟動時自動搜尋專案目錄內）'}</div>
+            ${niLineHtml ? `<div style="font-size:0.9rem; margin-top:4px;">${niLineHtml}</div>` : ''}
           </div>
-          <button onclick="pickCentimaniDir()" class="btn btn-primary-blue" style="padding:5px 14px; font-size:0.85rem;">📁 指定 / 變更目錄</button>
+          <button onclick="pickCentimaniDir()" class="btn btn-primary-blue" style="padding:5px 14px; font-size:0.9rem;">📁 指定 / 變更目錄</button>
         </div>
       </div>
 
@@ -695,7 +669,7 @@ function renderSettingsPanel() {
 
 async function confirmAndSaveSettingsBtn() {
   const showRef = document.getElementById('setChkTopRefresh') ? document.getElementById('setChkTopRefresh').checked : true;
-  const curFs = parseInt(APP_SETTINGS.intro_font_size, 10) || 15;
+  const curFs = _normalizeGlobalFontSize(APP_SETTINGS.intro_font_size);
   await saveAppSettings({
     auto_fullscreen: document.getElementById('setChkFullscreen').checked,
     show_flow_guide: document.getElementById('setChkFlowGuide').checked,

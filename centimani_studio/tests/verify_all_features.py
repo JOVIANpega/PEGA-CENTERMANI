@@ -3500,7 +3500,7 @@ def run_all_verifications():
                   and 'setIntroFontSize(fs, false)' in fg87_src
                   and '_bootApplyCachedFontSize' in fg87_src
                   and 'setIntroFontSize(sz, persist = false)' in ih87_src
-                  and 'setIntroFontSize(19, true)' in idx81_src
+                  and 'intro_font_size:16' in fg87_src
                   and 'calc(88px * var(--app-scale, 1))' in cbb87_src
                   and 'Math.max(0.86, rootFontPx / 15)' in bs82_src
                   and 'minmax(13.5rem, 26%) 1fr' in bs82_src
@@ -4073,11 +4073,11 @@ def run_all_verifications():
                           and "qaToggleFullscreen" in qa_101_src
                           and "qa-acc-item" in qa_101_src
                           and ".qa-modal-fullscreen" in css_101_src
-                          and 'id="introFs22"' in idx_100_html
-                          and 'id="hmiFs22"' in idx_100_html
+                          and 'id="introFs22"' not in idx_100_html
+                          and 'id="hmiFs22"' not in idx_100_html
                           and "超大 (22px)" in fg_102_src
                           and "setIntroFontSize(sz, persist = false)" in ih_101_src
-                          and "[13, 15, 17, 19, 22]" in ih_101_src
+                          and "[14, 15, 16, 17, 18, 19, 20, 22]" in ih_101_src
                           and res_102.get("status") == "ok"
                           and (res_102.get("audit_report") or {}).get("error_count") == 0,
                           "v0.8.102 中文積木代碼/3塊新積木/進階紫色區/小抄折疊全螢幕/全站字體22px連動通過")
@@ -5556,6 +5556,62 @@ def run_all_verifications():
                           and "3 碼快速驗證" in cb_167
                           and "USB HID 鍵盤模擬刷槍" in cb_167,
                           "v0.8.167 字體設定防自動回退預設、22px 頂部列不折行不截斷與 ISN 3/12/15 刷槍說明檢查通過")
+
+                    # [v0.8.168] Phase 97 智慧收尾（未安裝 POWERSWITCH / UARTF / UART 不憑空生成） + 全站唯一字體控制開關 (預設 16px)
+                    res_168_clean = post_json("/api/generate_new_standalone", {
+                        "project_name": "PEGA_V168_CLEAN",
+                        "station_name": "MB_168",
+                        "dut_count": 1,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": 12, "isn_pattern": "[0-9A-Z]"},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "PEGA_V168_CLEAN", "station": "MB_168", "dut_count": 1}},
+                            {"kind": "isn", "config": {"enable_scan": True, "barcode_name": "ISN", "isn_len": "12", "isn_pattern": "[0-9A-Z]"}},
+                            {"kind": "sfis_route", "config": {"sfis_mode": "offline", "use_phase0": True, "enable_chkroute": True}},
+                            {"kind": "inst", "config": {"inst_name": "Agilent34401A", "dmm_verified": True, "dmm_items": [{"func": "MSVOLT", "ch": "1", "name": "DMM_V", "dl": "3.15", "ul": "3.45"}]}},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_only"}},
+                        ],
+                    })
+                    ws_168_clean = _parse_v50(res_168_clean["excel_path"])
+                    rows_168_clean = ws_168_clean.get("stations", {}).get("MB_168") or []
+                    insts_168_clean = [str(i.get("Name") or "") for i in ws_168_clean.get("instruments", [])]
+                    sends_168_clean = [str(r.get("Send") or "") for r in rows_168_clean]
+                    p97_start_idx = next((i for i, r in enumerate(rows_168_clean) if str(r.get("Phase") or "").strip() == "97"), len(rows_168_clean))
+                    p97_168_clean = rows_168_clean[p97_start_idx:]
+                    p97_sends_168_clean = [str(r.get("Send") or "") for r in p97_168_clean]
+                    res_168_optin = post_json("/api/generate_new_standalone", {
+                        "project_name": "PEGA_V168_OPTIN",
+                        "station_name": "MB_168B",
+                        "dut_count": 1,
+                        "open_excel": False,
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "PEGA_V168_OPTIN", "station": "MB_168B", "dut_count": 1}},
+                            {"kind": "isn", "config": {"enable_scan": True, "barcode_name": "ISN", "isn_len": "12", "isn_pattern": "[0-9A-Z]"}},
+                            {"kind": "sfis_route", "config": {"sfis_mode": "offline", "use_phase0": True}},
+                            {"kind": "teardown", "config": {"teardown_mode": "97_only", "include_powerswitch_off": True, "include_fixture_up": True}},
+                        ],
+                    })
+                    ws_168_optin = _parse_v50(res_168_optin["excel_path"])
+                    sends_168_optin = [str(r.get("Send") or "") for r in (ws_168_optin.get("stations", {}).get("MB_168B") or [])]
+                    appsrv_168 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "app_server.py"), "r", encoding="utf-8").read()
+                    check(res_168_clean.get("status") == "ok"
+                          and (res_168_clean.get("audit_report") or {}).get("error_count") == 0
+                          and not any("POWERSWITCH" == str(r.get("Instrument") or "").strip() for r in p97_168_clean)
+                          and not any(':Dev.SwitchOFF,"1"' == s for s in p97_sends_168_clean)
+                          and not any("UARTF@" in s or ':Disconnect,"UARTF"' in s or ':Disconnect,"UART"' in s for s in p97_sends_168_clean)
+                          and "IPOWER2401" not in insts_168_clean
+                          and p97_sends_168_clean == [":CloseMessage"]
+                          and (res_168_optin.get("audit_report") or {}).get("error_count") == 0
+                          and any(':Dev.SwitchOFF,"1"' == s for s in sends_168_optin)
+                          and any("UARTF@F" in s for s in sends_168_optin)
+                          and 'id="introFs' not in idx_167
+                          and 'id="hmiFs' not in idx_167
+                          and "el.style.fontSize = '1.05rem'" not in ih_167
+                          and '"intro_font_size": 16' in appsrv_168
+                          and "還原預設" in fg_167
+                          and "全站唯一字體大小控制開關" in fg_167,
+                          "v0.8.168 Phase 97 不憑空產生未安裝 POWERSWITCH/UARTF/UART 且唯一字體控制開關(預設16px)檢查通過",
+                          f"p97_sends={p97_sends_168_clean}, insts={insts_168_clean}")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

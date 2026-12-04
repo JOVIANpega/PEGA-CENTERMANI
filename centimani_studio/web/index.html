@@ -10,7 +10,7 @@
 
 <title>Centimani Studio V2.4 — 智慧腳本健檢修復與母體產生工作台</title>
 
-<link rel="stylesheet" href="/css/app.css?v=0.8.167">
+<link rel="stylesheet" href="/css/app.css?v=0.8.168">
 
 <script>
 
@@ -35,18 +35,12 @@
     }
 
     if (!fs) fs = parseInt(localStorage.getItem('centimani_intro_font_size') || '0', 10) || 0;
-
-    if ([13, 15, 17, 19, 22].indexOf(fs) >= 0) {
-
-      var r = document.documentElement;
-
-      r.style.fontSize = fs + 'px';
-
-      r.style.setProperty('--app-font-size', fs + 'px');
-
-      r.style.setProperty('--app-scale', (fs / 15).toFixed(4));
-
-    }
+    if (fs === 13) fs = 16;
+    if (!fs || [14, 15, 16, 17, 18, 19, 20, 22].indexOf(fs) < 0) fs = 16;
+    var r = document.documentElement;
+    r.style.fontSize = fs + 'px';
+    r.style.setProperty('--app-font-size', fs + 'px');
+    r.style.setProperty('--app-scale', (fs / 15).toFixed(4));
 
   } catch (e) {}
 
@@ -68,7 +62,7 @@
 
     <span class="brand-title">Centimani Studio V2.4</span>
 
-    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.167</span>
+    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.168</span>
 
     <div class="top-nav-pills">
 
@@ -1160,22 +1154,6 @@
 
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
 
-        <div style="display:inline-flex; align-items:center; gap:4px; background:#F1F5F9; border:1px solid #CBD5E1; border-radius:6px; padding:3px 6px;">
-
-          <span style="font-size:0.88rem; color:#475569; font-weight:700; margin-right:2px;">字體：</span>
-
-          <button id="introFs13" onclick="setIntroFontSize(13, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">小 (13px)</button>
-
-          <button id="introFs15" onclick="setIntroFontSize(15, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">中 (15px)</button>
-
-          <button id="introFs17" onclick="setIntroFontSize(17, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">大 (17px)</button>
-
-          <button id="introFs19" onclick="setIntroFontSize(19, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">特大 (19px)</button>
-
-          <button id="introFs22" onclick="setIntroFontSize(22, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">超大 (22px)</button>
-
-        </div>
-
         <button id="introNextBtn" onclick="proceedFromIntroToConfig()" class="btn btn-primary-green" style="padding:7px 16px; font-size:0.95rem;">
 
           下一步：開始設定 ▶
@@ -1209,22 +1187,6 @@
       </div>
 
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-
-        <div style="display:inline-flex; align-items:center; gap:4px; background:#F1F5F9; border:1px solid #CBD5E1; border-radius:6px; padding:3px 6px;">
-
-          <span style="font-size:0.88rem; color:#475569; font-weight:700; margin-right:2px;">字體：</span>
-
-          <button id="hmiFs13" onclick="setIntroFontSize(13, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">小 (13px)</button>
-
-          <button id="hmiFs15" onclick="setIntroFontSize(15, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">中 (15px)</button>
-
-          <button id="hmiFs17" onclick="setIntroFontSize(17, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">大 (17px)</button>
-
-          <button id="hmiFs19" onclick="setIntroFontSize(19, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">特大 (19px)</button>
-
-          <button id="hmiFs22" onclick="setIntroFontSize(22, true)" class="btn" style="padding:2px 8px; font-size:0.86rem;">超大 (22px)</button>
-
-        </div>
 
         <div id="instHmiTargetBar" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
 
@@ -4033,23 +3995,23 @@
 
 </svg>
 
-<script src="/js/inst_hmi.js?v=0.8.167"></script>
+<script src="/js/inst_hmi.js?v=0.8.168"></script>
 
-<script src="/js/audit_editors.js?v=0.8.167"></script>
+<script src="/js/audit_editors.js?v=0.8.168"></script>
 
-<script src="/js/flow_guide.js?v=0.8.167"></script>
+<script src="/js/flow_guide.js?v=0.8.168"></script>
 
-<script src="/js/block_sorter.js?v=0.8.167"></script>
+<script src="/js/block_sorter.js?v=0.8.168"></script>
 
-<script src="/js/script_qa.js?v=0.8.167"></script>
+<script src="/js/script_qa.js?v=0.8.168"></script>
 
-<script src="/js/sfis_hmi.js?v=0.8.167"></script>
+<script src="/js/sfis_hmi.js?v=0.8.168"></script>
 
-<script src="/js/template_sku_wizard.js?v=0.8.167"></script>
+<script src="/js/template_sku_wizard.js?v=0.8.168"></script>
 
-<script src="/js/create_block_builder.js?v=0.8.167"></script>
+<script src="/js/create_block_builder.js?v=0.8.168"></script>
 
-<script src="/js/mtp_wizard.js?v=0.8.167"></script>
+<script src="/js/mtp_wizard.js?v=0.8.168"></script>
 
 <script>
 

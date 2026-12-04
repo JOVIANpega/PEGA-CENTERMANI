@@ -1930,7 +1930,38 @@ def build_workspace_from_sequence(
         if "97" in td_by_role:
             td97_steps = [dict(r) for r in td_by_role["97"]]
         else:
-            td97_steps = [dict(r) for r in (blk_map.get("BLK_PHASE97_TEARDOWN", {}).get("steps") or [])]
+            raw97 = [dict(r) for r in (blk_map.get("BLK_PHASE97_TEARDOWN", {}).get("steps") or [])]
+            uses_powerswitch = bool(td_cfg.get("include_powerswitch_off")) or any(
+                str(r.get("Instrument") or "").strip().upper() == "POWERSWITCH"
+                or any(tok in str(r.get("Switch") or "").strip().upper() for tok in ("IPOWER", "IPRO800"))
+                for r in steps
+            )
+            uses_uartf = (
+                bool(td_cfg.get("include_fixture_up"))
+                or any(str(rel.get("alias") or "").strip().lower() == "uartf" for rel in fixture_releases)
+                or any(
+                    any(k in str(r.get("Send") or "").strip().lower() for k in ("uartf@", ':connect,"uartf"', ':disconnect,"uartf"'))
+                    for r in steps
+                )
+            )
+            uses_uart = bool(td_cfg.get("include_uart_disconnect")) or any(
+                any(k in str(r.get("Send") or "").strip().lower() for k in ("uart@", ':connect,"uart"', ':addattribute,"uart"'))
+                for r in steps
+            )
+            td97_steps = []
+            for r in raw97:
+                s_low = str(r.get("Send") or "").strip().lower()
+                inst_up = str(r.get("Instrument") or "").strip().upper()
+                if not uses_powerswitch and (
+                    inst_up == "POWERSWITCH"
+                    or s_low in (":obtaindevice", ':dev.switchoff,"1"', ":releasedevice")
+                ):
+                    continue
+                if not uses_uartf and (s_low.startswith("uartf@") or s_low == ':disconnect,"uartf"'):
+                    continue
+                if not uses_uart and s_low == ':disconnect,"uart"':
+                    continue
+                td97_steps.append(r)
 
         for rel in fixture_releases:
             rel_al = rel["alias"]
@@ -1964,6 +1995,18 @@ def build_workspace_from_sequence(
                     ))
                 for offset, nr in enumerate(new_rows):
                     td97_steps.insert(ins_at + offset, nr)
+
+        if "97" not in td_by_role:
+            if not td97_steps:
+                td97_steps.append(_step(
+                    phase="97", title="1,End Test Safe Teardown,1",
+                    send=":CloseMessage", reply="0", exec_mode="3",
+                    description="PC#-#Close Prompt Message", test_id="B7PL025"
+                ))
+            else:
+                for ti, tr in enumerate(td97_steps):
+                    tr["Phase"] = "97" if ti == 0 else ""
+                    tr["Title"] = "1,End Test Safe Teardown,1" if ti == 0 else ""
 
         if td_cfg.get("include_autlabs"):
             g_scr.setdefault("AULAB", "1")

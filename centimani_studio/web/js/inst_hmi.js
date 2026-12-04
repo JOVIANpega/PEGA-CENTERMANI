@@ -11,14 +11,18 @@ const INTRO_STATE = {
   instName: 'NI6008',
   editGenIdx: -1,
   fontSize: (function () {
+    const _norm = (n) => {
+      if (n === 13) return 16;
+      return [14, 15, 16, 17, 18, 19, 20, 22].includes(n) ? n : 0;
+    };
     try {
-      const ov = parseInt(localStorage.getItem('centimani_user_font_override') || '0', 10);
-      if ([13, 15, 17, 19, 22].includes(ov)) return ov;
+      const ov = _norm(parseInt(localStorage.getItem('centimani_user_font_override') || '0', 10));
+      if (ov) return ov;
       const raw = JSON.parse(localStorage.getItem('centimani_app_settings') || '{}');
-      const sFs = parseInt(raw && raw.intro_font_size, 10);
-      if ([13, 15, 17, 19, 22].includes(sFs)) return sFs;
+      const sFs = _norm(parseInt(raw && raw.intro_font_size, 10));
+      if (sFs) return sFs;
     } catch (e) {}
-    return parseInt(localStorage.getItem('centimani_intro_font_size') || '15', 10) || 15;
+    return _norm(parseInt(localStorage.getItem('centimani_intro_font_size') || '16', 10)) || 16;
   })()
 };
 function resolveBaseInstName(instName) {
@@ -324,26 +328,10 @@ INST_INTRO_PROFILES['IQFlex-A'] = Object.assign({}, INST_INTRO_PROFILES['InstIQA
 INST_INTRO_PROFILES['MT8870A'] = Object.assign({}, INST_INTRO_PROFILES['InstIQApiA'], { img: '/images/MT8870A.png' });
 
 function setIntroFontSize(sz, persist = false) {
-  const valid = [13, 15, 17, 19, 22].includes(sz) ? sz : 15;
+  const num = parseInt(sz, 10);
+  const valid = num === 13 ? 16 : ([14, 15, 16, 17, 18, 19, 20, 22].includes(num) ? num : 16);
   INTRO_STATE.fontSize = valid;
   try { localStorage.setItem('centimani_intro_font_size', String(valid)); } catch (e) {}
-  [13, 15, 17, 19, 22].forEach(s => {
-    ['introFs' + s, 'hmiFs' + s].forEach(bid => {
-      const btn = document.getElementById(bid);
-      if (!btn) return;
-      if (s === valid) {
-        btn.style.background = '#2563EB';
-        btn.style.color = '#FFFFFF';
-        btn.style.borderColor = '#1D4ED8';
-        btn.style.fontWeight = '700';
-      } else {
-        btn.style.background = '#FFFFFF';
-        btn.style.color = '#334155';
-        btn.style.borderColor = '#CBD5E1';
-        btn.style.fontWeight = '500';
-      }
-    });
-  });
   document.documentElement.style.fontSize = valid + 'px';
   document.body.style.fontSize = valid + 'px';
   document.documentElement.style.setProperty('--app-font-size', valid + 'px');
@@ -351,24 +339,9 @@ function setIntroFontSize(sz, persist = false) {
   if (typeof APP_SETTINGS === 'object' && APP_SETTINGS) {
     APP_SETTINGS.intro_font_size = valid;
   }
-  document.querySelectorAll('.intro-scalable-text, .flow-guide-desc').forEach(el => {
-    el.style.fontSize = '1.05rem';
-  });
-  document.querySelectorAll('.intro-spec-table').forEach(el => {
-    el.style.fontSize = '0.98rem';
-  });
-  const introBody = document.getElementById('introPageBody');
-  if (introBody) introBody.style.fontSize = '1rem';
-  const hmiL = document.getElementById('instHmiLeft');
-  const hmiR = document.getElementById('instHmiRight');
-  if (hmiL) hmiL.style.fontSize = '1rem';
-  if (hmiR) hmiR.style.fontSize = '1rem';
   if (persist) {
     if (typeof saveAppSettings === 'function') saveAppSettings({ intro_font_size: valid }, false);
     if (typeof applyLoadedSettings === 'function') applyLoadedSettings({ intro_font_size: valid });
-  } else {
-    const bbRoot = document.getElementById('createBlockBuilderRoot');
-    if (bbRoot) bbRoot.style.fontSize = valid + 'px';
   }
 }
 

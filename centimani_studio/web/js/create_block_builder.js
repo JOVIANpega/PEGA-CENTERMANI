@@ -618,7 +618,7 @@
           ]
         };
       case 'teardown':
-        return { teardown_mode: '97_only', include_autlabs: false, include_robot: false };
+        return { teardown_mode: '97_only', include_autlabs: false, include_robot: false, include_powerswitch_off: false, include_fixture_up: false, include_uart_disconnect: false };
       case 'end':
         return { confirmed: true };
       default:
@@ -3725,6 +3725,45 @@
       if (c.string_scan_enabled) {
         out.push({ titleBase: '0,GetQRLabel', overridePhase: '0', defRm: 'none', defRt: '', send: `:Utility.StringScan,"*(${bName})","${c.string_scan_fmt || '-%en-%en-%en'}"`, reply: '0', ref: c.string_scan_ref || '$gL1;$gL2;$gL3;', val: '', em: '1', tid: 'B7PL025' });
       }
+    } else if (it.kind === 'teardown') {
+      const flat = (typeof BB_STATE !== 'undefined' && Array.isArray(BB_STATE.stack)) ? _flattenNavList(BB_STATE.stack).map(e => e.item) : [];
+      const hasPwr = !!c.include_powerswitch_off || flat.some(b => {
+        const bc = b.config || {};
+        return (b.kind === 'fixture' && bc.fixture_type === 'ipower') || (b.kind === 'inst' && /ipower|ipro800|powerswitch/i.test(String(bc.inst_name || '')));
+      });
+      const hasFx = !!c.include_fixture_up || flat.some(b => {
+        const bc = b.config || {};
+        return (b.kind === 'fixture' && bc.fixture_type && bc.fixture_type !== 'none' && bc.fixture_type !== 'ipower' && String(bc.fx_alias || 'UARTF').toUpperCase() === 'UARTF');
+      });
+      const hasUart = !!c.include_uart_disconnect || flat.some(b => {
+        const bc = b.config || {};
+        return (b.kind === 'comm_cmd' && String(bc.protocol || 'uart').toLowerCase() === 'uart')
+          || (b.kind === 'sfis_route' && !!bc.use_uart_init)
+          || (b.kind === 'add_attr' && String(bc.target || '').toUpperCase() === 'UART');
+      });
+      if (!hasPwr && !hasFx && !hasUart) {
+        out.push({ titleBase: '1,End Test Safe Teardown,1', overridePhase: '97', defRm: 'none', defRt: '', send: ':CloseMessage', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else {
+        let first = true;
+        if (hasPwr) {
+          out.push({ titleBase: '1,End Test Safe Teardown,1', overridePhase: '97', defRm: 'none', defRt: '', send: '[POWERSWITCH] :ObtainDevice', reply: '0', ref: '', val: '', em: '0', tid: 'BRME027' });
+          out.push({ titleBase: '', hideTitle: true, defRm: 'none', defRt: '', send: ':Dev.SwitchOFF,"1"', reply: '0', ref: '', val: '', em: '0', tid: 'BRME027' });
+          out.push({ titleBase: '', hideTitle: true, defRm: 'none', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'BRME027' });
+          first = false;
+        }
+        if (hasFx) {
+          out.push({ titleBase: first ? '1,End Test Safe Teardown,1' : '', hideTitle: !first, overridePhase: first ? '97' : '', defRm: 'none', defRt: '', send: 'UARTF@F\\r\\n', reply: '', ref: '', val: '', em: '3', tid: 'OTFX157' });
+          out.push({ titleBase: '', hideTitle: true, defRm: 'none', defRt: '', send: ':Disconnect,"UARTF"', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+          first = false;
+        }
+        if (hasUart) {
+          out.push({ titleBase: first ? '1,End Test Safe Teardown,1' : '', hideTitle: !first, overridePhase: first ? '97' : '', defRm: 'none', defRt: '', send: ':Disconnect,"UART"', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+        }
+      }
+      if (c.include_autlabs) {
+        out.push({ titleBase: '', hideTitle: true, defRm: 'none', defRt: '', send: ':autLabs.Metric2,"*(ISN)","1","*(#cfName#)","*$(stringUpload)"', reply: '0', ref: '', val: '', em: '*$(AULAB)', tid: 'B7PL025' });
+        out.push({ titleBase: '', hideTitle: true, defRm: 'none', defRt: '', send: ':autLabs.Idle', reply: '0', ref: '', val: '', em: '*$(AULAB)', tid: 'B7PL025' });
+      }
     } else {
       const m = META_BY_KIND[it.kind] || {};
       out.push({ titleBase: String(c.title || c.title_name || m.shortName || it.kind), defRm: '0', defRt: '', send: `:${it.kind}`, reply: '', ref: '', val: '', em: c.exec_mode || '', tid: c.test_id || '' });
@@ -3741,7 +3780,7 @@
     if (!entry || !entry.item) return '';
     const item = entry.item;
     const parentGrp = entry.parentGroup;
-    const showPreview = (item.kind === 'isn' || item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || item.kind === 'var_check' || item.kind === 'inst' || (item.kind === 'fixture' && item.config && item.config.fixture_type !== 'none') || !!parentGrp);
+    const showPreview = (item.kind === 'isn' || item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || item.kind === 'var_check' || item.kind === 'inst' || item.kind === 'teardown' || (item.kind === 'fixture' && item.config && item.config.fixture_type !== 'none') || !!parentGrp);
     if (!showPreview) return '';
 
     const rows = [];
@@ -9763,26 +9802,45 @@
               <div style="display:flex; gap:10px; flex-wrap:wrap;">
                 <label class="bb-opt-pill ${c.teardown_mode !== '97_98_99' ? 'active' : ''}" style="flex:1; min-width:240px; padding:11px 14px;">
                   <input type="radio" name="bbTd_${idx}" ${c.teardown_mode !== '97_98_99' ? 'checked' : ''} onchange="bbUpdateField(${idx},'teardown_mode','97_only',true)">
-                  <span>🧹 標準 Phase 97 清理（無論 PASS/FAIL 都斷電＋關所有 COM Port）</span>
+                  <span>🧹 標準 Phase 97 清理（僅針對實際有安裝的儀器／通訊做安全收尾）</span>
                 </label>
                 <label class="bb-opt-pill ${c.teardown_mode === '97_98_99' ? 'active' : ''}" style="flex:1; min-width:240px; padding:11px 14px;">
                   <input type="radio" name="bbTd_${idx}" ${c.teardown_mode === '97_98_99' ? 'checked' : ''} onchange="bbUpdateField(${idx},'teardown_mode','97_98_99',true)">
                   <span>🔀 加開 Phase 98 (PASS 綠燈) ＋ Phase 99 (FAIL 紅燈) 雙分流清理</span>
                 </label>
               </div>
+              <div style="margin-top:8px; padding:8px 11px; background:#F0FDF4; border:1px solid #86EFAC; border-radius:8px; font-size:0.88rem; color:#166534;">
+                ✅ 智慧防呆：若前面流程未掛載 <code>POWERSWITCH</code>（如 IPOWER2401）或氣動治具（<code>UARTF</code>）／<code>UART</code>，Phase 97 不會憑空生成未安裝之儀器與斷線指令，改為安全關閉提示訊息（<code>:CloseMessage</code>）。
+              </div>
             `)}
-            ${_bbStepBox('STEP 2', '產線系統整合收尾包（AutLabs 與機械手臂退料握手）', `
-              <div style="display:flex; gap:16px; flex-wrap:wrap;">
-                <label style="display:inline-flex; align-items:center; gap:7px; font-weight:800; font-size:0.93rem; cursor:pointer;">
-                  <input type="checkbox" ${c.include_autlabs ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_autlabs',this.checked,true)">
-                  <span>🏭 附加 AutLabs 收尾（Phase 97 Metric2/Idle ＋ 98/99 Log/UnitOut/UnLoad）</span>
-                </label>
-                ${c.teardown_mode === '97_98_99' ? `
+            ${_bbStepBox('STEP 2', '硬體額外收尾項目與產線系統整合（AutLabs／機械手臂）', `
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <div style="display:flex; gap:16px; flex-wrap:wrap;">
                   <label style="display:inline-flex; align-items:center; gap:7px; font-weight:800; font-size:0.93rem; cursor:pointer;">
-                    <input type="checkbox" ${c.include_robot ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_robot',this.checked,true)">
-                    <span>🦾 附加 Robot 機械手臂 PASS/FAIL 退料握手</span>
+                    <input type="checkbox" ${c.include_powerswitch_off ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_powerswitch_off',this.checked,true)">
+                    <span>🔌 收尾強制斷開 Power Switch (IPOWER2401 / POWERSWITCH)</span>
                   </label>
-                ` : ''}
+                  <label style="display:inline-flex; align-items:center; gap:7px; font-weight:800; font-size:0.93rem; cursor:pointer;">
+                    <input type="checkbox" ${c.include_fixture_up ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_fixture_up',this.checked,true)">
+                    <span>🤖 收尾強制復位氣動治具並斷線 (UARTF@F / :Disconnect,"UARTF")</span>
+                  </label>
+                  <label style="display:inline-flex; align-items:center; gap:7px; font-weight:800; font-size:0.93rem; cursor:pointer;">
+                    <input type="checkbox" ${c.include_uart_disconnect ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_uart_disconnect',this.checked,true)">
+                    <span>🔌 收尾強制斷開 DUT UART (:Disconnect,"UART")</span>
+                  </label>
+                </div>
+                <div style="display:flex; gap:16px; flex-wrap:wrap; padding-top:6px; border-top:1px dashed #CBD5E1;">
+                  <label style="display:inline-flex; align-items:center; gap:7px; font-weight:800; font-size:0.93rem; cursor:pointer;">
+                    <input type="checkbox" ${c.include_autlabs ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_autlabs',this.checked,true)">
+                    <span>🏭 附加 AutLabs 收尾（Phase 97 Metric2/Idle ＋ 98/99 Log/UnitOut/UnLoad）</span>
+                  </label>
+                  ${c.teardown_mode === '97_98_99' ? `
+                    <label style="display:inline-flex; align-items:center; gap:7px; font-weight:800; font-size:0.93rem; cursor:pointer;">
+                      <input type="checkbox" ${c.include_robot ? 'checked' : ''} onchange="bbUpdateField(${idx},'include_robot',this.checked,true)">
+                      <span>🦾 附加 Robot 機械手臂 PASS/FAIL 退料握手</span>
+                    </label>
+                  ` : ''}
+                </div>
               </div>
             `, { tinted: true })}
           </div>
