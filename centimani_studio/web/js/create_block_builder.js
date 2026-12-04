@@ -4071,6 +4071,185 @@
     });
   }
 
+  const DLL_UTILITY_GUIDE = {
+    cmd: {
+      title: 'Download FW via EXE',
+      tip: '執行外掛 .exe 或 .bat 腳本',
+      summary: '在測試電腦端直接呼叫外掛 .exe 燒錄器、CLI 工具或 .bat 批次檔（無需在 DUTs 宣告 DLL 連線）。',
+      whenToUse: 'FWDL 站透過 SPT_repeater.exe 燒錄／產出韌體、或執行 adb / iperf3 / Python 外部程式並等待其結束。',
+      example: ':Utility.CMD,"{2}_{1}\\SPT_repeater_{1}.exe","-GetFW MT7682,olympus,*(gUUID),{3}.hex,false","ON","5000","0"（Reply 可填 0 或 @no_error）',
+      patch: { title: 'Download FW via EXE', cmd_exe: '{0}\\SPT_repeater.exe', cmd_args: '-GetFW MT7682,*(ISN)', waiting: '5000', reply: '@no_error' }
+    },
+    get_com: {
+      title: 'Auto Bind USB COM',
+      tip: '依 USB 插孔自動抓 COM 口',
+      summary: '依 Global.ini 的 USB Hub PortID 自動搜尋目前 Windows 分配的 COM 口，並一次產出 GetCOM → AddAttribute → Parameter → Connect 4 列語法。',
+      whenToUse: '待測物或治具透過 USB 轉串口連線，且每次重插拔或換台電腦 COM 編號會變動時，用實體 USB 孔位鎖定並自動連線。',
+      example: ':Utility.GetCOM,"*$(PortID)","1" ＋ :AddAttribute,"LinuxUART","COM","*(comPort)" ＋ :Connect,"LinuxUART"',
+      patch: { title: 'Auto Bind USB COM', port_id: '*$(PortID)', com_idx: '1', target_alias: 'LinuxUART' }
+    },
+    gen_dt: {
+      title: 'Get System DateTime',
+      tip: '產生目前日期時間字串',
+      summary: '依指定格式（如 yyyyMMddhhmmss）讀取目前電腦系統時間，存成變數（如 $sDATE1 或 $cDATE）。',
+      whenToUse: '組裝不重複的截圖／錄影／Log 檔名（例如 *(ISN)_*(sDATE1).bmp），或寫入系統時間給待測物校正 RTC。',
+      example: ':Utility.GenDT,"yyyyMMddhhmmss"（Reply 0，Ref 填 $sDATE1 或 $cDATE）',
+      patch: { title: 'Get System DateTime', dt_fmt: 'yyyyMMddhhmmss', var_name: 'sDATE1' }
+    },
+    ex_file: {
+      title: 'Check File Exists',
+      tip: '檢查韌體或設定檔是否存在',
+      summary: '驗證硬碟指定路徑的檔案是否存在（:Utility.ExFile），若缺檔立即攔截並回報失敗。',
+      whenToUse: '燒錄前確認 .hex / .bin 韌體已就定位，或呼叫外部工具結束後檢查目標輸出檔／INI 是否已成功建立。',
+      example: ':Utility.ExFile,".\\System\\fw.hex"（Peter 實戰：{2}\\fw\\out\\{3}_*(gSSN).hex，Ref 填 rMSG）',
+      patch: { title: 'Check File Exists', src_path: '.\\System\\fw.hex', var_name: 'rMSG' }
+    },
+    cfile: {
+      title: 'Copy Capture / Log File',
+      tip: '複製並歸檔圖片或 Log',
+      summary: '將測試過程中產生的截圖、紀錄檔複製並可順便改名到指定資料夾（:Utility.CFile）。',
+      whenToUse: '拍照／光學／音訊站測試後，將暫存區的 .\\capture\\shot.bmp 依 ISN ＋時間戳歸檔複製到 .\\Record\\...。',
+      example: ':Utility.CFile,".\\capture\\*(ISN)_*(sDATE1).bmp",".\\Record\\*(cDATE)\\*(ISN)\\shot.bmp"',
+      patch: { title: 'Copy Capture / Log File', src_path: '.\\capture\\*(ISN).bmp', dst_path: '.\\Record\\*(sDATE1)_*(ISN).bmp' }
+    },
+    kill_pro: {
+      title: 'Kill Residual Process',
+      tip: '強制關閉殘留背景程式',
+      summary: '強制結束 Windows 背景中指定名稱的程式（:Utility.KillPro），避免通訊埠或檔案被舊程式咬死。',
+      whenToUse: 'iperf.exe 測完網路速度、adb.exe 或燒錄器卡住時；或放在開局／收尾清理前確保環境乾淨。',
+      example: ':Utility.KillPro,"iperf.exe" 或 :Utility.KillPro,"adb.exe"（Reply 填 0）',
+      patch: { title: 'Kill Residual Process', proc_name: 'iperf.exe' }
+    },
+    chk_len: {
+      title: 'Check String Length',
+      tip: '驗證變數或字串字元長度',
+      summary: '檢查變數內儲存的字串是否精確等於指定字元數（:Utility.ChkLEN），不符長度即判 FAIL。',
+      whenToUse: '向待測物讀出金鑰、憑證、序號或 EEPROM 字串後，先檢查字串總長度是否完整（例剛好 70 字元）。',
+      example: ':Utility.ChkLEN,"*(temp)","70"（Reply 填 0）',
+      patch: { title: 'Check String Length', src_expr: '*(temp)', expect_len: '70' }
+    },
+    fchksum: {
+      title: 'Verify File MD5',
+      tip: '比對檔案 MD5 防竄改',
+      summary: '計算指定本機檔案的 MD5 雜湊值存入 $fMD5，並與預期的 MD5 變數比對是否完全一致（:Utility.fChkSum）。',
+      whenToUse: '開測前確認系統設定檔（如 .\\API\\sample.ini）或燒錄韌體檔未曾遭誤改或損毀。',
+      example: ':Utility.fChkSum,"MD5",".\\API","sample.ini"（Ref $fMD5，Validation (fMD5,%s,*$(sampleMD5),)）',
+      patch: { title: 'Verify File MD5', file_dir: '.\\API', file_name: 'sample.ini', expect_md5: '*$(sampleMD5)' }
+    },
+    chk_dt: {
+      title: 'Check PathLoss Days',
+      tip: '檢查 PathLoss / 校正天數',
+      summary: '檢查指定專案的 PathLoss 或校正點檢檔最後更新日期距今天數（:Utility.ChkDT），過期即攔截提醒。',
+      whenToUse: 'RF 無線站／需定期重測線損站別（常搭配 Phase = -1 開程式前點檢），驗證是否在容許天數（如 0~2 天）內。',
+      example: ':Utility.ChkDT,"Olympus","M8_Path"（Ref DiffDay; Date;，Validation (DiffDay,%f,0,2);）',
+      patch: { title: 'Check PathLoss Days', chk_proj: 'Olympus', chk_key: 'M8_Path', dl: '0', ul: '2' }
+    },
+    get_yr: {
+      title: 'Get System Year',
+      tip: '取得系統西元年',
+      summary: '取得目前測試電腦的西元年數值並寫入變數（:GetYR）。',
+      whenToUse: '主要搭配舊式 AutLabs Load 或自訂報表年份命名。',
+      example: ':GetYR（Reply @，Ref $currYR）',
+      patch: { title: 'Get System Year', var_name: 'currYR' }
+    },
+    imei_chk: {
+      title: 'IMEI Check / Gen',
+      tip: '產生或校驗 15 碼 IMEI',
+      summary: '透過 :Utility.IMEIAPI 計算第 15 碼 Luhn 校驗碼（gIMEI）或驗證 15 碼 IMEI 格式（veyIMEI）。',
+      whenToUse: '4G / 5G 行動通訊模組寫入與驗證 IMEI 站別使用。',
+      example: ':Utility.IMEIAPI,"veyIMEI","*(gIMEI)"',
+      patch: { title: 'IMEI Check / Gen', imei_mode: 'veyIMEI', src_expr: '*(gIMEI)', var_name: 'gImeiOut' }
+    },
+    crc16: {
+      title: 'Calculate CRC16 / Hash',
+      tip: '計算字串 CRC16 / MD5',
+      summary: '針對變數內容計算 CRC16MBHL、MD5 或 SHA256 校驗碼（:Utility.sChkSum）。',
+      whenToUse: 'Modbus RTU 或自訂 binary 通訊協定的封包尾碼校驗。',
+      example: ':Utility.sChkSum,"CRC16MBHL","*(rawData)"（Ref $gCRC）',
+      patch: { title: 'Calculate CRC16 / Hash', chk_type: 'CRC16MBHL', src_expr: '*(rawData)', var_name: 'gCRC' }
+    },
+    two_float: {
+      title: 'Format Number to Float',
+      tip: '除數換算並保留小數位',
+      summary: '將原始數值除以除數並格式化為固定小數位數（:Utility.2Float）。',
+      whenToUse: '將電錶或暫存器回傳的 mV/mA 整數除以 1000 轉成固定兩位小數的 V/A。',
+      example: ':Utility.2Float,"*(rawVal)","2","1000"（Ref $gFloat）',
+      patch: { title: 'Format Number to Float', src_expr: '*(rawVal)', decimals: '2', divisor: '1000', var_name: 'gFloat' }
+    },
+    get_devid: {
+      title: 'Get USB Device ID',
+      tip: '讀取 USB Parent Device ID',
+      summary: '依 USB Port Chain 與關鍵字抓取系統裝置管理員中的 Device ID（:Utility.GetDevID）。',
+      whenToUse: '多槽位同時枚舉同款 USB 晶片（需用硬體序號/父節點 ID 區分插槽）時使用。',
+      example: ':Utility.GetDevID,"[1-1-4]","USB"（Ref $gDevID）',
+      patch: { title: 'Get USB Device ID', port_id: '[1-1-4]', child_kw: 'USB', var_name: 'gDevID' }
+    }
+  };
+
+  window.bbSelectDllMode = function (idx, dmode) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const prevTitle = String(it.config.title || '').trim();
+    const genericTitles = new Set(['', 'Utility Step', 'DLL / Utility Step', 'Run Custom DLL', 'AutLabs Step', 'Robot Handshake']);
+    Object.values(DLL_UTILITY_GUIDE).forEach(g => { if (g.title) genericTitles.add(g.title); });
+    it.config.dll_mode = dmode;
+    if (genericTitles.has(prevTitle)) {
+      if (dmode === 'custom_dll') it.config.title = 'Run Custom DLL';
+      else if (dmode === 'autlabs') it.config.title = 'AutLabs Step';
+      else if (dmode === 'robot') it.config.title = 'Robot Handshake';
+      else if (dmode === 'campega') it.config.title = `Optical ${it.config.cam_action || 'SFR'}`;
+      else it.config.title = (DLL_UTILITY_GUIDE[it.config.util_action || 'gen_dt'] || {}).title || 'Utility Step';
+    }
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbSelectDllUtilAction = function (idx, uact) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    it.config.dll_mode = 'utility';
+    it.config.util_action = uact;
+
+    const genericTitles = new Set(['', 'Utility Step', 'DLL / Utility Step', 'Run Custom DLL']);
+    Object.values(DLL_UTILITY_GUIDE).forEach(g => { if (g.title) genericTitles.add(g.title); });
+    const g = DLL_UTILITY_GUIDE[uact];
+    if (g && genericTitles.has(String(it.config.title || '').trim())) {
+      it.config.title = g.title;
+    }
+
+    const genericVars = new Set(['', 'sDATE1', 'rMSG', 'currYR', 'gImeiOut', 'gCRC', 'gFloat', 'gDevID', 'comPort']);
+    const curVar = String(it.config.var_name || '').trim();
+    const targetVarMap = { gen_dt: 'sDATE1', ex_file: 'rMSG', get_yr: 'currYR', imei_chk: 'gImeiOut', crc16: 'gCRC', two_float: 'gFloat', get_devid: 'gDevID' };
+    if (targetVarMap[uact] && genericVars.has(curVar)) {
+      it.config.var_name = targetVarMap[uact];
+    }
+
+    const genericPaths = new Set(['', '.\\capture\\shot.bmp', '.\\System\\fw.hex', '.\\Record\\*(ISN).bmp', '*(ISN),1,1,.\\Record\\*(ISN).bmp']);
+    const curSrc = String(it.config.src_path || '').trim();
+    const targetSrcMap = { ex_file: '.\\System\\fw.hex', cfile: '.\\capture\\shot.bmp' };
+    if (targetSrcMap[uact] && genericPaths.has(curSrc)) {
+      it.config.src_path = targetSrcMap[uact];
+    }
+
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbApplyUtilityExample = function (idx, uact) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    const g = DLL_UTILITY_GUIDE[uact];
+    if (!it || !g) return;
+    it.config = it.config || {};
+    it.config.dll_mode = 'utility';
+    it.config.util_action = uact;
+    if (g.patch) Object.assign(it.config, g.patch);
+    it.configured = true;
+    BB_STATE.livePreviewOpen = true;
+    bbRender();
+  };
+
   window.bbDllApplyExample = function (idx, presetKey) {
     const it = window.bbGetBlockByNavIdx(idx);
     if (!it) return;
@@ -9898,8 +10077,21 @@
         const isSpecialMode = (dmode === 'autlabs' || dmode === 'robot' || dmode === 'campega');
         const isRareUtil = ['get_yr', 'imei_chk', 'crc16', 'two_float', 'get_devid'].includes(uact);
         const isLegacyImgUtil = (uact === 'show_img' || uact === 'close_msg');
+        const primaryUtils = ['cmd', 'get_com', 'gen_dt', 'ex_file', 'cfile', 'kill_pro', 'chk_len', 'fchksum', 'chk_dt'];
+        const primaryLabels = {
+          cmd: '⚡ 執行外部程式 (.exe / .bat)',
+          get_com: '🔌 依 USB 孔自動抓 COM 口',
+          gen_dt: '🕒 產生時間戳 (GenDT)',
+          ex_file: '📂 檢查檔案存在 (ExFile)',
+          cfile: '📁 複製檔案 (CFile)',
+          kill_pro: '🔪 結束殘留背景程式 (KillPro)',
+          chk_len: '📏 檢查字串長度 (ChkLEN)',
+          fchksum: '🔐 MD5 檔案檢查 (fChkSum)',
+          chk_dt: '📅 校驗天數檢查 (ChkDT)'
+        };
+        const activeGuide = DLL_UTILITY_GUIDE[uact] || null;
         const step2Title = dmode === 'utility'
-          ? '挑選 Utility 動作與參數（依實際產線高頻排序）'
+          ? '挑選 Utility 動作、查看使用場合與參數（依實戰高頻排序）'
           : (dmode === 'autlabs'
             ? 'AutLabs 生命週期動作 (*$(AULAB))'
             : (dmode === 'robot'
@@ -9911,11 +10103,11 @@
           <div class="bb-step-stack">
             ${_bbStepBox('STEP 1', '選擇工具類型（一般測站主要使用「內建工具」或「手動掛載外部 DLL」）', `
               <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                <label class="bb-opt-pill ${dmode === 'utility' ? 'active' : ''}" data-pop-tip="直接呼叫 Centimani 內建 UtilityLibrary.dll（執行外部 .exe/.bat、抓 USB COM 口、產生時間戳、檢查檔案、MD5、關殘留程式），不需額外放 DLL">
-                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'utility' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','utility',true)"> 🧰 內建常用工具 (Utility)
+                <label class="bb-opt-pill ${dmode === 'utility' ? 'active' : ''}" data-pop-tip="呼叫 Centimani 內建 UtilityLibrary.dll（執行 .exe、抓 COM 口、時間戳、檢檔、MD5、殺程式）">
+                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'utility' ? 'checked' : ''} onchange="bbSelectDllMode(${idx},'utility')"> 🧰 內建常用工具 (Utility)
                 </label>
-                <label class="bb-opt-pill ${dmode === 'custom_dll' ? 'active' : ''}" data-pop-tip="手動掛載自製或廠商提供的 .dll（須將檔案放入主程式 API\\\\ 資料夾），設定後可於下方即時預覽寫入格式">
-                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'custom_dll' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','custom_dll',true)"> 🔌 手動掛載外部 DLL (API\\*.dll)
+                <label class="bb-opt-pill ${dmode === 'custom_dll' ? 'active' : ''}" data-pop-tip="掛載自製或廠商提供的 API\\\\*.dll，支援下方即時預覽寫入格式">
+                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'custom_dll' ? 'checked' : ''} onchange="bbSelectDllMode(${idx},'custom_dll')"> 🔌 手動掛載外部 DLL (API\\*.dll)
                 </label>
               </div>
               <details ${isSpecialMode ? 'open' : ''} style="margin-top:10px; border:1px dashed #CBD5E1; border-radius:8px; padding:8px 12px; background:#F8FAFC;">
@@ -9923,65 +10115,94 @@
                 <div style="font-size:0.86rem; color:#64748B; margin:6px 0 8px;">一般人工單站測試無須使用。若僅需在結束時執行 AutLabs 上傳或機械手退料，建議直接使用「🧹 清理 (Phase 97/98/99)」積木勾選即可。</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
                   <label class="bb-opt-pill ${dmode === 'autlabs' ? 'active' : ''}">
-                    <input type="radio" name="bbDllM_${idx}" ${dmode === 'autlabs' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','autlabs',true)"> 🏭 AutLabs 產線整合 (AutLabs.dll)
+                    <input type="radio" name="bbDllM_${idx}" ${dmode === 'autlabs' ? 'checked' : ''} onchange="bbSelectDllMode(${idx},'autlabs')"> 🏭 AutLabs 產線整合 (AutLabs.dll)
                   </label>
                   <label class="bb-opt-pill ${dmode === 'robot' ? 'active' : ''}">
-                    <input type="radio" name="bbDllM_${idx}" ${dmode === 'robot' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','robot',true)"> 🦾 Robot 機械手臂 (RobotClient.dll)
+                    <input type="radio" name="bbDllM_${idx}" ${dmode === 'robot' ? 'checked' : ''} onchange="bbSelectDllMode(${idx},'robot')"> 🦾 Robot 機械手臂 (RobotClient.dll)
                   </label>
                   <label class="bb-opt-pill ${dmode === 'campega' ? 'active' : ''}">
-                    <input type="radio" name="bbDllM_${idx}" ${dmode === 'campega' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','campega',true)"> 📷 光學影像 (CamPEGA / SMCC)
+                    <input type="radio" name="bbDllM_${idx}" ${dmode === 'campega' ? 'checked' : ''} onchange="bbSelectDllMode(${idx},'campega')"> 📷 光學影像 (CamPEGA / SMCC)
                   </label>
                 </div>
               </details>
             `)}
             ${_bbStepBox('STEP 2', step2Title, dmode === 'utility' ? `
               <div style="display:flex; gap:7px; flex-wrap:wrap;">
-                ${[
-                  ['cmd', '⚡ 執行外部程式 (.exe / .bat)', '以 :Utility.CMD 呼叫外掛 .exe 或 .bat 腳本（實戰最常用），免建 DUTs 連線'],
-                  ['get_com', '🔌 依 USB 孔自動抓 COM 口', '依 USB PortID 自動取得動態 COM Port 並以 :AddAttribute + :Connect 綁定至 UART 別名'],
-                  ['gen_dt', '🕒 產生時間戳 (GenDT)', '取得目前系統時間字串 (:Utility.GenDT) 存入變數供寫入裝置或命名'],
-                  ['ex_file', '📂 檢查檔案存在 (ExFile)', '確認目標韌體、設定檔或測試結果檔是否存在 (:Utility.ExFile)'],
-                  ['cfile', '📁 複製檔案 (CFile)', '複製測試紀錄或圖片檔案至指定路徑 (:Utility.CFile)'],
-                  ['kill_pro', '🔪 結束殘留背景程式 (KillPro)', '強制結束執行完畢後可能卡在背景的工具（如 adb.exe / iperf.exe）'],
-                  ['chk_len', '📏 檢查字串長度 (ChkLEN)', '檢查變數或回傳字串的字元長度是否符合預期 (:Utility.ChkLEN)'],
-                  ['fchksum', '🔐 MD5 檔案檢查 (fChkSum)', '比對本機檔案 MD5 雜湊值是否符合預期變數 (:Utility.fChkSum)'],
-                  ['chk_dt', '📅 校驗天數檢查 (ChkDT)', '檢查 PathLoss 或校正資料上次更新距今天數 (:Utility.ChkDT)']
-                ].map(([ak, al, atip]) => `
-                  <button type="button" class="bb-opt-pill ${uact === ak ? 'active' : ''}" data-pop-tip="${_esc(atip)}" style="padding:5px 11px;" onclick="bbUpdateField(${idx},'util_action','${ak}',true)">${al}</button>
-                `).join('')}
+                ${primaryUtils.map(ak => {
+                  const g = DLL_UTILITY_GUIDE[ak] || {};
+                  return `<button type="button" class="bb-opt-pill ${uact === ak ? 'active' : ''}" data-pop-tip="${_esc(g.tip || '')}" style="padding:5px 11px;" onclick="bbSelectDllUtilAction(${idx},'${ak}')">${primaryLabels[ak]}</button>`;
+                }).join('')}
               </div>
+              ${activeGuide ? `
+                <div style="margin-top:10px; background:#FFFFFF; border:1.5px solid #93C5FD; border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:5px; font-size:0.89rem; color:#1E293B; line-height:1.5;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <span style="font-weight:900; color:#1D4ED8;">📖 目前所選指令說明：${_esc(primaryLabels[uact] || uact)}</span>
+                    <button type="button" class="btn" style="padding:3px 10px; font-size:0.84rem;" onclick="bbApplyUtilityExample(${idx},'${uact}')">⚡ 套用此實戰範例並展開預覽</button>
+                  </div>
+                  <div><b>🎯 功能說明：</b>${_esc(activeGuide.summary)}</div>
+                  <div><b>🏭 使用場合：</b>${_esc(activeGuide.whenToUse)}</div>
+                  <div><b>📝 Peter 實戰範例：</b><code class="mono" style="background:#F1F5F9; padding:2px 6px; border-radius:4px; color:#0F172A; word-break:break-all;">${_esc(activeGuide.example)}</code></div>
+                </div>
+              ` : ''}
               ${isLegacyImgUtil ? `
                 <div style="margin-top:8px; padding:7px 10px; border-radius:6px; background:#FEF3C7; border:1px solid #FCD34D; font-size:0.86rem; color:#92400E;">
                   💡 提醒：「圖片彈窗 / 關閉彈窗」已統一整合至 <b>💬 提示</b> 積木（圖文更好管理）；此舊腳本仍可正常編輯與匯出，不受影響。
                 </div>
               ` : ''}
+              <details style="margin-top:8px; border:1px solid #CBD5E1; border-radius:8px; padding:7px 10px; background:#FFFFFF;">
+                <summary style="cursor:pointer; font-size:0.88rem; font-weight:800; color:#0F172A;">📚 一次看完 9 個常用 Utility 功能說明、使用場合與範例總覽（點此展開比較）</summary>
+                <div style="overflow-x:auto; margin-top:8px;">
+                  <table style="width:100%; border-collapse:collapse; font-size:0.84rem; background:#FFFFFF;">
+                    <thead>
+                      <tr style="background:#1E293B; color:#FFFFFF; text-align:left;">
+                        <th style="padding:6px 8px; border:1px solid #334155; white-space:nowrap;">Utility 工具</th>
+                        <th style="padding:6px 8px; border:1px solid #334155;">功能說明與使用場合</th>
+                        <th style="padding:6px 8px; border:1px solid #334155;">實戰寫法範例</th>
+                        <th style="padding:6px 8px; border:1px solid #334155; white-space:nowrap;">選用</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${primaryUtils.map(ak => {
+                        const g = DLL_UTILITY_GUIDE[ak];
+                        return `
+                          <tr style="background:${uact === ak ? '#EFF6FF' : '#FFFFFF'};">
+                            <td style="padding:5px 8px; border:1px solid #CBD5E1; font-weight:800; white-space:nowrap;">${_esc(primaryLabels[ak])}</td>
+                            <td style="padding:5px 8px; border:1px solid #CBD5E1; color:#334155;"><b>功能：</b>${_esc(g.summary)}<br><b>場合：</b>${_esc(g.whenToUse)}</td>
+                            <td class="mono" style="padding:5px 8px; border:1px solid #CBD5E1; color:#0F172A; font-size:0.80rem; word-break:break-all;">${_esc(g.example)}</td>
+                            <td style="padding:5px 8px; border:1px solid #CBD5E1; text-align:center; white-space:nowrap;">
+                              <button type="button" class="btn" style="padding:3px 8px; font-size:0.82rem;" onclick="bbApplyUtilityExample(${idx},'${ak}')">${uact === ak ? '已選' : '帶入'}</button>
+                            </td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
               <details ${isRareUtil ? 'open' : ''} style="margin-top:8px; border:1px dashed #CBD5E1; border-radius:8px; padding:7px 10px; background:#FFFFFF;">
                 <summary style="cursor:pointer; font-size:0.88rem; font-weight:800; color:#64748B;">🔧 展開更多進階 Ver1.65 指令（少用：年份 ／ IMEI ／ CRC16 ／ 浮點轉換 ／ 取裝置 ID）</summary>
                 <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:7px;">
-                  ${[
-                    ['get_yr', '📅 GetYR 年份', '取得系統西元年存入變數 (:GetYR)'],
-                    ['imei_chk', '🆔 IMEIAPI (v1.65)', '產生 15 碼 IMEI Check digit 或驗證 IMEI 正確性 (:Utility.IMEIAPI)'],
-                    ['crc16', '🔐 sChkSum CRC16', '計算字串 Modbus CRC16 / MD5 / SHA256 校驗碼 (:Utility.sChkSum)'],
-                    ['two_float', '🔢 2Float 轉小數', '將數值除以除數並格式化為指定小數位數 (:Utility.2Float)'],
-                    ['get_devid', '🔍 GetDevID 取裝置 ID', '透過 USB Port Chain 與關鍵字取得 Parent Device ID (:Utility.GetDevID)']
-                  ].map(([ak, al, atip]) => `
-                    <button type="button" class="bb-opt-pill ${uact === ak ? 'active' : ''}" data-pop-tip="${_esc(atip)}" style="padding:4px 10px;" onclick="bbUpdateField(${idx},'util_action','${ak}',true)">${al}</button>
-                  `).join('')}
+                  ${['get_yr', 'imei_chk', 'crc16', 'two_float', 'get_devid'].map(ak => {
+                    const rareLbl = { get_yr: '📅 GetYR 年份', imei_chk: '🆔 IMEIAPI (v1.65)', crc16: '🔐 sChkSum CRC16', two_float: '🔢 2Float 轉小數', get_devid: '🔍 GetDevID 取裝置 ID' }[ak];
+                    const g = DLL_UTILITY_GUIDE[ak] || {};
+                    return `<button type="button" class="bb-opt-pill ${uact === ak ? 'active' : ''}" data-pop-tip="${_esc(g.tip || '')}" style="padding:4px 10px;" onclick="bbSelectDllUtilAction(${idx},'${ak}')">${rareLbl}</button>`;
+                  }).join('')}
                 </div>
               </details>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:9px; padding-top:8px;">
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:9px; padding-top:8px;">
                 <label style="font-size:0.93rem; font-weight:800;">階段標題 (Title)
-                  <input value="${_esc(c.title || 'Utility Step')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  <input value="${_esc(c.title || (activeGuide && activeGuide.title) || 'Utility Step')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
                 ${uact === 'chk_dt' ? `
                   <label style="font-size:0.93rem; font-weight:800;">專案名稱 <input value="${_esc(c.chk_proj || 'Olympus')}" oninput="bbUpdateField(${idx},'chk_proj',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                   <label style="font-size:0.93rem; font-weight:800;">PathLoss Key <input value="${_esc(c.chk_key || 'M8_Path')}" oninput="bbUpdateField(${idx},'chk_key',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                   <label style="font-size:0.93rem; font-weight:800;">容許天數 (DL / UL) <div style="display:flex; gap:5px; margin-top:3px;"><input value="${_esc(c.dl ?? '0')}" oninput="bbUpdateField(${idx},'dl',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;"><input value="${_esc(c.ul ?? '2')}" oninput="bbUpdateField(${idx},'ul',this.value)" class="mono" style="flex:1; min-width:0; padding:6px; border:1.5px solid #94A3B8; border-radius:6px;"></div></label>
                 ` : uact === 'ex_file' ? `
-                  <label style="font-size:0.93rem; font-weight:800;">檢查檔案路徑 <input value="${_esc(c.src_path || '.\\\\System\\\\fw.hex')}" oninput="bbUpdateField(${idx},'src_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:800;">結果變數 <input value="${_esc(c.var_name || 'rMSG')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">檢查檔案路徑 <input value="${_esc(c.src_path || '.\\\\System\\\\fw.hex')}" placeholder="例 .\\System\\fw.hex" oninput="bbUpdateField(${idx},'src_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">結果變數 <input value="${_esc(c.var_name || 'rMSG')}" placeholder="例 rMSG" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'get_com' ? `
                   <label style="font-size:0.93rem; font-weight:800;">USB PortID / Token <input value="${_esc(c.port_id || '*$(PortID)')}" oninput="bbUpdateField(${idx},'port_id',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">COM 索引序號 (預設 1) <input value="${_esc(c.com_idx || '1')}" placeholder="預設 1" oninput="bbUpdateField(${idx},'com_idx',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                   <label style="font-size:0.93rem; font-weight:800;">綁定 UART 別名 <input value="${_esc(c.target_alias || 'LinuxUART')}" oninput="bbUpdateField(${idx},'target_alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'cfile' ? `
                   <label style="font-size:0.93rem; font-weight:800;">來源檔案路徑 <input value="${_esc(c.src_path || '.\\\\capture\\\\shot.bmp')}" oninput="bbUpdateField(${idx},'src_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
@@ -9998,8 +10219,10 @@
                 ` : uact === 'cmd' ? `
                   <label style="font-size:0.93rem; font-weight:800;">執行檔路徑 (.exe / .bat) <input value="${_esc(c.cmd_exe || '{0}\\\\SPT_repeater.exe')}" oninput="bbUpdateField(${idx},'cmd_exe',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                   <label style="font-size:0.93rem; font-weight:800;">傳入命令參數 <input value="${_esc(c.cmd_args ?? '')}" placeholder="可留空或填參數" oninput="bbUpdateField(${idx},'cmd_args',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">預期回覆 / 錯誤判斷 <input value="${_esc(c.reply ?? '0')}" placeholder="預設 0 或 @no_error" oninput="bbUpdateField(${idx},'reply',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">等待逾時 (ms) <input value="${_esc(c.waiting || '10000')}" placeholder="預設 10000" oninput="bbUpdateField(${idx},'waiting',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'kill_pro' ? `
-                  <label style="font-size:0.93rem; font-weight:800;">欲結束程式名稱 (Process) <input value="${_esc(c.proc_name || 'adb.exe')}" placeholder="例 adb.exe" oninput="bbUpdateField(${idx},'proc_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">欲結束程式名稱 (Process) <input value="${_esc(c.proc_name || 'adb.exe')}" placeholder="例 iperf.exe 或 adb.exe" oninput="bbUpdateField(${idx},'proc_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'close_msg' ? `
                   <div style="font-size:0.93rem; color:#475569; align-self:center;">呼叫 <code>:CloseMessage</code> 關閉先前的圖片提示視窗</div>
                 ` : uact === 'get_yr' ? `
@@ -10094,25 +10317,27 @@
               </div>
             ` : `
               <div style="background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:8px; padding:10px 12px; margin-bottom:10px; font-size:0.9rem; color:#1E3A8A; line-height:1.55;">
-                <div style="font-weight:900; margin-bottom:4px;">📁 外部 DLL 檔案放置位置與路徑寫法</div>
-                <div>1. 請將自製或廠商提供之 <code class="mono">.dll</code> 放入 <b>Centimani 主程式目錄下的 <code class="mono">API\\</code> 資料夾</b>（例如 <code class="mono">主程式\\API\\MyTool.dll</code>，下方 DLL 檔名直接填 <code class="mono">MyTool.dll</code>）。</div>
-                <div>2. 若放在 <code class="mono">API\\</code> 內的子資料夾，請填相對路徑（例如 <code class="mono">.\\HQA1\\HQADLL-1.dll</code>）。</div>
-                <div>3. 注意區分：<code class="mono">API\\</code> 放自訂／功能型 DLL；<code class="mono">Device\\</code> 才是放電源供應器、電錶、治具儀器驅動。</div>
+                <div style="font-weight:900; margin-bottom:4px;">📁 外部 DLL 使用場合與檔案放置位置</div>
+                <div><b>1. 檔案放哪：</b>請將自製或廠商提供之 <code class="mono">.dll</code> 放入 <b>Centimani 主程式目錄下的 <code class="mono">API\\</code> 資料夾</b>（例如 <code class="mono">主程式\\API\\Function0712.dll</code>，下方 DLL 檔名填 <code class="mono">Function0712.dll</code>；若放子資料夾可填 <code class="mono">.\\HQA1\\HQADLL-1.dll</code>）。</div>
+                <div><b>2. 何時使用：</b>需呼叫廠商專用燒錄／算法／產線外掛 DLL，且不在前面 9 個內建 Utility 內時使用（電源／電錶／治具儀器則放在 <code class="mono">Device\\</code> 資料夾並改用 <b>🧪 儀器</b> 積木）。</div>
+                <div><b>3. 運作原理：</b>上面前 3 欄（DLL 檔名／別名／Init Args）會自動寫入 Excel 的 <b>[DUTs] 工作表</b> 建立物件連線；下面 <b>呼叫指令</b> 會寫入 <b>[Station] Send</b> 呼叫該別名的方法（格式 <code class="mono">:別名.函式名稱,"參數"</code>）。</div>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; padding:8px 10px; border-radius:8px; background:#FFFFFF; border:1px solid #CBD5E1;">
                 <span style="font-size:0.88rem; font-weight:800; color:#334155;">⚡ 實戰範本一鍵帶入：</span>
-                <button type="button" class="btn" data-pop-tip="套用 Peter 實戰外掛呼叫寫法（Function0712.dll），填入後會自動展開下方 Excel 預覽" style="padding:4px 10px; font-size:0.86rem;" onclick="bbDllApplyExample(${idx},'func_0712')">📋 Function0712 外掛</button>
-                <button type="button" class="btn" data-pop-tip="套用產線常見 AutLabs.dll 狀態回報 (:autLabs.Active)" style="padding:4px 10px; font-size:0.86rem;" onclick="bbDllApplyExample(${idx},'autlabs_active')">📋 AutLabs.Active 回報</button>
-                <button type="button" class="btn" data-pop-tip="套用放於 API\\HQA1\\ 子資料夾的自訂 C# DLL 寫法，含 Ref 與 PASS 字串比對" style="padding:4px 10px; font-size:0.86rem;" onclick="bbDllApplyExample(${idx},'custom_csharp')">📋 子資料夾 C# DLL</button>
+                <button type="button" class="btn" data-pop-tip="套用 Function0712.dll 實戰外掛呼叫範例並展開即時預覽" style="padding:4px 10px; font-size:0.86rem;" onclick="bbDllApplyExample(${idx},'func_0712')">📋 Function0712 外掛</button>
+                <button type="button" class="btn" data-pop-tip="套用 AutLabs.dll 產線狀態回報 (:autLabs.Active)" style="padding:4px 10px; font-size:0.86rem;" onclick="bbDllApplyExample(${idx},'autlabs_active')">📋 AutLabs.Active 回報</button>
+                <button type="button" class="btn" data-pop-tip="套用放於 API\\HQA1\\ 子資料夾的自訂 C# DLL 範例" style="padding:4px 10px; font-size:0.86rem;" onclick="bbDllApplyExample(${idx},'custom_csharp')">📋 子資料夾 C# DLL</button>
               </div>
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(215px, 1fr)); gap:9px;">
                 <label style="font-size:0.93rem; font-weight:800;">階段標題 (寫入 Station Title)
-                  <input value="${_esc(c.title || 'DLL Step')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                  <input value="${_esc(c.title || 'Run Custom DLL')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
                 <label style="font-size:0.93rem; font-weight:800;">DLL 檔名 (位於主程式 API\\) <input value="${_esc(c.dll_file || 'AutLabs.dll')}" placeholder="例 Function0712.dll" oninput="bbUpdateField(${idx},'dll_file',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 <label style="font-size:0.93rem; font-weight:800;">連線別名 Alias (寫入 DUTs Connection) <input value="${_esc(c.dll_alias || 'autLabs')}" placeholder="例 Function0712" oninput="bbUpdateField(${idx},'dll_alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
-                <label style="font-size:0.93rem; font-weight:800;">初始化參數 Init Args (寫入 DUTs 第 3 欄，可留空) <input value="${_esc(c.init_arg || '')}" placeholder="例 COM1,115200 或留空" oninput="bbUpdateField(${idx},'init_arg',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
-                <label style="font-size:0.93rem; font-weight:800;">呼叫指令 (寫入 Station Send) <input value="${_esc(c.send_cmd || '')}" placeholder="格式 :別名.函式,&quot;*(ISN)&quot;" oninput="bbUpdateField(${idx},'send_cmd',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                <label style="font-size:0.93rem; font-weight:800;">初始化參數 Init Args (DUTs 第 3 欄，可留空) <input value="${_esc(c.init_arg || '')}" placeholder="例 COM1,115200 或留空" oninput="bbUpdateField(${idx},'init_arg',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                <label style="grid-column:1 / -1; font-size:0.93rem; font-weight:800;">呼叫指令 (寫入 Station Send — 寬欄顯示避免截斷)
+                  <input value="${_esc(c.send_cmd || '')}" placeholder="格式 :別名.函式名稱,&quot;*(ISN)&quot;" oninput="bbUpdateField(${idx},'send_cmd',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
                 <label style="font-size:0.93rem; font-weight:800;">預期回覆 Reply (預設 0) <input value="${_esc(c.reply ?? '0')}" placeholder="預設 0 或 @" oninput="bbUpdateField(${idx},'reply',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 <label style="font-size:0.93rem; font-weight:800;">Ref 擷取變數 (寫入 Station Ref) <input value="${_esc(c.ref || '')}" placeholder="例 $dllRet 或 items" oninput="bbUpdateField(${idx},'ref',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 <label style="font-size:0.93rem; font-weight:800;">Validation 判斷式 (支援 %SELF) <input value="${_esc(c.validation || '')}" placeholder="例 (items,%SELF,,)" oninput="bbUpdateField(${idx},'validation',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>

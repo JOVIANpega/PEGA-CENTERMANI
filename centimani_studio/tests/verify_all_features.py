@@ -5740,6 +5740,16 @@ Write-Output $ms.LoadMainScript("{res_170_img['excel_path']}", $true)
                           and any(':Utility.KillPro,"adb.exe"' in v for v in st_vals_172),
                           "v0.8.172 DLL積木重整(常用Utility/摺疊冷門與特殊外掛/API目錄教學/一鍵範例/即時預覽)與Excel編譯檢查通過")
 
+                    # [v0.8.173] DLL Utility 全 9 項功能說明＋使用場合＋實戰範例百科、切換防殘留錯位與寬欄 Send 防截斷
+                    check("DLL_UTILITY_GUIDE" in cb_172
+                          and "bbSelectDllUtilAction" in cb_172
+                          and "bbApplyUtilityExample" in cb_172
+                          and "bbSelectDllMode" in cb_172
+                          and "一次看完 9 個常用 Utility 功能說明、使用場合與範例總覽" in cb_172
+                          and "grid-column:1 / -1" in cb_172
+                          and all(k in cb_172 for k in ("whenToUse:", "SPT_repeater", ":Utility.KillPro", ":Utility.ChkDT", ":Utility.fChkSum")),
+                          "v0.8.173 DLL Utility全9項功能說明/使用場合/Peter實戰範例總覽、切換防錯位與寬欄Send檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
