@@ -5164,8 +5164,8 @@ def run_all_verifications():
                     srv_155 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "app_server.py"), "r", encoding="utf-8").read()
                     osp_dir = os.path.join(PROJECT_ROOT, "IMAGE", "instruments")
                     check("window.bbOpenInstChooser = function" in cb_151
-                          and ("◀ 展開儀器大圖卡（DAQ/電源/電錶/聲學/色光）" in cb_151 or "◀ 回到左右儀器清單（DAQ/電源/電錶）" in cb_151)
-                          and "📶 切換 RF 大圖挑選牆（6 大類）" in cb_151
+                          and ("◀ 重選其他儀器（回儀器清單）" in cb_151 or "◀ 展開儀器大圖卡（DAQ/電源/電錶/聲學/色光）" in cb_151)
+                          and ("◀ 重選其他 RF 儀器（6 大類）" in cb_151 or "📶 切換 RF 大圖挑選牆（6 大類）" in cb_151)
                           and "row-gap:36px;" in cb_151
                           and "target.classList.contains('bb-rf-family-card')" in idx_155
                           and 'os.path.join(PROJECT_ROOT, "IMAGE", "instruments")' in srv_155
@@ -5366,6 +5366,108 @@ def run_all_verifications():
                           and os.path.getsize(os.path.join(osp_dir, "PS2005.png")) > 40000
                           and os.path.getsize(os.path.join(osp_dir, "vnxRFSW.png")) > 100000,
                           "v0.8.163 首頁純卡牌樣式（非手風琴・全彩無裁切圖示）與 PS2005 / vnxRFSW 實拍圖檢查通過")
+
+                    # [v0.8.164] 修復 NI6008/非RF 重選不再跳 RF ＋ NI6008 直接開圖解接線大視窗 ＋ 電錶/Feasa/PowerMeter/RST 複數測項 + 一鍵精靈與產檔驗證
+                    res_164 = post_json("/api/generate_new_standalone", {
+                        "project_name": "MULTI_INST_164",
+                        "station_name": "MB_164",
+                        "dut_count": 1,
+                        "dry_run": False,
+                        "run_syntax_check": True,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "wizard_config": {"isn_length": "", "isn_pattern": ""},
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "MULTI_INST_164", "station": "MB_164", "dut_count": 1}},
+                            {
+                                "kind": "inst",
+                                "config": {
+                                    "inst_mode": "ni6009", "inst_name": "NI6008", "mode": "RSE", "sample_ms": "1000", "dev_id": "Dev1",
+                                    "title_name": "NI6008 Multi Rail",
+                                    "channels": [
+                                        {"ch": 0, "name": "VCC 5V", "dl": "4.75", "ul": "5.25"},
+                                        {"ch": 1, "name": "VCC_3V3", "dl": "3.15", "ul": "3.45"},
+                                    ],
+                                },
+                            },
+                            {
+                                "kind": "inst",
+                                "config": {
+                                    "inst_name": "Agilent34401A", "title_name": "34401A Full V+I+R", "dmm_verified": True,
+                                    "dmm_items": [
+                                        {"func": "MSVOLT", "ch": "1", "name": "DMM_DCVolt", "dl": "3.15", "ul": "3.45"},
+                                        {"func": "MSCURR", "ch": "1", "name": "DMM_DCCurr", "dl": "0.05", "ul": "0.80"},
+                                        {"func": "MSRES", "ch": "1", "name": "DMM_Res", "dl": "9500", "ul": "10500"},
+                                    ],
+                                },
+                            },
+                            {
+                                "kind": "inst",
+                                "config": {
+                                    "inst_name": "FeasaLED", "driver_mode": "analyser", "title_name": "Feasa RGB",
+                                    "led_items": [
+                                        {"ch": "01", "label": "Red LED", "wave_dl": "620", "wave_ul": "645", "int_min": "1000", "int_max": "99999"},
+                                        {"ch": "02", "label": "Green LED", "wave_dl": "515", "wave_ul": "535", "int_min": "1000", "int_max": "99999"},
+                                    ],
+                                },
+                            },
+                            {
+                                "kind": "inst",
+                                "config": {
+                                    "inst_name": "U2004A", "title_name": "U2004A 3CH",
+                                    "pm_items": [
+                                        {"freq": "2412", "loss": "0.5", "dl": "12.0", "ul": "18.0"},
+                                        {"freq": "2437", "loss": "0.5", "dl": "12.0", "ul": "18.0"},
+                                    ],
+                                },
+                            },
+                            {
+                                "kind": "inst",
+                                "config": {
+                                    "inst_name": "PS2005", "pwr_action": "mscurr", "pwr_auto_off": True,
+                                    "pwr_volt": "12", "pwr_curr": "4", "pwr_wait_ms": "500", "dl_val": "50", "ul_val": "800",
+                                },
+                            },
+                            {
+                                "kind": "inst",
+                                "config": {
+                                    "inst_name": "RST", "rst_driver_mode": "main", "title_name": "Acoustic SPK+MIC",
+                                    "rst_items": [
+                                        {"ts_phase": "SPK", "return_item": "Freqresp -SPK-in1,0", "ret_var": "TS_SPK", "dl": "50.0", "ul": "105.0"},
+                                        {"ts_phase": "MIC1", "return_item": "Freqresp -MIC-in1,0", "ret_var": "TS_MIC1", "dl": "50.0", "ul": "105.0"},
+                                    ],
+                                },
+                            },
+                            {"kind": "teardown", "config": {"teardown_mode": "97_98_99"}},
+                        ],
+                    })
+                    ws_164 = _parse_v50(res_164["excel_path"])
+                    sends_164 = [str(r.get("Send") or "") for r in (ws_164.get("stations", {}).get("MB_164") or [])]
+                    refs_164 = [str(r.get("Ref") or "") for r in (ws_164.get("stations", {}).get("MB_164") or [])]
+                    check("_syncInstChooserFilterForItem" in cb_162
+                          and "ni6RechooseBtn" in idx_163
+                          and "bbDmmToggleModeCheck" in cb_162
+                          and "bbDmmAddRow" in cb_162
+                          and "bbFeasaAddColor" in cb_162
+                          and "bbPmQuickCombo" in cb_162
+                          and "bbRstQuickCombo" in cb_162
+                          and "+ 新增 AI 通道" not in cb_162
+                          and res_164.get("status") == "ok"
+                          and (res_164.get("audit_report") or {}).get("error_count") == 0
+                          and any(':Dev.VOLTAGE,"RSE,1000,0,1"' in s for s in sends_164)
+                          and any("VCC_5V" in rf for rf in refs_164)
+                          and any(':CheckLimit,"*(VCC_5V)","4.75","5.25","%f"' in s for s in sends_164)
+                          and any(':Dev.MSVolt,"DC"' in s for s in sends_164)
+                          and any(':Dev.MSCurr,"DC"' in s for s in sends_164)
+                          and any(":Dev.MSRes" in s for s in sends_164)
+                          and any(':Dev.CaptureAndRead,"01"' in s for s in sends_164)
+                          and any(':Dev.CaptureAndRead,"02"' in s for s in sends_164)
+                          and any(':Dev.txPWR,"2412","0.5"' in s for s in sends_164)
+                          and any(':Dev.txPWR,"2437","0.5"' in s for s in sends_164)
+                          and any(':Dev.OutOnOff,"OFF"' in s for s in sends_164)
+                          and any(':Dev.Goto,"SPK,2000"' in s for s in sends_164)
+                          and any(':Dev.Goto,"MIC1,2000"' in s for s in sends_164),
+                          "v0.8.164 非RF不誤跳RF壁・NI6008直接開接線大視窗與腳本驗證・電錶(V+I+R)/Feasa/PowerMeter/RST複數測項0 Error通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

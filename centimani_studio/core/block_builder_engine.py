@@ -2154,33 +2154,59 @@ def build_workspace_from_sequence(
                 ul_s = str(icfg.get("ul_val") or "").strip()
                 if "feasa" in low_nm:
                     f_drv = str(icfg.get("driver_mode") or "analyser").strip().lower()
-                    l_ch = str(icfg.get("led_ch") or icfg.get("channel") or "01").strip() or "01"
-                    w_dl = str(icfg.get("wave_dl") or dl_s or "515").strip() or "515"
-                    w_ul = str(icfg.get("wave_ul") or ul_s or "535").strip() or "535"
-                    i_dl = str(icfg.get("led_int_min") or icfg.get("int_dl") or "1000").strip() or "1000"
-                    i_ul = str(icfg.get("led_int_max") or icfg.get("int_ul") or "99999").strip() or "99999"
+                    raw_leds = icfg.get("led_items")
+                    if isinstance(raw_leds, list) and len(raw_leds) > 0:
+                        led_list = []
+                        for li, l_it in enumerate(raw_leds):
+                            if not isinstance(l_it, dict):
+                                continue
+                            led_list.append({
+                                "ch": str(l_it.get("ch") or l_it.get("led_ch") or f"{li + 1:02d}").strip().zfill(2),
+                                "label": str(l_it.get("label") or f"Ch{li + 1:02d}").strip(),
+                                "w_dl": str(l_it.get("wave_dl") or l_it.get("dl") or dl_s or "515").strip() or "515",
+                                "w_ul": str(l_it.get("wave_ul") or l_it.get("ul") or ul_s or "535").strip() or "535",
+                                "i_dl": str(l_it.get("int_min") or l_it.get("led_int_min") or icfg.get("led_int_min") or "1000").strip() or "1000",
+                                "i_ul": str(l_it.get("int_max") or l_it.get("led_int_max") or icfg.get("led_int_max") or "99999").strip() or "99999",
+                            })
+                    else:
+                        led_list = []
+                    if not led_list:
+                        led_list = [{
+                            "ch": str(icfg.get("led_ch") or icfg.get("channel") or "01").strip() or "01",
+                            "label": "LED",
+                            "w_dl": str(icfg.get("wave_dl") or dl_s or "515").strip() or "515",
+                            "w_ul": str(icfg.get("wave_ul") or ul_s or "535").strip() or "535",
+                            "i_dl": str(icfg.get("led_int_min") or icfg.get("int_dl") or "1000").strip() or "1000",
+                            "i_ul": str(icfg.get("led_int_max") or icfg.get("int_ul") or "99999").strip() or "99999",
+                        }]
                     if f_drv == "devuart":
                         c_steps = [
                             {"Send": f':ObtainSubDevice,"{inst_nm}"', "ExecMode": "0", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
                             {"Send": ':sDev.Send,"capture2,1"', "ExecMode": "1", "Description": "LED#-#Feasa Capture", "TestID": "IOLE015"},
                             {"Send": ':Delay,"1500"', "ExecMode": "0", "Description": "PC#-#Wait Capture Stable", "TestID": "B7PL025"},
-                            {"Send": f':sDev.Send,"getwavelength{l_ch},1"', "Ref": "$LED_Wave", "Validation": f"(LED_Wave,%f,{w_dl},{w_ul});", "ExecMode": "2:0", "Description": f"LED#-#Ch{l_ch} Wavelength ({w_dl}~{w_ul}nm)", "TestID": "IOLE015"},
-                            {"Send": f':sDev.Send,"getintensity{l_ch},1"', "Ref": "$LED_Int", "Validation": f"(LED_Int,%d,{i_dl},{i_ul});", "ExecMode": "2:0", "Description": f"LED#-#Ch{l_ch} Intensity ({i_dl}~{i_ul})", "TestID": "IOLE015"},
-                            {"Send": ":ReleaseSubDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
                         ]
+                        for li, ld in enumerate(led_list):
+                            sfx = f"_{li + 1}" if len(led_list) > 1 else ""
+                            wv = f"LED_Wave{sfx}"
+                            iv = f"LED_Int{sfx}"
+                            c_steps.append({"Send": f':sDev.Send,"getwavelength{ld["ch"]},1"', "Ref": f"${wv}", "Validation": f"({wv},%f,{ld['w_dl']},{ld['w_ul']});", "ExecMode": "2:0", "Description": f"LED#-#Ch{ld['ch']} {ld['label']} Wavelength ({ld['w_dl']}~{ld['w_ul']}nm)", "TestID": "IOLE015"})
+                            c_steps.append({"Send": f':sDev.Send,"getintensity{ld["ch"]},1"', "Ref": f"${iv}", "Validation": f"({iv},%d,{ld['i_dl']},{ld['i_ul']});", "ExecMode": "2:0", "Description": f"LED#-#Ch{ld['ch']} {ld['label']} Intensity ({ld['i_dl']}~{ld['i_ul']})", "TestID": "IOLE015"})
+                        c_steps.append({"Send": ":ReleaseSubDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"})
                     else:
-                        c_steps = [
-                            {"Send": ":ObtainDevice", "ExecMode": "0", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "BRME027"},
-                            {
-                                "Send": f':Dev.CaptureAndRead,"{l_ch}"',
-                                "Ref": "$LED_Wave;\n$LED_Int",
-                                "Validation": f"(LED_Wave,%f,{w_dl},{w_ul});\n(LED_Int,%f,{i_dl},{i_ul})",
+                        c_steps = [{"Send": ":ObtainDevice", "ExecMode": "0", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "BRME027"}]
+                        for li, ld in enumerate(led_list):
+                            sfx = f"_{li + 1}" if len(led_list) > 1 else ""
+                            wv = f"LED_Wave{sfx}"
+                            iv = f"LED_Int{sfx}"
+                            c_steps.append({
+                                "Send": f':Dev.CaptureAndRead,"{ld["ch"]}"',
+                                "Ref": f"${wv};\n${iv}",
+                                "Validation": f"({wv},%f,{ld['w_dl']},{ld['w_ul']});\n({iv},%f,{ld['i_dl']},{ld['i_ul']})",
                                 "ExecMode": "2:0",
-                                "Description": f"LED#-#Ch{l_ch} ({w_dl}~{w_ul}nm)",
+                                "Description": f"LED#-#Ch{ld['ch']} {ld['label']} ({ld['w_dl']}~{ld['w_ul']}nm)",
                                 "TestID": "IOLE015",
-                            },
-                            {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "BRME027"},
-                        ]
+                            })
+                        c_steps.append({"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "BRME027"})
                 elif any(k in low_nm for k in ("pph1503", "pss1503", "ps2005", "ipower", "ipro", "chroma615")):
                     p_act = str(icfg.get("pwr_action") or "on").strip().lower()
                     p_ch = str(icfg.get("pwr_ch") or "1").strip() or "1"
@@ -2217,22 +2243,46 @@ def build_workspace_from_sequence(
                             {"Send": f':Delay,"{p_wait}"', "ExecMode": "0", "Description": "PC#-#Stabilize Current"},
                             {"Send": meas_cmd, "Ref": "$gCurr", "Validation": f"(gCurr,%f,{m_dl},{m_ul})", "ExecMode": "2:0", "Description": f"Power#-#Check Current ({m_dl}~{m_ul})"},
                         ])
+                        if bool(icfg.get("pwr_auto_off", False)):
+                            c_steps.append({"Send": off_cmd, "ExecMode": "3", "Description": f"Power#-#Auto OFF after Current Check"})
                     else:
                         _register_ini_tokens(p_volt, g_set, "12")
                         on_cmd = f':Dev.SetON,"{p_volt}","{p_curr}"' if (is_pph or is_pss or is_ps2005) else f':Dev.SwitchON,"{p_ch}"'
                         c_steps.append({"Send": on_cmd, "ExecMode": "1", "Description": f"Power#-#{inst_nm} Power ON"})
                     c_steps.append({"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"})
                 elif any(k in low_nm for k in ("u2004a", "e4418b")):
-                    pm_freq = str(icfg.get("pm_freq") or "2437").strip() or "2437"
-                    pm_loss = str(icfg.get("pm_loss") or "0.5").strip() or "0.5"
-                    pm_dl = dl_s or "12.0"
-                    pm_ul = ul_s or "18.0"
                     pm_fn = "txPWR" if "u2004a" in low_nm else "RFPWR"
-                    c_steps = [
-                        {"Instrument": "PMeter", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
-                        {"Send": f':Dev.{pm_fn},"{pm_freq}","{pm_loss}"', "Ref": "$gRfPwr", "Validation": f"(gRfPwr,%f,{pm_dl},{pm_ul})", "ExecMode": "2:0", "Description": f"RF#-#Power Meter {pm_freq}MHz ({pm_dl}~{pm_ul}dBm)", "TestID": "WFOT036"},
-                        {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
-                    ]
+                    raw_pms = icfg.get("pm_items")
+                    pm_list = []
+                    if isinstance(raw_pms, list) and len(raw_pms) > 0:
+                        for pi_idx, p_it in enumerate(raw_pms):
+                            if not isinstance(p_it, dict):
+                                continue
+                            pm_list.append({
+                                "freq": str(p_it.get("freq") or "2437").strip() or "2437",
+                                "loss": str(p_it.get("loss") or "0.5").strip() or "0.5",
+                                "dl": str(p_it.get("dl") or dl_s or "12.0").strip() or "12.0",
+                                "ul": str(p_it.get("ul") or ul_s or "18.0").strip() or "18.0",
+                            })
+                    if not pm_list:
+                        pm_list = [{
+                            "freq": str(icfg.get("pm_freq") or "2437").strip() or "2437",
+                            "loss": str(icfg.get("pm_loss") or "0.5").strip() or "0.5",
+                            "dl": dl_s or "12.0",
+                            "ul": ul_s or "18.0",
+                        }]
+                    c_steps = [{"Instrument": "PMeter", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"}]
+                    for pi_idx, pm in enumerate(pm_list):
+                        vname = "gRfPwr" if len(pm_list) == 1 else f"gRfPwr_{pi_idx + 1}"
+                        c_steps.append({
+                            "Send": f':Dev.{pm_fn},"{pm["freq"]}","{pm["loss"]}"',
+                            "Ref": f"${vname}",
+                            "Validation": f"({vname},%f,{pm['dl']},{pm['ul']})",
+                            "ExecMode": "2:0",
+                            "Description": f"RF#-#Power Meter {pm['freq']}MHz ({pm['dl']}~{pm['ul']}dBm)",
+                            "TestID": "WFOT036",
+                        })
+                    c_steps.append({"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"})
                 elif "san9000" in low_nm:
                     sa_mode = str(icfg.get("sa_mode") or "RFPWR").strip().upper()
                     sa_freq = str(icfg.get("sa_freq") or "2437").strip() or "2437"
@@ -2289,15 +2339,30 @@ def build_workspace_from_sequence(
                         {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
                     ]
                 elif "scptds" in low_nm:
-                    sc_ch = str(icfg.get("scope_ch") or "CH1").strip() or "CH1"
-                    sc_fn = str(icfg.get("scope_func") or "PK2PK").strip().upper()
-                    sc_dl = dl_s or "3.0"
-                    sc_ul = ul_s or "3.6"
-                    c_steps = [
-                        {"Instrument": "Scope", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
-                        {"Send": f':Dev.{sc_fn},"{sc_ch}"', "Ref": "$gScopeVal", "Validation": f"(gScopeVal,%f,{sc_dl},{sc_ul})", "ExecMode": "2:0", "Description": f"Scope#-#{sc_ch} {sc_fn} ({sc_dl}~{sc_ul})", "TestID": "IOMD100"},
-                        {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
-                    ]
+                    raw_scopes = icfg.get("scope_items")
+                    sc_list = []
+                    if isinstance(raw_scopes, list) and len(raw_scopes) > 0:
+                        for s_it in raw_scopes:
+                            if not isinstance(s_it, dict):
+                                continue
+                            sc_list.append({
+                                "ch": str(s_it.get("ch") or "CH1").strip() or "CH1",
+                                "func": str(s_it.get("func") or "PK2PK").strip().upper(),
+                                "dl": str(s_it.get("dl") or dl_s or "3.0").strip() or "3.0",
+                                "ul": str(s_it.get("ul") or ul_s or "3.6").strip() or "3.6",
+                            })
+                    if not sc_list:
+                        sc_list = [{
+                            "ch": str(icfg.get("scope_ch") or "CH1").strip() or "CH1",
+                            "func": str(icfg.get("scope_func") or "PK2PK").strip().upper(),
+                            "dl": dl_s or "3.0",
+                            "ul": ul_s or "3.6",
+                        }]
+                    c_steps = [{"Instrument": "Scope", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"}]
+                    for si_idx, sc_it in enumerate(sc_list):
+                        sv = "gScopeVal" if len(sc_list) == 1 else f"gScopeVal_{si_idx + 1}"
+                        c_steps.append({"Send": f':Dev.{sc_it["func"]},"{sc_it["ch"]}"', "Ref": f"${sv}", "Validation": f"({sv},%f,{sc_it['dl']},{sc_it['ul']})", "ExecMode": "2:0", "Description": f"Scope#-#{sc_it['ch']} {sc_it['func']} ({sc_it['dl']}~{sc_it['ul']})", "TestID": "IOMD100"})
+                    c_steps.append({"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"})
                 elif any(k in low_nm for k in ("chroma6310", "keithley2380")):
                     el_mode = str(icfg.get("eload_mode") or "CC").strip().upper()
                     el_val = str(icfg.get("eload_val") or "1.0").strip() or "1.0"
@@ -2320,44 +2385,84 @@ def build_workspace_from_sequence(
                         {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
                     ]
                 elif any(k in low_nm for k in ("agilent34401", "keithley2700", "mda2700", "daq970a", "gdm")):
-                    d_ch = str(icfg.get("dmm_ch") or ("101" if ("mda2700" in low_nm or "keithley2700" in low_nm) else "1")).strip() or "1"
-                    d_func = str(icfg.get("dmm_func") or "DCV").strip().upper()
-                    d_dl = dl_s or "3.15"
-                    d_ul = ul_s or "3.45"
+                    def_ch = "101" if ("mda2700" in low_nm or "keithley2700" in low_nm) else "1"
+                    def_fn = "MSVOLT" if "agilent34401" in low_nm else "DCV"
+                    raw_dmm = icfg.get("dmm_items")
+                    d_list = []
+                    if isinstance(raw_dmm, list) and len(raw_dmm) > 0:
+                        for d_it in raw_dmm:
+                            if not isinstance(d_it, dict):
+                                continue
+                            d_list.append({
+                                "func": str(d_it.get("func") or def_fn).strip().upper(),
+                                "ch": str(d_it.get("ch") or def_ch).strip() or def_ch,
+                                "name": str(d_it.get("name") or "").strip(),
+                                "dl": str(d_it.get("dl") if d_it.get("dl") is not None else (dl_s or "3.15")).strip() or "3.15",
+                                "ul": str(d_it.get("ul") if d_it.get("ul") is not None else (ul_s or "3.45")).strip() or "3.45",
+                            })
+                    if not d_list:
+                        d_list = [{
+                            "func": str(icfg.get("dmm_func") or def_fn).strip().upper(),
+                            "ch": str(icfg.get("dmm_ch") or def_ch).strip() or def_ch,
+                            "name": "",
+                            "dl": dl_s or "3.15",
+                            "ul": ul_s or "3.45",
+                        }]
                     if "mda2700" in low_nm or "keithley2700" in low_nm:
-                        if d_func in ("AC", "ACV"):
-                            mda_cmd = f':Dev.AC,"{d_ch},2000,1"'
-                            mda_inst = "AC"
-                        else:
-                            mda_cmd = f':Dev.DC,"{d_ch}-150,0,1"'
-                            mda_inst = "DC"
-                        c_steps = [
-                            {"Instrument": mda_inst, "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"},
-                            {"Send": mda_cmd, "Ref": "$gDmmVal", "Validation": f"(gDmmVal,%f,{d_dl},{d_ul})", "ExecMode": "2:0", "Description": f"DMM#-#{mda_inst} Ch{d_ch} ({d_dl}~{d_ul})"},
-                            {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"},
-                        ]
-                    elif "agilent34401" in low_nm and (bool(icfg.get("dmm_verified")) or d_func in ("MSVOLT", "MSCURR", "MSRES", "MSFREQ", "DCI", "RES", "FREQ", "ACV")):
-                        if d_func in ("DCI", "MSCURR"):
-                            ag_cmd = ':Dev.MSCurr,"DC"'
-                        elif d_func in ("RES", "MSRES"):
-                            ag_cmd = ":Dev.MSRes"
-                        elif d_func in ("FREQ", "MSFREQ"):
-                            ag_cmd = ":Dev.MSFreq"
-                        elif d_func == "ACV":
-                            ag_cmd = ':Dev.MSVolt,"AC"'
-                        else:
-                            ag_cmd = ':Dev.MSVolt,"DC"'
-                        c_steps = [
-                            {"Instrument": "DC", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"},
-                            {"Send": ag_cmd, "Ref": "$gDmmVal", "Validation": f"(gDmmVal,%f,{d_dl},{d_ul})", "ExecMode": "2:0", "Description": f"DMM#-#{ag_cmd} ({d_dl}~{d_ul})"},
-                            {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"},
-                        ]
+                        first_fn = d_list[0]["func"]
+                        hdr_inst = "AC" if first_fn in ("AC", "ACV") else "DC"
+                        c_steps = [{"Instrument": hdr_inst, "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"}]
+                        for di_idx, dm in enumerate(d_list):
+                            v_nm = _safe_var(dm["name"] or ("gDmmVal" if len(d_list) == 1 else f"gDmm_{dm['func']}_{di_idx + 1}"), f"gDmmVal_{di_idx + 1}")
+                            if dm["func"] in ("AC", "ACV"):
+                                mda_cmd = f':Dev.AC,"{dm["ch"]},2000,1"'
+                                step_tag = "AC"
+                            else:
+                                mda_cmd = f':Dev.DC,"{dm["ch"]}-150,0,1"'
+                                step_tag = "DC"
+                            c_steps.append({
+                                "Send": mda_cmd,
+                                "Ref": f"${v_nm}",
+                                "Validation": f"({v_nm},%f,{dm['dl']},{dm['ul']})",
+                                "ExecMode": "2:0",
+                                "Description": f"DMM#-#{step_tag} Ch{dm['ch']} ({dm['dl']}~{dm['ul']})",
+                            })
+                        c_steps.append({"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"})
+                    elif "agilent34401" in low_nm and (bool(icfg.get("dmm_verified")) or any(dm["func"] in ("MSVOLT", "MSCURR", "MSRES", "MSFREQ", "DCI", "RES", "FREQ", "ACV") for dm in d_list)):
+                        c_steps = [{"Instrument": "DC", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"}]
+                        for di_idx, dm in enumerate(d_list):
+                            fn = dm["func"]
+                            if fn in ("DCI", "MSCURR"):
+                                ag_cmd = ':Dev.MSCurr,"DC"'
+                            elif fn in ("RES", "MSRES"):
+                                ag_cmd = ":Dev.MSRes"
+                            elif fn in ("FREQ", "MSFREQ"):
+                                ag_cmd = ":Dev.MSFreq"
+                            elif fn == "ACV":
+                                ag_cmd = ':Dev.MSVolt,"AC"'
+                            else:
+                                ag_cmd = ':Dev.MSVolt,"DC"'
+                            v_nm = _safe_var(dm["name"] or ("gDmmVal" if len(d_list) == 1 else f"gDmm_{fn}_{di_idx + 1}"), f"gDmmVal_{di_idx + 1}")
+                            c_steps.append({
+                                "Send": ag_cmd,
+                                "Ref": f"${v_nm}",
+                                "Validation": f"({v_nm},%f,{dm['dl']},{dm['ul']})",
+                                "ExecMode": "2:0",
+                                "Description": f"DMM#-#{ag_cmd} ({dm['dl']}~{dm['ul']})",
+                            })
+                        c_steps.append({"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"})
                     else:
-                        c_steps = [
-                            {"Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"},
-                            {"Send": f':Dev.Measure,"{d_ch}"', "Ref": "$gDmmVal", "Validation": f"(gDmmVal,%f,{d_dl},{d_ul})", "ExecMode": "2:0", "Description": f"DMM#-#{d_func} Ch{d_ch} ({d_dl}~{d_ul})"},
-                            {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"},
-                        ]
+                        c_steps = [{"Send": ":ObtainDevice", "ExecMode": "1", "Description": f"PC#-#Obtain {inst_nm}"}]
+                        for di_idx, dm in enumerate(d_list):
+                            v_nm = _safe_var(dm["name"] or ("gDmmVal" if len(d_list) == 1 else f"gDmm_{dm['func']}_{di_idx + 1}"), f"gDmmVal_{di_idx + 1}")
+                            c_steps.append({
+                                "Send": f':Dev.Measure,"{dm["ch"]}"',
+                                "Ref": f"${v_nm}",
+                                "Validation": f"({v_nm},%f,{dm['dl']},{dm['ul']})",
+                                "ExecMode": "2:0",
+                                "Description": f"DMM#-#{dm['func']} Ch{dm['ch']} ({dm['dl']}~{dm['ul']})",
+                            })
+                        c_steps.append({"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}"})
                 elif "dio6509" in low_nm:
                     d_pin = str(icfg.get("dio_pin") or "P0.0").strip() or "P0.0"
                     d_act = str(icfg.get("dio_action") or "high").strip().lower()
@@ -2413,10 +2518,31 @@ def build_workspace_from_sequence(
                         ]
                 elif low_nm == "rst" or low_nm.startswith("rst"):
                     rst_drv = str(icfg.get("rst_driver_mode") or "subdev").strip().lower()
-                    ts_phase = str(icfg.get("ts_phase") or ("SPK" if rst_drv == "main" else "RECMIC")).strip() or "RECMIC"
-                    ret_var = _safe_var(icfg.get("ret_var") or "TS_SPL", "TS_SPL")
-                    r_dl = str(icfg.get("dl_val") or icfg.get("dl") or ("50.0" if rst_drv == "subdev" else "")).strip()
-                    r_ul = str(icfg.get("ul_val") or icfg.get("ul") or ("105.0" if rst_drv == "subdev" else "")).strip()
+                    raw_rsts = icfg.get("rst_items")
+                    rst_list = []
+                    if isinstance(raw_rsts, list) and len(raw_rsts) > 0:
+                        for ri_idx, r_it in enumerate(raw_rsts):
+                            if not isinstance(r_it, dict):
+                                continue
+                            rst_list.append({
+                                "ts_phase": str(r_it.get("ts_phase") or ("SPK" if rst_drv == "main" else "RECMIC")).strip() or "SPK",
+                                "return_item": str(r_it.get("return_item") or "Freqresp -SPK-in1,0").strip() or "Freqresp -SPK-in1,0",
+                                "ret_var": _safe_var(r_it.get("ret_var") or f"TS_SPL_{ri_idx + 1}", f"TS_SPL_{ri_idx + 1}"),
+                                "dl": str(r_it.get("dl") if r_it.get("dl") is not None else ("50.0" if rst_drv == "subdev" else "")).strip(),
+                                "ul": str(r_it.get("ul") if r_it.get("ul") is not None else ("105.0" if rst_drv == "subdev" else "")).strip(),
+                            })
+                    if not rst_list:
+                        rst_list = [{
+                            "ts_phase": str(icfg.get("ts_phase") or ("SPK" if rst_drv == "main" else "RECMIC")).strip() or "RECMIC",
+                            "return_item": str(icfg.get("return_item") or "Freqresp -SPK-in1,0").strip() or "Freqresp -SPK-in1,0",
+                            "ret_var": _safe_var(icfg.get("ret_var") or "TS_SPL", "TS_SPL"),
+                            "dl": str(icfg.get("dl_val") or icfg.get("dl") or ("50.0" if rst_drv == "subdev" else "")).strip(),
+                            "ul": str(icfg.get("ul_val") or icfg.get("ul") or ("105.0" if rst_drv == "subdev" else "")).strip(),
+                        }]
+                    ts_phase = rst_list[0]["ts_phase"]
+                    ret_var = rst_list[0]["ret_var"]
+                    r_dl = rst_list[0]["dl"]
+                    r_ul = rst_list[0]["ul"]
                     g_scr["TS_Phase"] = ts_phase
                     g_patch = dict(g_patch or {})
                     g_patch.setdefault("Scripts", {})["TS_Phase"] = ts_phase
@@ -2433,31 +2559,38 @@ def build_workspace_from_sequence(
                                 "Settings": "C:\\TrustSystem13.0\\TrustSystem13.0.exe,TS 144011,Engineer,Engineer",
                                 "Functions": "RST", "Version": "1.0.0.2", "Switch": "", "Desc": "Acoustic TrustSystem RST"
                             })
-                        ret_item = str(icfg.get("return_item") or "Freqresp -SPK-in1,0").strip() or "Freqresp -SPK-in1,0"
-                        ret_val_s = f"({ret_var},%f,{r_dl},{r_ul});" if (r_dl or r_ul) else ""
                         c_steps = [
                             {"Instrument": "RST", "Switch": inst_nm, "Send": ":ObtainDevice", "ExecMode": "0", "Description": f"PC#-#Obtain {inst_nm}", "TestID": "B7PL025"},
                             {"Send": ':Dev.SN_Number,"*(ISN)"', "ExecMode": "0", "Description": "PC#-#TrustSystem SN_Number", "TestID": "ADOT009"},
-                            {"Send": ':Dev.Goto,"*$(TS_Phase),2000"', "ExecMode": "0", "Description": f"TS#-#TrustSystem Goto ({ts_phase})", "TestID": "ADOT009"},
-                            {"Send": ':Dev.TSCommand,"Start,5000"', "ExecMode": "0", "Description": f"TS#-#Start TrustSystem ({ts_phase})", "TestID": "ADOT009"},
-                            {"Send": ':Func.ChkFileExit,"*$(exePath)\\ReturnData.txt","10000"', "ExecMode": "1", "Description": "TS#-#Check ReturnData.txt", "TestID": "B7PL025"},
-                            {"Send": ':Dev.TSEnd,"10000"', "ExecMode": "0", "Description": "TS#-#Wait TrustSystem Test End", "TestID": "ADOT009"},
-                            {"Send": f':Dev.ReturnData,"{ret_item}"', "Ref": f"${ret_var}" if ret_var else "", "Validation": ret_val_s, "ExecMode": "1", "Description": f"TS#-#ReturnData {ret_item}", "TestID": "IOSP126"},
-                            {"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"},
                         ]
+                        for ri_idx, rm in enumerate(rst_list):
+                            goto_arg = "*$(TS_Phase),2000" if len(rst_list) == 1 else f"{rm['ts_phase']},2000"
+                            rv = rm["ret_var"]
+                            r_val_s = f"({rv},%f,{rm['dl']},{rm['ul']});" if (rm["dl"] or rm["ul"]) else ""
+                            c_steps.extend([
+                                {"Send": f':Dev.Goto,"{goto_arg}"', "ExecMode": "0", "Description": f"TS#-#TrustSystem Goto ({rm['ts_phase']})", "TestID": "ADOT009"},
+                                {"Send": ':Dev.TSCommand,"Start,5000"', "ExecMode": "0", "Description": f"TS#-#Start TrustSystem ({rm['ts_phase']})", "TestID": "ADOT009"},
+                                {"Send": ':Func.ChkFileExit,"*$(exePath)\\ReturnData.txt","10000"', "ExecMode": "1", "Description": "TS#-#Check ReturnData.txt", "TestID": "B7PL025"},
+                                {"Send": ':Dev.TSEnd,"10000"', "ExecMode": "0", "Description": "TS#-#Wait TrustSystem Test End", "TestID": "ADOT009"},
+                                {"Send": f':Dev.ReturnData,"{rm["return_item"]}"', "Ref": f"${rv}" if rv else "", "Validation": r_val_s, "ExecMode": "1", "Description": f"TS#-#ReturnData {rm['return_item']}", "TestID": "IOSP126"},
+                            ])
+                        c_steps.append({"Send": ":ReleaseDevice", "ExecMode": "3", "Description": f"PC#-#Release {inst_nm}", "TestID": "B7PL025"})
                     else:
                         parse_tool = str(icfg.get("parse_tool") or "TrustSystem_Return_Tool.exe").strip() or "TrustSystem_Return_Tool.exe"
-                        r_dl = r_dl or "50.0"
-                        r_ul = r_ul or "105.0"
-                        c_steps = [
-                            {"Send": ':ObtainSubDevice,"RST"', "ExecMode": "1", "Description": "PC#-#Obtain TrustSystem SubDevice RST", "TestID": "B7PL025"},
-                            {"Send": ':Utility.DFile,"ReturnData.txt"', "ExecMode": "1", "Description": "PC#-#Clear ReturnData.txt", "TestID": "B7PL025"},
-                            {"Send": ':sDev.Goto,"*$(TS_Phase),2000"', "ExecMode": "1", "Description": f"Audio#-#Switch TrustSystem Phase ({ts_phase})", "TestID": "ADOT009"},
-                            {"Send": ':sDev.TSCommand,"Start,5000"', "ExecMode": "2:0", "Description": f"Audio#-#Start TrustSystem Analysis ({ts_phase})", "TestID": "ADOT009"},
-                            {"Send": ':sDev.TSEnd,"10000"', "ExecMode": "2:0", "Description": "Audio#-#Wait TrustSystem Complete", "TestID": "ADOT009"},
-                            {"Send": f':Utility.CMD,"{parse_tool}","ReturnData.txt","on"', "Ref": f"${ret_var}", "Validation": f"({ret_var},%f,{r_dl},{r_ul})", "Waiting": "5000", "ExecMode": "2:0", "Description": f"Audio#-#Parse {ret_var} ({r_dl}~{r_ul})", "TestID": "IOSP126"},
-                            {"Send": ":ReleaseSubDevice", "ExecMode": "3", "Description": "PC#-#Release TrustSystem SubDevice RST", "TestID": "B7PL025"},
-                        ]
+                        c_steps = [{"Send": ':ObtainSubDevice,"RST"', "ExecMode": "1", "Description": "PC#-#Obtain TrustSystem SubDevice RST", "TestID": "B7PL025"}]
+                        for ri_idx, rm in enumerate(rst_list):
+                            goto_arg = "*$(TS_Phase),2000" if len(rst_list) == 1 else f"{rm['ts_phase']},2000"
+                            rv = rm["ret_var"]
+                            dl_i = rm["dl"] or "50.0"
+                            ul_i = rm["ul"] or "105.0"
+                            c_steps.extend([
+                                {"Send": ':Utility.DFile,"ReturnData.txt"', "ExecMode": "1", "Description": "PC#-#Clear ReturnData.txt", "TestID": "B7PL025"},
+                                {"Send": f':sDev.Goto,"{goto_arg}"', "ExecMode": "1", "Description": f"Audio#-#Switch TrustSystem Phase ({rm['ts_phase']})", "TestID": "ADOT009"},
+                                {"Send": ':sDev.TSCommand,"Start,5000"', "ExecMode": "2:0", "Description": f"Audio#-#Start TrustSystem Analysis ({rm['ts_phase']})", "TestID": "ADOT009"},
+                                {"Send": ':sDev.TSEnd,"10000"', "ExecMode": "2:0", "Description": "Audio#-#Wait TrustSystem Complete", "TestID": "ADOT009"},
+                                {"Send": f':Utility.CMD,"{parse_tool}","ReturnData.txt","on"', "Ref": f"${rv}", "Validation": f"({rv},%f,{dl_i},{ul_i})", "Waiting": "5000", "ExecMode": "2:0", "Description": f"Audio#-#Parse {rv} ({dl_i}~{ul_i})", "TestID": "IOSP126"},
+                            ])
+                        c_steps.append({"Send": ":ReleaseSubDevice", "ExecMode": "3", "Description": "PC#-#Release TrustSystem SubDevice RST", "TestID": "B7PL025"})
             insert_instrument_title_block(
                 ws, station_name, inst_nm,
                 str(icfg.get("title_name") or f"{inst_nm} Test").strip(),

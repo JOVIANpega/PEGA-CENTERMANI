@@ -2852,7 +2852,7 @@ def insert_ni6009_block(workspace, sheet_name, mode="RSE", sample_ms="1000", dev
     default_dev = f"Dev{daq_idx}"
     inst_meta = _resolve_catalog_inst(catalog, target_inst_name) or {
         "Mount": sheet_name, "Name": target_inst_name, "Sub": "", "ControlDLL": "DaqUSBNi.dll",
-        "Settings": f"*$({daq_key})", "Functions": "Voltage", "Version": "1.1.2.0", "Switch": "", "Desc": "DAQ device NI6008/6009"
+        "Settings": f"*$({daq_key})", "Functions": "Voltage,Freq,RMS", "Version": "1.1.2.0", "Switch": "", "Desc": "DAQ device NI6008/6009"
     }
     inst_meta["Settings"] = f"*$({daq_key})"
     ws_insts = workspace.setdefault("instruments", [])
@@ -2891,9 +2891,20 @@ def insert_ni6009_block(workspace, sheet_name, mode="RSE", sample_ms="1000", dev
         insert_idx = p97_idx
 
     clean_title = (title_name or "Measure Voltage Test").strip()
-    ch_nums = ",".join(str(c["ch"]) for c in channels)
-    ref_lines = ";\n".join(f"${c['name']}" for c in channels)
-    ch_desc = ", ".join(f"AI{c['ch']}({c['name']})" for c in channels)
+    norm_channels = []
+    for raw_c in channels:
+        c_ch = str(raw_c.get("ch", 0)).strip()
+        raw_nm = str(raw_c.get("name") or f"VCC_AI{c_ch}").strip()
+        safe_nm = re.sub(r"\s+", "_", raw_nm) or f"VCC_AI{c_ch}"
+        norm_channels.append({
+            "ch": c_ch,
+            "name": safe_nm,
+            "dl": str(raw_c.get("dl") if raw_c.get("dl") is not None else "3.15").strip(),
+            "ul": str(raw_c.get("ul") if raw_c.get("ul") is not None else "3.45").strip(),
+        })
+    ch_nums = ",".join(c["ch"] for c in norm_channels)
+    ref_lines = ";\n".join(f"${c['name']}" for c in norm_channels)
+    ch_desc = ", ".join(f"AI{c['ch']}({c['name']})" for c in norm_channels)
 
     def _row(phase="", title="", inst="", sw="", send="", ref="", exec_mode="0", desc="", tid="B7PL025"):
         return {
@@ -2910,10 +2921,10 @@ def insert_ni6009_block(workspace, sheet_name, mode="RSE", sample_ms="1000", dev
         _row(inst="", send=f':Dev.VOLTAGE,"{mode},{sample_ms},{ch_nums}"', ref=ref_lines, exec_mode="0", desc=f"INST#-#Read {ch_desc}", tid="BRPW033"),
         _row(inst="", send=":ReleaseDevice", exec_mode="3", desc="INST#-#Release NI6009 Lock", tid="BRME027"),
     ]
-    for c in channels:
-        nm = str(c["name"]).strip()
-        dl = str(c["dl"]).strip()
-        ul = str(c["ul"]).strip()
+    for c in norm_channels:
+        nm = c["name"]
+        dl = c["dl"]
+        ul = c["ul"]
         block_rows.append(
             _row(send=f':CheckLimit,"*({nm})","{dl}","{ul}","%f"', exec_mode="2:0", desc=f"DUT#-#Check {nm} ({dl}V~{ul}V)", tid="BRPW024")
         )

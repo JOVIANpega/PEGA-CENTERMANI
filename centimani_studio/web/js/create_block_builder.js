@@ -1440,8 +1440,25 @@
     bbRender();
   };
 
+  function _isRfCatalogInstName(nm) {
+    return /IQ|XelM8|MT8870|U2004|E4418|RFSW|OSP|SAn|SFE|FC6000/i.test(String(nm || ''));
+  }
+
+  function _syncInstChooserFilterForItem(item) {
+    if (!item || item.kind !== 'inst') return;
+    const nm = (item.config && item.config.inst_name) || 'NI6008';
+    const isRf = (item.config && item.config.inst_mode === 'rf') || _isRfCatalogInstName(nm);
+    if (!isRf && BB_STATE.instFilter === 'RF') {
+      BB_STATE.instFilter = 'USABLE';
+    }
+  }
+
   window.bbToggleInstListCollapse = function () {
     BB_STATE.instListCollapsed = !BB_STATE.instListCollapsed;
+    if (!BB_STATE.instListCollapsed) {
+      const cur = window.bbGetBlockByNavIdx(BB_STATE.qaIdx);
+      _syncInstChooserFilterForItem(cur);
+    }
     bbRender();
   };
 
@@ -1462,8 +1479,15 @@
     BB_STATE.view = 'qa';
     BB_STATE.qaIdx = navIdx;
     const it = window.bbGetBlockByNavIdx(navIdx);
-    if (it) it.configured = true;
+    if (it) {
+      it.configured = true;
+      _syncInstChooserFilterForItem(it);
+    }
     bbRender();
+    if (startStackIdx > 0 && it && it.kind === 'inst' && it.config && (it.config.inst_mode === 'ni6009' || /ni6008/i.test(it.config.inst_name || '')) && BB_STATE.instListCollapsed && !it._niDiagramOpened) {
+      it._niDiagramOpened = true;
+      setTimeout(() => window.bbOpenNi6DiagramFromBuilder(navIdx), 0);
+    }
   };
 
   window.bbGoView = function (viewName) {
@@ -1474,7 +1498,10 @@
       if (alertBox) alertBox.style.display = 'none';
     }
     const it = window.bbGetBlockByNavIdx(BB_STATE.qaIdx);
-    if (viewName === 'qa' && it) it.configured = true;
+    if (viewName === 'qa' && it) {
+      it.configured = true;
+      _syncInstChooserFilterForItem(it);
+    }
     bbRender();
   };
 
@@ -1490,7 +1517,10 @@
       BB_STATE.view = 'export';
     } else {
       BB_STATE.qaIdx = nxt;
-      if (nav[nxt] && nav[nxt].item) nav[nxt].item.configured = true;
+      if (nav[nxt] && nav[nxt].item) {
+        nav[nxt].item.configured = true;
+        _syncInstChooserFilterForItem(nav[nxt].item);
+      }
     }
     bbRender();
   };
@@ -1510,7 +1540,10 @@
     }
     BB_STATE.view = 'qa';
     BB_STATE.qaIdx = targetNavIdx;
-    if (nav[targetNavIdx] && nav[targetNavIdx].item) nav[targetNavIdx].item.configured = true;
+    if (nav[targetNavIdx] && nav[targetNavIdx].item) {
+      nav[targetNavIdx].item.configured = true;
+      _syncInstChooserFilterForItem(nav[targetNavIdx].item);
+    }
     bbRender();
   };
 
@@ -2607,6 +2640,8 @@
     const nm = String(instName || 'NI6008').trim();
     const base = nm.replace(/-\d+$/, '');
     it.config.inst_name = nm;
+    BB_STATE.instFilter = _isRfCatalogInstName(nm) ? 'RF' : 'USABLE';
+    let autoOpenNi6Diagram = false;
     if (/ni6008/i.test(base)) {
       BB_STATE.instListCollapsed = true;
       it.config.inst_mode = 'ni6009';
@@ -2617,6 +2652,8 @@
           { ch: 1, name: 'VCC_3V3', dl: '3.15', ul: '3.45' },
         ];
       }
+      it._niDiagramOpened = true;
+      autoOpenNi6Diagram = true;
     } else if (/iqapi|iqflex|xelm8|mt8870/i.test(base)) {
       it.config.inst_mode = 'rf';
       BB_STATE.instListCollapsed = true;
@@ -2719,12 +2756,15 @@
         it.config.dl_val = '50';
         it.config.ul_val = '800';
       } else if (/agilent34401|keithley2700|mda2700|daq970a|gdm/i.test(base)) {
-        it.config.title_name = `${nm} Voltage Check`;
+        it.config.title_name = `${nm} Multi-Measure Check`;
         it.config.dmm_verified = /agilent34401|mda2700|keithley2700/i.test(base);
-        it.config.dmm_func = it.config.dmm_func || (/agilent34401/i.test(base) ? 'MSVOLT' : 'DCV');
-        it.config.dmm_ch = it.config.dmm_ch || (/2700/i.test(base) ? '101' : '1');
+        const defFn = /agilent34401/i.test(base) ? 'MSVOLT' : 'DCV';
+        const defCh = /2700/i.test(base) ? '101' : '1';
+        it.config.dmm_func = defFn;
+        it.config.dmm_ch = defCh;
         it.config.dl_val = '3.15';
         it.config.ul_val = '3.45';
+        it.config.dmm_items = [{ func: defFn, ch: defCh, name: /2700/i.test(base) ? 'VCC_CH101' : 'gDmmVolt', dl: '3.15', ul: '3.45' }];
       } else if (/devuart|scpicontroller|transmitter|vnxrfsw/i.test(base)) {
         it.config.title_name = `${nm} SubDevice Control`;
         it.config.subdev_cmd = /devuart/i.test(base)
@@ -2734,6 +2774,9 @@
     }
     it.configured = true;
     bbRender();
+    if (autoOpenNi6Diagram) {
+      setTimeout(() => { window.bbOpenNi6DiagramFromBuilder(idx); }, 0);
+    }
   };
 
   window.bbSetQrIsnPreset = function (idx) {
@@ -3369,6 +3412,59 @@
       if (!out.length) {
         out.push({ titleBase: '(尚未新增 TX / RX 測項)', defRm: '0', defRt: '', send: '請於 STEP 1 點擊頻率按鈕加入測項', reply: '', ref: '', val: '', em: '-', tid: '-' });
       }
+    } else if (it.kind === 'inst') {
+      const nm = String(c.inst_name || 'NI6008').trim();
+      const ttl = String(c.title_name || `${nm} Test`).trim();
+      if (c.inst_mode === 'ni6009' || /ni6008/i.test(nm)) {
+        const chs = Array.isArray(c.channels) && c.channels.length ? c.channels : [{ ch: 0, name: 'VCC_5V', dl: '4.75', ul: '5.25' }];
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '0', tid: 'B7PL025' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':Delay,"1500"', reply: '0', ref: '', val: '', em: '0', tid: 'B7PL025' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.VOLTAGE,"${c.mode || 'RSE'},${c.sample_ms || '1000'},${chs.map(x => x.ch).join(',')}"`, reply: '0', ref: chs.map(x => '$' + String(x.name || 'V').trim().replace(/\s+/g, '_')).join(';\n'), val: '', em: '0', tid: 'BRPW033' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'BRME027' });
+        chs.forEach(x => {
+          const snm = String(x.name || 'V').trim().replace(/\s+/g, '_');
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:CheckLimit,"*(${snm})","${x.dl}","${x.ul}","%f"`, reply: '0', ref: '', val: '', em: '2:0', tid: 'BRPW024' });
+        });
+      } else if (/agilent34401|keithley2700|mda2700|daq970a|gdm/i.test(nm)) {
+        const dList = _ensureDmmItems(c, nm);
+        const is344 = /agilent34401/i.test(nm);
+        const isMda = /mda2700|keithley2700/i.test(nm);
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        dList.forEach((dm, di) => {
+          const fn = String(dm.func || (is344 ? 'MSVOLT' : 'DCV')).toUpperCase();
+          const vnm = String(dm.name || (dList.length === 1 ? 'gDmmVal' : `gDmm_${fn}_${di + 1}`)).replace(/\s+/g, '_');
+          let cmd = `:Dev.Measure,"${dm.ch || '1'}"`;
+          if (isMda) cmd = (fn === 'ACV' || fn === 'AC') ? `:Dev.AC,"${dm.ch || '103-135-150'},2000,1"` : `:Dev.DC,"${dm.ch || '101'}-150,0,1"`;
+          else if (is344) cmd = (fn === 'MSCURR' || fn === 'DCI') ? ':Dev.MSCurr,"DC"' : (fn === 'MSRES' || fn === 'RES' ? ':Dev.MSRes' : (fn === 'MSFREQ' || fn === 'FREQ' ? ':Dev.MSFreq' : (fn === 'ACV' ? ':Dev.MSVolt,"AC"' : ':Dev.MSVolt,"DC"')));
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: cmd, reply: '0', ref: `$${vnm}`, val: `(${vnm},%f,${dm.dl},${dm.ul})`, em: '2:0', tid: 'BRPW024' });
+        });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else if (/feasa/i.test(nm)) {
+        const leds = _ensureLedItems(c);
+        const isDu = (c.driver_mode === 'devuart');
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: isDu ? `:ObtainSubDevice,"${nm}"` : ':ObtainDevice', reply: '0', ref: '', val: '', em: '0', tid: 'BRME027' });
+        if (isDu) {
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':sDev.Send,"capture2,1"', reply: '0', ref: '', val: '', em: '1', tid: 'IOLE015' });
+        }
+        leds.forEach((ld, li) => {
+          const sfx = leds.length > 1 ? `_${li + 1}` : '';
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: isDu ? `:sDev.Send,"getwavelength${ld.ch},1"` : `:Dev.CaptureAndRead,"${ld.ch}"`, reply: '0', ref: `$LED_Wave${sfx};\n$LED_Int${sfx}`, val: `(LED_Wave${sfx},%f,${ld.wave_dl},${ld.wave_ul})`, em: '2:0', tid: 'IOLE015' });
+        });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: isDu ? ':ReleaseSubDevice' : ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'BRME027' });
+      } else if (/u2004|e4418/i.test(nm)) {
+        const pms = _ensurePmItems(c);
+        const pfn = /u2004/i.test(nm) ? 'txPWR' : 'RFPWR';
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        pms.forEach((pm, pi) => {
+          const vn = pms.length === 1 ? 'gRfPwr' : `gRfPwr_${pi + 1}`;
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.${pfn},"${pm.freq}","${pm.loss}"`, reply: '0', ref: `$${vn}`, val: `(${vn},%f,${pm.dl},${pm.ul})`, em: '2:0', tid: 'WFOT036' });
+        });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      } else {
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':ObtainDevice', reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Dev.${nm}`, reply: '0', ref: '', val: (c.dl_val || c.ul_val) ? `(${c.dl_val || ''}~${c.ul_val || ''})` : '', em: c.exec_mode || '1', tid: c.test_id || 'B7PL025' });
+        out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':ReleaseDevice', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+      }
     } else {
       const m = META_BY_KIND[it.kind] || {};
       out.push({ titleBase: String(c.title || c.title_name || m.shortName || it.kind), defRm: '0', defRt: '', send: `:${it.kind}`, reply: '', ref: '', val: '', em: c.exec_mode || '', tid: c.test_id || '' });
@@ -3385,8 +3481,7 @@
     if (!entry || !entry.item) return '';
     const item = entry.item;
     const parentGrp = entry.parentGroup;
-    const isRfInst = (item.kind === 'inst' && item.config && (item.config.inst_mode === 'rf' || /InstIQApi|IQFlex|XelM8|MT8870A/i.test(item.config.inst_name || '')));
-    const showPreview = (item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || item.kind === 'var_check' || isRfInst || (item.kind === 'fixture' && item.config && item.config.fixture_type !== 'none') || !!parentGrp);
+    const showPreview = (item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || item.kind === 'var_check' || item.kind === 'inst' || (item.kind === 'fixture' && item.config && item.config.fixture_type !== 'none') || !!parentGrp);
     if (!showPreview) return '';
 
     const rows = [];
@@ -5519,11 +5614,11 @@
                 <img src="${photoSrc}" alt="${_esc(nm)}" style="max-width:100%; max-height:134px; object-fit:contain; display:block;${isPendingCard ? ' opacity:0.6;' : ''}">
               </div>
             ` : `
-              <div style="width:100%; height:100%; background:linear-gradient(135deg, ${isPendingCard ? '#FEF2F2' : '#F8FAFC'} 0%, ${isPendingCard ? '#FEE2E2' : '#EFF6FF'} 100%); border:1.5px dashed ${isPendingCard ? '#EF4444' : '#93C5FD'}; border-radius:9px; padding:12px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:6px; box-sizing:border-box;">
-                <div style="font-size:1.75rem; line-height:1;">${bp.icon}</div>
-                <div style="font-weight:900; font-size:0.96rem; color:${isPendingCard ? '#991B1B' : '#1E3A8A'};">${_esc(bp.title)}</div>
-                <div class="mono" style="font-size:0.8rem; color:#334155; background:#FFFFFF; border:1px solid ${isPendingCard ? '#FCA5A5' : '#BFDBFE'}; padding:2px 8px; border-radius:999px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_esc(bp.spec)}</div>
-                ${funcsPreview ? `<div style="font-size:0.76rem; color:#64748B;">指令：${_esc(funcsPreview)}</div>` : ''}
+              <div style="width:100%; height:100%; background:linear-gradient(135deg, ${isPendingCard ? '#FEF2F2' : '#F8FAFC'} 0%, ${isPendingCard ? '#FEE2E2' : '#EFF6FF'} 100%); border:1.5px dashed ${isPendingCard ? '#EF4444' : '#93C5FD'}; border-radius:9px; padding:8px 10px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:4px; box-sizing:border-box; overflow:hidden;">
+                <div style="font-size:1.55rem; line-height:1;">${bp.icon}</div>
+                <div style="font-weight:900; font-size:0.93rem; line-height:1.2; color:${isPendingCard ? '#991B1B' : '#1E3A8A'};">${_esc(bp.title)}</div>
+                <div class="mono" style="font-size:0.78rem; color:#334155; background:#FFFFFF; border:1px solid ${isPendingCard ? '#FCA5A5' : '#BFDBFE'}; padding:2px 8px; border-radius:999px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_esc(bp.spec)}</div>
+                ${funcsPreview ? `<div style="font-size:0.74rem; color:#64748B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">指令：${_esc(funcsPreview)}</div>` : ''}
               </div>
             `}
             ${isPendingCard ? `<div class="bb-pending-x-stamp">✖</div>` : ''}
@@ -5572,8 +5667,9 @@
       return {
         badge: '🟢 Peter 產線實戰已驗證',
         presets: [
-          { lbl: '⚡ 上電並量開機電流 (SetON + MSCurr)', tag: '🟢 實戰主力', patch: { pwr_action: 'mscurr', pwr_volt: '12', pwr_curr: /ps2005/.test(k) ? '4' : '2', pwr_wait_ms: '500', pwr_sample_cnt: '', dl_val: '50', ul_val: '800', title_name: `${nm} Power On & Current` } },
-          { lbl: '📊 採樣 5 次平均電流 (MSCurr,5)', tag: '🟢 Peter 推薦', patch: { pwr_action: 'mscurr', pwr_volt: '12', pwr_curr: /ps2005/.test(k) ? '4' : '2', pwr_wait_ms: '500', pwr_sample_cnt: '5', dl_val: '50', ul_val: '800', title_name: `${nm} Avg 5 Current` } },
+          { lbl: '⚡ 上電並量開機電流 (SetON + MSCurr)', tag: '🟢 實戰主力', patch: { pwr_action: 'mscurr', pwr_auto_off: false, pwr_volt: '12', pwr_curr: /ps2005/.test(k) ? '4' : '2', pwr_wait_ms: '500', pwr_sample_cnt: '', dl_val: '50', ul_val: '800', title_name: `${nm} Power On & Current` } },
+          { lbl: '🔌 上電量電流 ＋ 測完自動關電 (一條龍)', tag: '🟢 全套組合', patch: { pwr_action: 'mscurr', pwr_auto_off: true, pwr_volt: '12', pwr_curr: /ps2005/.test(k) ? '4' : '2', pwr_wait_ms: '500', pwr_sample_cnt: '5', dl_val: '50', ul_val: '800', title_name: `${nm} Power Cycle & Current` } },
+          { lbl: '📊 採樣 5 次平均電流 (MSCurr,5)', tag: '🟢 Peter 推薦', patch: { pwr_action: 'mscurr', pwr_auto_off: false, pwr_volt: '12', pwr_curr: /ps2005/.test(k) ? '4' : '2', pwr_wait_ms: '500', pwr_sample_cnt: '5', dl_val: '50', ul_val: '800', title_name: `${nm} Avg 5 Current` } },
           { lbl: '🔴 安全關閉供電 (OFF)', tag: '🟢 實戰必備', patch: { pwr_action: 'off', title_name: `${nm} Power OFF` } },
         ],
         verifiedCmds: [`:Dev.SetON,"12","2" (🟢 產線實戰)`, `:Dev.MSCurr / :Dev.MSCurr,5 (🟢 產線實戰)`, `${offCmd} (🟢 產線實戰)`],
@@ -5614,9 +5710,9 @@
       return {
         badge: '🔵 本機 Agilent34401A.dll 實查通過',
         presets: [
-          { lbl: '📏 量直流電壓 (MSVolt DC)', tag: '🔵 DLL 實查', patch: { dmm_verified: true, dmm_func: 'MSVOLT', dmm_ch: '1', dl_val: '3.15', ul_val: '3.45', title_name: '34401A DC Voltage' } },
-          { lbl: '⚡ 量直流電流 (MSCurr DC)', tag: '🔵 DLL 實查', patch: { dmm_verified: true, dmm_func: 'MSCURR', dmm_ch: '1', dl_val: '0.05', ul_val: '0.80', title_name: '34401A DC Current' } },
-          { lbl: '🔌 量電阻 (MSRes) / 頻率', tag: '🔵 DLL 實查', patch: { dmm_verified: true, dmm_func: 'MSRES', dmm_ch: '1', dl_val: '9500', ul_val: '10500', title_name: '34401A Resistance' } },
+          { lbl: '⚡ 一鍵全套：DC 電壓 + DC 電流 + 電阻', tag: '🔵 複數推薦', patch: { dmm_verified: true, dmm_func: 'MSVOLT', dmm_ch: '1', dl_val: '3.15', ul_val: '3.45', dmm_items: [{ func: 'MSVOLT', ch: '1', name: 'DMM_DCVolt', dl: '3.15', ul: '3.45' }, { func: 'MSCURR', ch: '1', name: 'DMM_DCCurr', dl: '0.05', ul: '0.80' }, { func: 'MSRES', ch: '1', name: 'DMM_Res', dl: '9500', ul: '10500' }], title_name: '34401A Full Check (V+I+R)' } },
+          { lbl: '📏 僅量直流電壓 (MSVolt DC)', tag: '🔵 DLL 實查', patch: { dmm_verified: true, dmm_func: 'MSVOLT', dmm_ch: '1', dl_val: '3.15', ul_val: '3.45', dmm_items: [{ func: 'MSVOLT', ch: '1', name: 'DMM_DCVolt', dl: '3.15', ul: '3.45' }], title_name: '34401A DC Voltage' } },
+          { lbl: '🔋 電壓 ＋ 電流雙測 (MSVolt + MSCurr)', tag: '🔵 雙測組合', patch: { dmm_verified: true, dmm_func: 'MSVOLT', dmm_ch: '1', dl_val: '3.15', ul_val: '3.45', dmm_items: [{ func: 'MSVOLT', ch: '1', name: 'DMM_DCVolt', dl: '3.15', ul: '3.45' }, { func: 'MSCURR', ch: '1', name: 'DMM_DCCurr', dl: '0.05', ul: '0.80' }], title_name: '34401A Voltage & Current' } },
         ],
         verifiedCmds: [`:Dev.MSVolt,"DC" / "AC" (🔵 DLL 實查)`, `:Dev.MSCurr,"DC" (🔵 DLL + Ver1.65)`, `:Dev.MSRes / :Dev.MSFreq (🔵 DLL + Ver1.65)`],
       };
@@ -5625,8 +5721,9 @@
       return {
         badge: '🟢 產線 36 筆實戰＋本機 MDA2700.dll',
         presets: [
-          { lbl: '📏 關通道量直流電壓 (:Dev.DC)', tag: '🟢 產線主力', patch: { dmm_func: 'DCV', dmm_ch: '101', dl_val: '3.15', ul_val: '3.45', title_name: `${nm} DC Scan Ch101` } },
-          { lbl: '〰️ 關通道量交流電平 (:Dev.AC)', tag: '🟢 產線實戰', patch: { dmm_func: 'ACV', dmm_ch: '103-135-150', dl_val: '1.0', ul_val: '2.0', title_name: `${nm} AC Scan` } },
+          { lbl: '⚡ 三軌掃描：Ch101(5V) + Ch102(3V3) + Ch103(1V8)', tag: '🟢 複數掃描', patch: { dmm_func: 'DCV', dmm_ch: '101', dl_val: '4.75', ul_val: '5.25', dmm_items: [{ func: 'DCV', ch: '101', name: 'CH101_5V', dl: '4.75', ul: '5.25' }, { func: 'DCV', ch: '102', name: 'CH102_3V3', dl: '3.15', ul: '3.45' }, { func: 'DCV', ch: '103', name: 'CH103_1V8', dl: '1.70', ul: '1.90' }], title_name: `${nm} 3-Rail DC Scan` } },
+          { lbl: '📏 單點直流電壓 (:Dev.DC Ch101)', tag: '🟢 產線主力', patch: { dmm_func: 'DCV', dmm_ch: '101', dl_val: '3.15', ul_val: '3.45', dmm_items: [{ func: 'DCV', ch: '101', name: 'CH101_DC', dl: '3.15', ul: '3.45' }], title_name: `${nm} DC Scan Ch101` } },
+          { lbl: '〰️ DC 電壓 + AC 電平雙測', tag: '🟢 產線實戰', patch: { dmm_func: 'DCV', dmm_ch: '101', dl_val: '3.15', ul_val: '3.45', dmm_items: [{ func: 'DCV', ch: '101', name: 'CH101_DC', dl: '3.15', ul: '3.45' }, { func: 'ACV', ch: '103-135-150', name: 'CH103_AC', dl: '1.0', ul: '2.0' }], title_name: `${nm} DC & AC Scan` } },
         ],
         verifiedCmds: [`:Dev.DC,"101-150,0,1" (🟢 產線實戰 + MDA2700.dll)`, `:Dev.AC,"103-135-150,2000,1" (🟢 產線實戰 + Ver1.65)`],
       };
@@ -5635,8 +5732,8 @@
       return {
         badge: '🔵 本機 U2004A.dll 實查通過',
         presets: [
-          { lbl: '⚡ 量測 2.4G CH6 發射功率 (2437MHz)', tag: '🔵 DLL 主力', patch: { pm_freq: '2437', pm_loss: '0.5', dl_val: '12.0', ul_val: '18.0', title_name: 'U2004A 2.4G Power' } },
-          { lbl: '🚀 量測 5G CH36 發射功率 (5180MHz)', tag: '🔵 DLL 常用', patch: { pm_freq: '5180', pm_loss: '0.8', dl_val: '10.0', ul_val: '17.0', title_name: 'U2004A 5G Power' } },
+          { lbl: '⚡ 2.4G 三頻全測 (CH1 / CH6 / CH11)', tag: '🔵 複數頻點', patch: { pm_freq: '2437', pm_loss: '0.5', dl_val: '12.0', ul_val: '18.0', pm_items: [{ freq: '2412', loss: '0.5', dl: '12.0', ul: '18.0' }, { freq: '2437', loss: '0.5', dl: '12.0', ul: '18.0' }, { freq: '2462', loss: '0.5', dl: '12.0', ul: '18.0' }], title_name: 'U2004A 2.4G CH1/6/11 Power' } },
+          { lbl: '🚀 2.4G + 5G 雙頻功率 (2437 + 5180MHz)', tag: '🔵 雙頻組合', patch: { pm_freq: '2437', pm_loss: '0.5', dl_val: '12.0', ul_val: '18.0', pm_items: [{ freq: '2437', loss: '0.5', dl: '12.0', ul: '18.0' }, { freq: '5180', loss: '0.8', dl: '10.0', ul: '17.0' }], title_name: 'U2004A Dual-Band Power' } },
         ],
         verifiedCmds: [`:Dev.txPWR,"2437","0.5" (🔵 U2004A.dll 實查)`],
       };
@@ -5675,8 +5772,8 @@
       return {
         badge: '🟢 產線 414 筆＋本機 LED_analyser.dll',
         presets: [
-          { lbl: '💡 單燈 RGB＋亮度擷取 (Ch 01)', tag: '🟢 產線主力', patch: { driver_mode: 'analyser', led_ch: '01', dl_val: '515', ul_val: '535', title_name: 'Feasa LED Check Ch01' } },
-          { lbl: '🌈 全掃描分析 (All LED)', tag: '🟢 產線實戰', patch: { driver_mode: 'led_test', led_ch: '01', dl_val: '515', ul_val: '535', title_name: 'Feasa LED Scan All' } },
+          { lbl: '🌈 RGB 三色全測 (Ch01紅 + Ch02綠 + Ch03藍)', tag: '🟢 多燈組合', patch: { driver_mode: 'analyser', led_ch: '01', dl_val: '620', ul_val: '645', led_items: [{ ch: '01', label: 'Red LED', wave_dl: '620', wave_ul: '645', int_min: '1000', int_max: '99999' }, { ch: '02', label: 'Green LED', wave_dl: '515', wave_ul: '535', int_min: '1000', int_max: '99999' }, { ch: '03', label: 'Blue LED', wave_dl: '455', wave_ul: '480', int_min: '1000', int_max: '99999' }], title_name: 'Feasa RGB 3-LED Check' } },
+          { lbl: '💡 單燈綠光擷取 (Ch 01)', tag: '🟢 產線主力', patch: { driver_mode: 'analyser', led_ch: '01', dl_val: '515', ul_val: '535', led_items: [{ ch: '01', label: 'Green LED', wave_dl: '515', wave_ul: '535', int_min: '1000', int_max: '99999' }], title_name: 'Feasa LED Check Ch01' } },
         ],
         verifiedCmds: [`:Dev.CaptureAndRead,"01" (🟢 LED_analyser.dll)`, `:Dev.RGB,"01" / :Dev.All_Combo_channel (🟢 產線 414 筆)`],
       };
@@ -5685,8 +5782,9 @@
       return {
         badge: '🟢 Peter 168 筆聲學實戰已驗證',
         presets: [
-          { lbl: '🔊 標準主裝置 喇叭頻響 (SPK)', tag: '🟢 Peter 主力', patch: { rst_driver_mode: 'main', ts_phase: 'SPK', return_item: 'Freqresp -SPK-in1,0', title_name: 'Acoustic SPK Test' } },
-          { lbl: '🎤 麥克風收音分析 (MIC1)', tag: '🟢 Peter 實戰', patch: { rst_driver_mode: 'main', ts_phase: 'MIC1', return_item: 'Freqresp -MIC-in1,0', title_name: 'Acoustic MIC1 Test' } },
+          { lbl: '🔊🎤 喇叭 SPK + 麥克風 MIC1 全測組合', tag: '🟢 雙測組合', patch: { rst_driver_mode: 'main', ts_phase: 'SPK', return_item: 'Freqresp -SPK-in1,0', rst_items: [{ ts_phase: 'SPK', return_item: 'Freqresp -SPK-in1,0', ret_var: 'TS_SPK', dl: '50.0', ul: '105.0' }, { ts_phase: 'MIC1', return_item: 'Freqresp -MIC-in1,0', ret_var: 'TS_MIC1', dl: '50.0', ul: '105.0' }], title_name: 'Acoustic SPK + MIC1 Test' } },
+          { lbl: '🔊 標準主裝置 喇叭頻響 (SPK)', tag: '🟢 Peter 主力', patch: { rst_driver_mode: 'main', ts_phase: 'SPK', return_item: 'Freqresp -SPK-in1,0', rst_items: [{ ts_phase: 'SPK', return_item: 'Freqresp -SPK-in1,0', ret_var: 'TS_SPL', dl: '50.0', ul: '105.0' }], title_name: 'Acoustic SPK Test' } },
+          { lbl: '🎤 麥克風收音分析 (MIC1)', tag: '🟢 Peter 實戰', patch: { rst_driver_mode: 'main', ts_phase: 'MIC1', return_item: 'Freqresp -MIC-in1,0', rst_items: [{ ts_phase: 'MIC1', return_item: 'Freqresp -MIC-in1,0', ret_var: 'TS_MIC1', dl: '50.0', ul: '105.0' }], title_name: 'Acoustic MIC1 Test' } },
         ],
         verifiedCmds: [`:Dev.SN_Number -> :Dev.Goto,"SPK,2000" -> :Dev.TSCommand -> :Dev.ReturnData (🟢 Peter 實戰)`],
       };
@@ -5739,6 +5837,231 @@
     const p = spec && spec.presets && spec.presets[presetIdx];
     if (!p) return;
     Object.keys(p.patch || {}).forEach(k => { it.config[k] = JSON.parse(JSON.stringify(p.patch[k])); });
+    it.configured = true;
+    bbRender();
+  };
+
+  function _dmmDefaultRowForMode(fn, ch, idxNum) {
+    const f = String(fn || 'MSVOLT').toUpperCase();
+    const n = (idxNum || 0) + 1;
+    if (f === 'MSCURR' || f === 'DCI') return { func: f, ch: ch || '1', name: `DMM_Curr_${n}`, dl: '0.05', ul: '0.80' };
+    if (f === 'MSRES' || f === 'RES') return { func: f, ch: ch || '1', name: `DMM_Res_${n}`, dl: '9500', ul: '10500' };
+    if (f === 'MSFREQ' || f === 'FREQ') return { func: f, ch: ch || '1', name: `DMM_Freq_${n}`, dl: '990', ul: '1010' };
+    if (f === 'ACV') return { func: f, ch: ch || '1', name: `DMM_ACV_${n}`, dl: '1.0', ul: '2.0' };
+    return { func: f, ch: ch || '1', name: `DMM_Volt_${n}`, dl: '3.15', ul: '3.45' };
+  }
+
+  function _ensureDmmItems(c, selectedName) {
+    const is34401 = /agilent34401/i.test(selectedName);
+    const isMda = /mda2700|keithley2700/i.test(selectedName);
+    const defFn = c.dmm_func || (is34401 ? 'MSVOLT' : 'DCV');
+    const defCh = c.dmm_ch || (isMda ? '101' : '1');
+    if (!Array.isArray(c.dmm_items) || !c.dmm_items.length) {
+      c.dmm_items = [{
+        func: defFn,
+        ch: defCh,
+        name: isMda ? `CH${defCh}_${defFn}` : 'gDmmVal',
+        dl: c.dl_val || '3.15',
+        ul: c.ul_val || '3.45',
+      }];
+    }
+    return c.dmm_items;
+  }
+
+  window.bbDmmToggleModeCheck = function (idx, fn, checked) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const nm = it.config.inst_name || 'Agilent34401A';
+    const isMda = /mda2700|keithley2700/i.test(nm);
+    const items = _ensureDmmItems(it.config, nm);
+    if (checked) {
+      if (!items.some(r => String(r.func).toUpperCase() === fn)) {
+        const nextCh = isMda ? String(101 + items.length) : '1';
+        items.push(_dmmDefaultRowForMode(fn, nextCh, items.length));
+      }
+    } else if (items.length > 1) {
+      it.config.dmm_items = items.filter(r => String(r.func).toUpperCase() !== fn);
+    }
+    it.config.dmm_verified = /agilent34401|mda2700|keithley2700/i.test(nm);
+    it.config.dmm_func = (it.config.dmm_items[0] && it.config.dmm_items[0].func) || fn;
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbDmmAddRow = function (idx, presetFn = '') {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const nm = it.config.inst_name || 'Agilent34401A';
+    const is34401 = /agilent34401/i.test(nm);
+    const isMda = /mda2700|keithley2700/i.test(nm);
+    const items = _ensureDmmItems(it.config, nm);
+    const fn = presetFn || (is34401 ? 'MSVOLT' : 'DCV');
+    const nextCh = isMda ? String(101 + items.length) : '1';
+    items.push(_dmmDefaultRowForMode(fn, nextCh, items.length));
+    it.config.dmm_verified = /agilent34401|mda2700|keithley2700/i.test(nm);
+    it.configured = true;
+    bbRender();
+  };
+
+  window.bbDmmQuickCombo = function (idx, comboKey) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const nm = it.config.inst_name || 'Agilent34401A';
+    const is34401 = /agilent34401/i.test(nm);
+    it.config.dmm_verified = /agilent34401|mda2700|keithley2700/i.test(nm);
+    if (comboKey === 'all_vir') {
+      const fV = is34401 ? 'MSVOLT' : 'DCV';
+      const fC = is34401 ? 'MSCURR' : 'DCI';
+      const fR = is34401 ? 'MSRES' : 'RES';
+      it.config.dmm_items = [
+        { func: fV, ch: '1', name: 'DMM_DCVolt', dl: '3.15', ul: '3.45' },
+        { func: fC, ch: '1', name: 'DMM_DCCurr', dl: '0.05', ul: '0.80' },
+        { func: fR, ch: '1', name: 'DMM_Res', dl: '9500', ul: '10500' },
+      ];
+    } else if (comboKey === 'mda_3rail') {
+      it.config.dmm_items = [
+        { func: 'DCV', ch: '101', name: 'CH101_5V', dl: '4.75', ul: '5.25' },
+        { func: 'DCV', ch: '102', name: 'CH102_3V3', dl: '3.15', ul: '3.45' },
+        { func: 'DCV', ch: '103', name: 'CH103_1V8', dl: '1.70', ul: '1.90' },
+      ];
+    } else if (comboKey === 'reset_single') {
+      const defFn = is34401 ? 'MSVOLT' : 'DCV';
+      const defCh = /2700/i.test(nm) ? '101' : '1';
+      it.config.dmm_items = [{ func: defFn, ch: defCh, name: 'gDmmVal', dl: '3.15', ul: '3.45' }];
+    }
+    it.config.dmm_func = it.config.dmm_items[0].func;
+    it.config.dmm_ch = it.config.dmm_items[0].ch;
+    it.configured = true;
+    bbRender();
+  };
+
+  function _ensureLedItems(c) {
+    if (!Array.isArray(c.led_items) || !c.led_items.length) {
+      c.led_items = [{
+        ch: String(c.led_ch || '01').padStart(2, '0'),
+        label: 'LED Ch' + String(c.led_ch || '01').padStart(2, '0'),
+        wave_dl: c.dl_val || '515',
+        wave_ul: c.ul_val || '535',
+        int_min: c.led_int_min || '1000',
+        int_max: c.led_int_max || '99999',
+      }];
+    }
+    return c.led_items;
+  }
+
+  window.bbFeasaAddColor = function (idx, colorKey) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const items = _ensureLedItems(it.config);
+    const map = {
+      green: ['Green LED', '515', '535'],
+      red: ['Red LED', '620', '645'],
+      blue: ['Blue LED', '455', '480'],
+      amber: ['Amber LED', '580', '600'],
+      white: ['White LED', '440', '650'],
+    };
+    if (colorKey === 'rgb') {
+      it.config.led_items = [
+        { ch: '01', label: 'Red LED', wave_dl: '620', wave_ul: '645', int_min: '1000', int_max: '99999' },
+        { ch: '02', label: 'Green LED', wave_dl: '515', wave_ul: '535', int_min: '1000', int_max: '99999' },
+        { ch: '03', label: 'Blue LED', wave_dl: '455', wave_ul: '480', int_min: '1000', int_max: '99999' },
+      ];
+      it.config.title_name = 'Feasa RGB 3-LED Check';
+    } else {
+      const m = map[colorKey] || map.green;
+      const nextCh = String(items.length + 1).padStart(2, '0');
+      items.push({ ch: nextCh, label: m[0], wave_dl: m[1], wave_ul: m[2], int_min: '1000', int_max: '99999' });
+    }
+    it.configured = true;
+    bbRender();
+  };
+
+  function _ensurePmItems(c) {
+    if (!Array.isArray(c.pm_items) || !c.pm_items.length) {
+      c.pm_items = [{ freq: String(c.pm_freq || '2437'), loss: String(c.pm_loss || '0.5'), dl: String(c.dl_val || '12.0'), ul: String(c.ul_val || '18.0') }];
+    }
+    return c.pm_items;
+  }
+
+  window.bbPmQuickCombo = function (idx, combo) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const items = _ensurePmItems(it.config);
+    if (combo === '24g_3ch') {
+      it.config.pm_items = [
+        { freq: '2412', loss: '0.5', dl: '12.0', ul: '18.0' },
+        { freq: '2437', loss: '0.5', dl: '12.0', ul: '18.0' },
+        { freq: '2462', loss: '0.5', dl: '12.0', ul: '18.0' },
+      ];
+    } else if (combo === 'dual_band') {
+      it.config.pm_items = [
+        { freq: '2437', loss: '0.5', dl: '12.0', ul: '18.0' },
+        { freq: '5180', loss: '0.8', dl: '10.0', ul: '17.0' },
+      ];
+    } else {
+      items.push({ freq: '5180', loss: '0.8', dl: '10.0', ul: '17.0' });
+    }
+    it.configured = true;
+    bbRender();
+  };
+
+  function _ensureRstItems(c) {
+    if (!Array.isArray(c.rst_items) || !c.rst_items.length) {
+      const rstDrv = c.rst_driver_mode || 'main';
+      c.rst_items = [{
+        ts_phase: c.ts_phase || (rstDrv === 'main' ? 'SPK' : 'RECMIC'),
+        return_item: c.return_item || 'Freqresp -SPK-in1,0',
+        ret_var: c.ret_var || 'TS_SPL',
+        dl: c.dl_val || '50.0',
+        ul: c.ul_val || '105.0',
+      }];
+    }
+    return c.rst_items;
+  }
+
+  window.bbRstQuickCombo = function (idx, combo) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const items = _ensureRstItems(it.config);
+    if (combo === 'spk_mic') {
+      it.config.rst_items = [
+        { ts_phase: 'SPK', return_item: 'Freqresp -SPK-in1,0', ret_var: 'TS_SPK', dl: '50.0', ul: '105.0' },
+        { ts_phase: 'MIC1', return_item: 'Freqresp -MIC-in1,0', ret_var: 'TS_MIC1', dl: '50.0', ul: '105.0' },
+      ];
+    } else {
+      items.push({ ts_phase: 'MIC1', return_item: 'Freqresp -MIC-in1,0', ret_var: `TS_SPL_${items.length + 1}`, dl: '50.0', ul: '105.0' });
+    }
+    it.configured = true;
+    bbRender();
+  };
+
+  function _ensureScopeItems(c) {
+    if (!Array.isArray(c.scope_items) || !c.scope_items.length) {
+      c.scope_items = [{ ch: String(c.scope_ch || 'CH1'), func: String(c.scope_func || 'PK2PK'), dl: String(c.dl_val || '3.0'), ul: String(c.ul_val || '3.6') }];
+    }
+    return c.scope_items;
+  }
+
+  window.bbScopeQuickCombo = function (idx, combo) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    const items = _ensureScopeItems(it.config);
+    if (combo === 'vpp_freq') {
+      it.config.scope_items = [
+        { ch: 'CH1', func: 'PK2PK', dl: '3.0', ul: '3.6' },
+        { ch: 'CH1', func: 'FREQ', dl: '990', ul: '1010' },
+      ];
+    } else {
+      const nextCh = `CH${Math.min(4, items.length + 1)}`;
+      items.push({ ch: nextCh, func: 'PK2PK', dl: '3.0', ul: '3.6' });
+    }
     it.configured = true;
     bbRender();
   };
@@ -6796,7 +7119,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
               <div style="font-weight:900; font-size:1.02rem; color:#0F172A;">🧪 傳統參數模式：<span class="mono" style="color:#DC2626;">${_esc(selectedName)}</span></div>
               <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                <button type="button" class="bb-hmi-btn" style="padding:4px 11px; background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbOpenInstChooser(/IQ|XelM8|MT8870|U2004|E4418|RFSW|OSP|SAn|SFE|FC6000/i.test('${_esc(selectedName)}') ? 'RF' : 'USABLE')">🔄 選錯了？重選其他儀器 / RF 大圖卡</button>
+                <button type="button" class="bb-hmi-btn" style="padding:4px 11px; background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbOpenInstChooser(_isRfCatalogInstName('${_esc(selectedName)}') ? 'RF' : 'USABLE')">🔄 選錯了？重選其他儀器（回挑選清單）</button>
                 <span style="font-size:0.86rem; font-weight:700; color:#64748B; background:#F1F5F9; padding:3px 9px; border-radius:999px;">此機型無專用人機，使用標準欄位</span>
               </div>
             </div>
@@ -6834,91 +7157,77 @@
                 </div>
               ` : ''}
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-                <div style="font-weight:900; color:#1E3A8A; font-size:1.05rem;">⚡ NI-6008 / NI-6009 互動人機介面（多通道電壓卡）</div>
+                <div style="font-weight:900; color:#1E3A8A; font-size:1.05rem;">⚡ NI-6008 / NI-6009 圖解接線設定（點下方按鈕進入 32-Pin 圖解接線大視窗）</div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                   <button type="button" class="bb-hmi-btn" onclick="bbSetInstNiPreset(${idx},1)">1 軌預設</button>
                   <button type="button" class="bb-hmi-btn" onclick="bbSetInstNiPreset(${idx},3)">3 軌 (5V/3V3/1V8)</button>
                   <button type="button" class="bb-hmi-btn" onclick="bbSetInstNiPreset(${idx},8)">8 軌 AI0~7</button>
-                  <button type="button" class="btn btn-primary-blue" style="padding:7px 12px; font-weight:900;" onclick="bbOpenNi6DiagramFromBuilder(${idx})">🔌 開啟圖解接線大視窗</button>
                 </div>
+              </div>
+              <div style="background:#EFF6FF; border:1.5px solid #60A5FA; border-radius:10px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div style="display:flex; flex-direction:column; gap:6px; flex:1; min-width:240px;">
+                  <div style="font-weight:900; color:#1E3A8A; font-size:0.98rem;">
+                    目前已配孔：<span class="mono">${_esc(c.mode || 'RSE')}</span> 模式 · 裝置 <span class="mono">${_esc(c.dev_id || 'Dev1')}</span> · 共 <b>${(c.channels || []).length}</b> 路通道
+                  </div>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    ${(c.channels || []).map(ch => `
+                      <span class="mono" style="background:#FFFFFF; border:1px solid #93C5FD; border-radius:999px; padding:3px 10px; font-size:0.84rem; font-weight:800; color:#1E3A8A;">
+                        AI${_esc(ch.ch)} ${_esc(ch.name)} (${_esc(ch.dl)}~${_esc(ch.ul)}V)
+                      </span>
+                    `).join('')}
+                  </div>
+                </div>
+                <button type="button" class="btn btn-primary-blue" style="padding:11px 18px; font-size:1rem; font-weight:900; white-space:nowrap;" onclick="bbOpenNi6DiagramFromBuilder(${idx})">🔌 開啟圖解接線大視窗</button>
               </div>
               <div class="bb-hmi-lcd" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <span>DEV: <b>${_esc(c.dev_id || 'Dev1')}</b> | MODE: <b>${_esc(c.mode || 'RSE')}</b> | CHANNELS: <b>${(c.channels || []).length}</b></span>
                 <span style="color:#4ADE80;">:Dev.VOLTAGE,"${_esc(c.mode || 'RSE')},${_esc(c.sample_ms || '1000')},${(c.channels || []).map(x => x.ch).join(',') || '0'}"</span>
               </div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">
-                <label style="font-weight:700;">測項標題
-                  <input value="${_esc(c.title_name || 'Measure Voltage Test')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">接線模式
-                  <select onchange="bbUpdateField(${idx},'mode',this.value,true)" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px;">
-                    <option value="RSE" ${c.mode !== 'DIFF' ? 'selected' : ''}>RSE (單端 8 軌 AI0~7)</option>
-                    <option value="DIFF" ${c.mode === 'DIFF' ? 'selected' : ''}>DIFF (差動 4 對)</option>
-                  </select>
-                </label>
-                <label style="font-weight:700;">DAQ 裝置 ID
-                  <input value="${_esc(c.dev_id || 'Dev1')}" oninput="bbUpdateField(${idx},'dev_id',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:6px 9px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-              </div>
-              <div style="font-weight:800; color:#0F172A;">通道腳位與 DL/UL 規格：</div>
-              <div style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;">
-                ${(c.channels || []).map((ch, ci) => `
-                  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:#F8FAFC; padding:6px 10px; border-radius:7px; border:1px solid #CBD5E1;">
-                    <span class="mono" style="font-weight:900; color:#1E40AF;">AI</span>
-                    <input type="number" min="0" max="7" value="${_esc(ch.ch)}" oninput="BB_STATE.stack[${idx}].config.channels[${ci}].ch=parseInt(this.value,10)||0" class="mono" style="width:58px; padding:5px; border:1px solid #94A3B8; border-radius:5px;">
-                    <input value="${_esc(ch.name)}" placeholder="VCC_3V3" oninput="BB_STATE.stack[${idx}].config.channels[${ci}].name=this.value" class="mono" style="width:130px; padding:5px; border:1px solid #94A3B8; border-radius:5px;">
-                    <span style="font-weight:700;">DL</span>
-                    <input value="${_esc(ch.dl)}" oninput="BB_STATE.stack[${idx}].config.channels[${ci}].dl=this.value" class="mono" style="width:82px; padding:5px; border:1px solid #94A3B8; border-radius:5px;">
-                    <span style="font-weight:700;">UL</span>
-                    <input value="${_esc(ch.ul)}" oninput="BB_STATE.stack[${idx}].config.channels[${ci}].ul=this.value" class="mono" style="width:82px; padding:5px; border:1px solid #94A3B8; border-radius:5px;">
-                    <button type="button" class="bb-hmi-btn" style="padding:4px 9px; color:#DC2626;" onclick="BB_STATE.stack[${idx}].config.channels.splice(${ci},1); bbRender();">✕</button>
-                  </div>
-                `).join('')}
-              </div>
-              <div>
-                <button type="button" class="bb-hmi-btn" onclick="BB_STATE.stack[${idx}].config.channels.push({ch:BB_STATE.stack[${idx}].config.channels.length,name:'V_CH',dl:'3.15',ul:'3.45'}); bbRender();">+ 新增 AI 通道</button>
-              </div>
             `;
           } else if (hmiKind === 'feasa') {
-            const curCh = String(c.led_ch || '01').padStart(2, '0');
+            const ledItems = _ensureLedItems(c);
             hmiHtml = `
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <span style="font-weight:900; color:#065F46; font-size:1.05rem;">💡 FeasaLED 光學人機介面（色域快選 ＋ 光纖通道）</span>
+                <span style="font-weight:900; color:#065F46; font-size:1.05rem;">💡 FeasaLED 光學人機介面（支援 RGB 多燈複選 ＋ 光纖通道）</span>
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="bb-hmi-btn" style="background:#DCFCE7; border-color:#4ADE80; color:#14532D;" onclick="bbSetLedPreset(${idx},'green')">💚 綠燈 515~535nm</button>
-                <button type="button" class="bb-hmi-btn" style="background:#FFE4E6; border-color:#FB7185; color:#9F1239;" onclick="bbSetLedPreset(${idx},'red')">❤️ 紅燈 620~645nm</button>
-                <button type="button" class="bb-hmi-btn" style="background:#DBEAFE; border-color:#60A5FA; color:#1E40AF;" onclick="bbSetLedPreset(${idx},'blue')">💙 藍燈 455~480nm</button>
-                <button type="button" class="bb-hmi-btn" style="background:#FEF3C7; border-color:#FBBF24; color:#92400E;" onclick="bbSetLedPreset(${idx},'amber')">🧡 橘黃 580~600nm</button>
-                <button type="button" class="bb-hmi-btn" style="background:#F8FAFC; border-color:#94A3B8; color:#0F172A;" onclick="bbSetLedPreset(${idx},'white')">⚪ 白光 440~650nm</button>
+                <button type="button" class="bb-hmi-btn" style="background:#FEF08A; border-color:#CA8A04; color:#0F172A; font-weight:900;" onclick="bbFeasaAddColor(${idx},'rgb')">🌈 RGB 三色全測 (Ch01~03)</button>
+                <button type="button" class="bb-hmi-btn" style="background:#DCFCE7; border-color:#4ADE80; color:#14532D;" onclick="bbFeasaAddColor(${idx},'green')">+ 綠燈 515~535nm</button>
+                <button type="button" class="bb-hmi-btn" style="background:#FFE4E6; border-color:#FB7185; color:#9F1239;" onclick="bbFeasaAddColor(${idx},'red')">+ 紅燈 620~645nm</button>
+                <button type="button" class="bb-hmi-btn" style="background:#DBEAFE; border-color:#60A5FA; color:#1E40AF;" onclick="bbFeasaAddColor(${idx},'blue')">+ 藍燈 455~480nm</button>
+                <button type="button" class="bb-hmi-btn" style="background:#FEF3C7; border-color:#FBBF24; color:#92400E;" onclick="bbFeasaAddColor(${idx},'amber')">+ 橘黃 580~600nm</button>
+                <button type="button" class="bb-hmi-btn" style="background:#F8FAFC; border-color:#94A3B8; color:#0F172A;" onclick="bbFeasaAddColor(${idx},'white')">+ 白光 440~650nm</button>
               </div>
-              <div>
-                <div style="font-weight:800; color:#334155; margin-bottom:5px;">點選光纖通道 (Fiber 01~08)：</div>
-                <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                  ${['01','02','03','04','05','06','07','08'].map(ch => `
-                    <button type="button" class="bb-hmi-btn mono ${curCh === ch ? 'active' : ''}" onclick="bbUpdateField(${idx},'led_ch','${ch}',true)">Ch ${ch}</button>
-                  `).join('')}
-                </div>
-              </div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
                 <label style="font-weight:700;">控制驅動
                   <select onchange="bbUpdateField(${idx},'driver_mode',this.value,true)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px;">
                     <option value="analyser" ${c.driver_mode !== 'devuart' ? 'selected' : ''}>LED_analyser.dll</option>
                     <option value="devuart" ${c.driver_mode === 'devuart' ? 'selected' : ''}>DevUart.dll (:sDev.Send)</option>
                   </select>
                 </label>
-                <label style="font-weight:700;">通道編號 (01~20)
-                  <input value="${_esc(c.led_ch || '01')}" oninput="bbUpdateField(${idx},'led_ch',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                <label style="font-weight:700;">測項標題 (Title)
+                  <input value="${_esc(c.title_name || 'Feasa LED Color Check')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <label style="font-weight:700;">波長下限 (nm)
-                  <input value="${_esc(c.dl_val || '515')}" oninput="bbUpdateField(${idx},'dl_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">波長上限 (nm)
-                  <input value="${_esc(c.ul_val || '535')}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">亮度下限 (Int)
-                  <input value="${_esc(c.led_int_min || '1000')}" oninput="bbUpdateField(${idx},'led_int_min',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
+              </div>
+              <div style="font-weight:800; color:#0F172A;">已排定 LED 通道清單（共 ${ledItems.length} 顆燈號）：</div>
+              <div style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;">
+                ${ledItems.map((ld, li) => `
+                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:#F8FAFC; padding:6px 10px; border-radius:7px; border:1px solid #CBD5E1;">
+                    <span class="mono" style="font-weight:900; color:#065F46;">Ch</span>
+                    <input value="${_esc(ld.ch)}" oninput="BB_STATE.stack[${idx}].config.led_items[${li}].ch=this.value" class="mono" style="width:46px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <input value="${_esc(ld.label || '')}" placeholder="Green LED" oninput="BB_STATE.stack[${idx}].config.led_items[${li}].label=this.value" style="width:100px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <span style="font-weight:700;">波長</span>
+                    <input value="${_esc(ld.wave_dl)}" oninput="BB_STATE.stack[${idx}].config.led_items[${li}].wave_dl=this.value" class="mono" style="width:60px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <span>~</span>
+                    <input value="${_esc(ld.wave_ul)}" oninput="BB_STATE.stack[${idx}].config.led_items[${li}].wave_ul=this.value" class="mono" style="width:60px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <span style="font-weight:700;">亮度下限</span>
+                    <input value="${_esc(ld.int_min)}" oninput="BB_STATE.stack[${idx}].config.led_items[${li}].int_min=this.value" class="mono" style="width:68px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    ${ledItems.length > 1 ? `<button type="button" class="bb-hmi-btn" style="padding:3px 8px; color:#DC2626;" onclick="BB_STATE.stack[${idx}].config.led_items.splice(${li},1); bbRender();">✕</button>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+              <div>
+                <button type="button" class="bb-hmi-btn" onclick="bbFeasaAddColor(${idx},'green')">+ 新增 LED 光纖通道</button>
               </div>
             `;
           } else if (hmiKind === 'fc6000') {
@@ -6958,43 +7267,45 @@
             `;
           } else if (hmiKind === 'rst') {
             const rstDrv = c.rst_driver_mode || 'main';
-            const tsp = c.ts_phase || (rstDrv === 'main' ? 'SPK' : 'RECMIC');
+            const rstItems = _ensureRstItems(c);
             hmiHtml = `
-              <div style="font-weight:900; color:#0F766E; font-size:1.05rem;">🔊 TrustSystem 13.0 聲學人機介面 (RST.dll)</div>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-weight:900; color:#0F766E; font-size:1.05rem;">🔊 TrustSystem 13.0 聲學人機介面 (RST.dll · 支援 SPK+MIC 多測項)</span>
+                <button type="button" class="bb-hmi-btn" style="background:#CCFBF1; border-color:#14B8A6; color:#0F766E;" onclick="bbRstQuickCombo(${idx},'spk_mic')">🔊🎤 一鍵全測 SPK + MIC1</button>
+              </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
                 <button type="button" class="bb-hmi-btn ${rstDrv === 'main' ? 'active' : ''}" onclick="bbUpdateField(${idx},'rst_driver_mode','main',true)">🎯 標準主裝置模式 (Peter 09. ACOUSTIC · :ObtainDevice)</button>
                 <button type="button" class="bb-hmi-btn ${rstDrv === 'subdev' ? 'active' : ''}" onclick="bbUpdateField(${idx},'rst_driver_mode','subdev',true)">🧩 舊版 Sub=1 模式 (:ObtainSubDevice,"RST")</button>
               </div>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                ${[['SPK','🔊 喇叭 SPK'],['MIC1','🎤 麥克風 MIC1'],['RECMIC','🎤 錄音 RECMIC'],['SPKFR','📊 喇叭頻響 SPKFR']].map(([p, lbl]) => `
-                  <button type="button" class="bb-hmi-btn ${tsp === p ? 'active' : ''}" onclick="bbUpdateField(${idx},'ts_phase','${p}',true)">${lbl}</button>
-                `).join('')}
-              </div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
                 <label style="font-weight:700;">測項標題 (Title)
                   <input value="${_esc(c.title_name || 'Acoustic SPL Test')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <label style="font-weight:700;">TS_Phase 名稱
-                  <input value="${_esc(tsp)}" oninput="bbUpdateField(${idx},'ts_phase',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                ${rstDrv === 'main' ? `
-                  <label style="font-weight:700;">ReturnData 取值項
-                    <input value="${_esc(c.return_item || 'Freqresp -SPK-in1,0')}" oninput="bbUpdateField(${idx},'return_item',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                  </label>
-                ` : `
+                ${rstDrv !== 'main' ? `
                   <label style="font-weight:700;">ReturnData 解析工具
                     <input value="${_esc(c.parse_tool || 'TrustSystem_Return_Tool.exe')}" oninput="bbUpdateField(${idx},'parse_tool',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
-                `}
-                <label style="font-weight:700;">輸出變數 (免打 $)
-                  <input value="${_esc(c.ret_var || 'TS_SPL')}" oninput="bbUpdateField(${idx},'ret_var',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">下限 DL (dBSPL)
-                  <input value="${_esc(c.dl_val || '50.0')}" oninput="bbUpdateField(${idx},'dl_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">上限 UL (dBSPL)
-                  <input value="${_esc(c.ul_val || '105.0')}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
+                ` : ''}
+              </div>
+              <div style="font-weight:800; color:#0F172A;">已排定聲學 Phase 清單（共 ${rstItems.length} 項）：</div>
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                ${rstItems.map((rm, ri) => `
+                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:#F8FAFC; padding:6px 10px; border-radius:7px; border:1px solid #CBD5E1;">
+                    <select onchange="BB_STATE.stack[${idx}].config.rst_items[${ri}].ts_phase=this.value; bbRender();" class="mono" style="padding:4px 6px; border:1px solid #94A3B8; border-radius:5px; font-weight:800;">
+                      ${['SPK','MIC1','RECMIC','SPKFR'].map(p => `<option value="${p}" ${rm.ts_phase === p ? 'selected' : ''}>${p}</option>`).join('')}
+                    </select>
+                    ${rstDrv === 'main' ? `<input value="${_esc(rm.return_item || '')}" placeholder="Freqresp -SPK-in1,0" oninput="BB_STATE.stack[${idx}].config.rst_items[${ri}].return_item=this.value" class="mono" style="width:165px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">` : ''}
+                    <input value="${_esc(rm.ret_var || 'TS_SPL')}" placeholder="TS_SPL" oninput="BB_STATE.stack[${idx}].config.rst_items[${ri}].ret_var=this.value" class="mono" style="width:88px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <span style="font-weight:700;">DL</span>
+                    <input value="${_esc(rm.dl)}" oninput="BB_STATE.stack[${idx}].config.rst_items[${ri}].dl=this.value" class="mono" style="width:65px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <span style="font-weight:700;">UL</span>
+                    <input value="${_esc(rm.ul)}" oninput="BB_STATE.stack[${idx}].config.rst_items[${ri}].ul=this.value" class="mono" style="width:65px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    ${rstItems.length > 1 ? `<button type="button" class="bb-hmi-btn" style="padding:3px 8px; color:#DC2626;" onclick="BB_STATE.stack[${idx}].config.rst_items.splice(${ri},1); bbRender();">✕</button>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+              <div>
+                <button type="button" class="bb-hmi-btn" onclick="bbRstQuickCombo(${idx},'add')">+ 新增聲學 Phase 測項</button>
               </div>
               <div style="background:#CCFBF1; color:#115E59; border-radius:7px; padding:8px 10px; font-size:0.9rem;">
                 ${rstDrv === 'main'
@@ -7078,6 +7389,12 @@
                     <input value="${_esc(c.pwr_sample_cnt || '')}" placeholder="空白單次" oninput="bbUpdateField(${idx},'pwr_sample_cnt',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
                 ` : ''}
+                ${pAct === 'mcurr' ? `
+                  <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; padding-top:20px; cursor:pointer; color:#991B1B;">
+                    <input type="checkbox" ${c.pwr_auto_off ? 'checked' : ''} onchange="bbUpdateField(${idx},'pwr_auto_off',this.checked,true)">
+                    <span>測完電流後自動關閉供電 (OFF)</span>
+                  </label>
+                ` : ''}
                 ${/pss1503|ps2005/i.test(selectedName) ? `
                   <label style="display:inline-flex; align-items:center; gap:6px; font-weight:800; padding-top:20px; cursor:pointer;">
                     <input type="checkbox" ${c.use_slot_switch ? 'checked' : ''} onchange="bbUpdateField(${idx},'use_slot_switch',this.checked,true)">
@@ -7089,35 +7406,77 @@
           } else if (hmiKind === 'dmm') {
             const is34401 = /agilent34401/i.test(selectedName);
             const isMda = /mda2700|keithley2700/i.test(selectedName);
-            const dFunc = c.dmm_func || (is34401 ? 'MSVOLT' : 'DCV');
             const dModes = is34401
-              ? [['MSVOLT', 'MSVolt DC'], ['ACV', 'MSVolt AC'], ['MSCURR', 'MSCurr DC'], ['MSRES', 'MSRes'], ['MSFREQ', 'MSFreq']]
-              : (isMda ? [['DCV', 'DC (:Dev.DC)'], ['ACV', 'AC (:Dev.AC)']] : [['DCV', 'DCV'], ['ACV', 'ACV'], ['DCI', 'DCI'], ['RES', 'RES']]);
+              ? [['MSVOLT', '直流電壓 MSVolt DC'], ['ACV', '交流電壓 MSVolt AC'], ['MSCURR', '直流電流 MSCurr DC'], ['MSRES', '電阻 MSRes'], ['MSFREQ', '頻率 MSFreq']]
+              : (isMda ? [['DCV', '直流掃描 DC'], ['ACV', '交流掃描 AC']] : [['DCV', '直流電壓 DCV'], ['ACV', '交流電壓 ACV'], ['DCI', '直流電流 DCI'], ['RES', '電阻 RES'], ['FREQ', '頻率 FREQ']]);
+            const dmmItems = _ensureDmmItems(c, selectedName);
+            const activeFuncs = new Set(dmmItems.map(r => String(r.func || '').toUpperCase()));
+            const firstItem = dmmItems[0] || {};
             hmiHtml = `
-              <div style="font-weight:900; color:#1E40AF; font-size:1.05rem;">📏 ${_esc(selectedName)} 數位電錶 / 多通道量測面板</div>
+              <div style="font-weight:900; color:#1E40AF; font-size:1.05rem;">📏 ${_esc(selectedName)} 數位電錶 / 複數測項量測面板（可同時測電壓＋電流＋電阻）</div>
               <div class="bb-hmi-lcd" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <span>MODE: <b style="color:#FDE047; font-size:1.15em;">${_esc(dFunc)}</b> | CH: <b>${_esc(c.dmm_ch || (isMda ? '101' : '1'))}</b></span>
-                <span style="color:#4ADE80;">LIMIT: ${_esc(c.dl_val || '3.15')} ~ ${_esc(c.ul_val || '3.45')}</span>
+                <span>QUEUED: <b style="color:#FDE047; font-size:1.15em;">${dmmItems.length} 項</b> | ITEMS: <b>${dmmItems.map(r => _esc(r.func)).join(' + ')}</b></span>
+                <span style="color:#4ADE80;">首項: ${_esc(firstItem.func || 'MSVOLT')} (${_esc(firstItem.dl || '3.15')} ~ ${_esc(firstItem.ul || '3.45')})</span>
               </div>
-              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                <span style="font-weight:800;">量測檔位：</span>
-                ${dModes.map(([fn, lbl]) => `
-                  <button type="button" class="bb-hmi-btn mono ${dFunc === fn ? 'active' : ''}" onclick="bbUpdateField(${idx},'dmm_verified',${is34401 || isMda},false); bbUpdateField(${idx},'dmm_func','${fn}',true)">${lbl}</button>
+
+              <!-- 類 RF 一鍵測量精靈：勾選多個檔位或一鍵套用全套組合 -->
+              <div style="background:#F8FAFC; border:1.5px solid #93C5FD; border-radius:9px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                  <span style="font-weight:900; color:#1E3A8A; font-size:0.95rem;">⚡ 一鍵設定測量精靈（可直接勾選複數項目，不必三選一）：</span>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    ${isMda ? `
+                      <button type="button" class="bb-hmi-btn" style="background:#EFF6FF; border-color:#3B82F6; color:#1D4ED8;" onclick="bbDmmQuickCombo(${idx},'mda_3rail')">⚡ 三軌巡檢 (Ch101~103)</button>
+                    ` : `
+                      <button type="button" class="bb-hmi-btn" style="background:#EFF6FF; border-color:#3B82F6; color:#1D4ED8;" onclick="bbDmmQuickCombo(${idx},'all_vir')">⚡ 一鍵全套：電壓 ＋ 電流 ＋ 電阻</button>
+                    `}
+                    <button type="button" class="bb-hmi-btn" onclick="bbDmmQuickCombo(${idx},'reset_single')">↺ 重置單項</button>
+                  </div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  ${dModes.map(([fn, lbl]) => {
+                    const chk = activeFuncs.has(fn);
+                    return `
+                      <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; padding:5px 11px; border-radius:999px; border:1.5px solid ${chk ? '#2563EB' : '#CBD5E1'}; background:${chk ? '#DBEAFE' : '#FFFFFF'}; color:${chk ? '#1E3A8A' : '#334155'}; font-weight:800; font-size:0.88rem;">
+                        <input type="checkbox" ${chk ? 'checked' : ''} onchange="bbDmmToggleModeCheck(${idx},'${fn}',this.checked)">
+                        <span>${lbl}</span>
+                      </label>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:minmax(200px, 1fr); gap:10px;">
+                <label style="font-weight:700;">測項區塊標題 (Title)
+                  <input value="${_esc(c.title_name || `${selectedName} Multi-Measure Check`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+              </div>
+
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-weight:800; color:#0F172A;">📋 已排定電錶測項清單（共 ${dmmItems.length} 筆，依序於單次鎖定內量測）：</span>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="bb-hmi-btn" onclick="bbDmmAddRow(${idx},'${is34401 ? 'MSVOLT' : 'DCV'}')">+ 新增電壓測項</button>
+                  ${!isMda ? `<button type="button" class="bb-hmi-btn" onclick="bbDmmAddRow(${idx},'${is34401 ? 'MSCURR' : 'DCI'}')">+ 新增電流測項</button>` : ''}
+                  ${!isMda ? `<button type="button" class="bb-hmi-btn" onclick="bbDmmAddRow(${idx},'${is34401 ? 'MSRES' : 'RES'}')">+ 新增電阻測項</button>` : ''}
+                </div>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto;">
+                ${dmmItems.map((dm, di) => `
+                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:#F8FAFC; padding:6px 10px; border-radius:7px; border:1px solid #CBD5E1;">
+                    <span class="mono" style="font-weight:900; color:#1E40AF;">#${di + 1}</span>
+                    <select onchange="BB_STATE.stack[${idx}].config.dmm_items[${di}].func=this.value; bbRender();" class="mono" style="padding:4px 6px; border:1px solid #94A3B8; border-radius:5px; font-weight:800;">
+                      ${dModes.map(([fn, lbl]) => `<option value="${fn}" ${String(dm.func || '').toUpperCase() === fn ? 'selected' : ''}>${lbl}</option>`).join('')}
+                    </select>
+                    <span style="font-weight:700;">CH</span>
+                    <input value="${_esc(dm.ch || '1')}" oninput="BB_STATE.stack[${idx}].config.dmm_items[${di}].ch=this.value" class="mono" style="width:68px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <span style="font-weight:700;">變數</span>
+                    <input value="${_esc(dm.name || '')}" placeholder="DMM_Val" oninput="BB_STATE.stack[${idx}].config.dmm_items[${di}].name=this.value" class="mono" style="width:110px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <span style="font-weight:700;">DL</span>
+                    <input value="${_esc(dm.dl)}" oninput="BB_STATE.stack[${idx}].config.dmm_items[${di}].dl=this.value" class="mono" style="width:68px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <span style="font-weight:700;">UL</span>
+                    <input value="${_esc(dm.ul)}" oninput="BB_STATE.stack[${idx}].config.dmm_items[${di}].ul=this.value" class="mono" style="width:68px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    ${dmmItems.length > 1 ? `<button type="button" class="bb-hmi-btn" style="padding:3px 8px; color:#DC2626;" onclick="BB_STATE.stack[${idx}].config.dmm_items.splice(${di},1); bbRender();">✕</button>` : ''}
+                  </div>
                 `).join('')}
-              </div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
-                <label style="font-weight:700;">測項標題 (Title)
-                  <input value="${_esc(c.title_name || `${selectedName} Voltage Check`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">通道 (1 或 101)
-                  <input value="${_esc(c.dmm_ch || (/2700/i.test(selectedName) ? '101' : '1'))}" oninput="bbUpdateField(${idx},'dmm_ch',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">下限 DL
-                  <input value="${_esc(c.dl_val || '3.15')}" oninput="bbUpdateField(${idx},'dl_val',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">上限 UL
-                  <input value="${_esc(c.ul_val || '3.45')}" oninput="bbUpdateField(${idx},'ul_val',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
               </div>
             `;
           } else if (hmiKind === 'dio') {
@@ -7144,36 +7503,38 @@
             `;
           } else if (hmiKind === 'rf_pmeter') {
             const pmImg = /u2004/i.test(selectedName) ? '/images/U2004A.png' : '/images/E4418B.png';
-            const pmFreq = String(c.pm_freq || '2437');
+            const pmItems = _ensurePmItems(c);
             hmiHtml = `
-              <div style="font-weight:900; color:#92400E; font-size:1.05rem;">⚡ ${_esc(selectedName)} 純 RF 功率計人機介面 (只量總功率 dBm)</div>
+              <div style="font-weight:900; color:#92400E; font-size:1.05rem;">⚡ ${_esc(selectedName)} 純 RF 功率計人機介面 (支援多頻點連測)</div>
               <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; background:#FFFBEB; border:1.5px solid #FCD34D; border-radius:9px; padding:10px 14px;">
                 <img src="${pmImg}" alt="${_esc(selectedName)}" style="width:190px; height:95px; object-fit:contain; background:#FFFFFF; border:1px solid #FDE68A; border-radius:8px; padding:4px;">
                 <div style="display:flex; flex-direction:column; gap:6px; flex:1; min-width:220px;">
-                  <div style="font-weight:800; color:#78350F;">常用校正中心頻率快選：</div>
+                  <div style="font-weight:800; color:#78350F;">一鍵常用頻點組合：</div>
                   <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    ${[['2412', '2.4G CH1 (2412)'], ['2437', '2.4G CH6 (2437)'], ['2462', '2.4G CH11 (2462)'], ['5180', '5G CH36 (5180)'], ['5500', '5G CH100 (5500)']].map(([fq, lbl]) => `
-                      <button type="button" class="bb-hmi-btn mono ${pmFreq === fq ? 'active' : ''}" onclick="bbUpdateField(${idx},'pm_freq','${fq}',true)">${lbl}</button>
-                    `).join('')}
+                    <button type="button" class="bb-hmi-btn" style="background:#FEF3C7; border-color:#F59E0B; color:#92400E;" onclick="bbPmQuickCombo(${idx},'24g_3ch')">⚡ 2.4G CH1/6/11 三頻</button>
+                    <button type="button" class="bb-hmi-btn" style="background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbPmQuickCombo(${idx},'dual_band')">🚀 2.4G + 5G 雙頻</button>
+                    <button type="button" class="bb-hmi-btn" onclick="bbPmQuickCombo(${idx},'add')">+ 新增頻點</button>
                   </div>
                 </div>
               </div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
-                <label style="font-weight:700;">測項標題 (Title)
-                  <input value="${_esc(c.title_name || `${selectedName} RF Power Test`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">量測頻率 (MHz)
-                  <input value="${_esc(pmFreq)}" oninput="bbUpdateField(${idx},'pm_freq',this.value,true)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">線損補償 Loss (dB)
-                  <input value="${_esc(c.pm_loss || '0.5')}" oninput="bbUpdateField(${idx},'pm_loss',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">功率下限 DL (dBm)
-                  <input value="${_esc(c.dl_val || '12.0')}" oninput="bbUpdateField(${idx},'dl_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">功率上限 UL (dBm)
-                  <input value="${_esc(c.ul_val || '18.0')}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
+              <label style="font-weight:700;">測項標題 (Title)
+                <input value="${_esc(c.title_name || `${selectedName} RF Power Test`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                ${pmItems.map((pm, pi) => `
+                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:#F8FAFC; padding:6px 10px; border-radius:7px; border:1px solid #CBD5E1;">
+                    <span class="mono" style="font-weight:900; color:#92400E;">#${pi + 1}</span>
+                    <span style="font-weight:700;">MHz</span>
+                    <input value="${_esc(pm.freq)}" oninput="BB_STATE.stack[${idx}].config.pm_items[${pi}].freq=this.value" class="mono" style="width:74px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <span style="font-weight:700;">Loss</span>
+                    <input value="${_esc(pm.loss)}" oninput="BB_STATE.stack[${idx}].config.pm_items[${pi}].loss=this.value" class="mono" style="width:55px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <span style="font-weight:700;">DL</span>
+                    <input value="${_esc(pm.dl)}" oninput="BB_STATE.stack[${idx}].config.pm_items[${pi}].dl=this.value" class="mono" style="width:62px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <span style="font-weight:700;">UL</span>
+                    <input value="${_esc(pm.ul)}" oninput="BB_STATE.stack[${idx}].config.pm_items[${pi}].ul=this.value" class="mono" style="width:62px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    ${pmItems.length > 1 ? `<button type="button" class="bb-hmi-btn" style="padding:3px 8px; color:#DC2626;" onclick="BB_STATE.stack[${idx}].config.pm_items.splice(${pi},1); bbRender();">✕</button>` : ''}
+                  </div>
+                `).join('')}
               </div>
             `;
           } else if (hmiKind === 'spec_analyzer') {
@@ -7241,30 +7602,34 @@
               </div>
             `;
           } else if (hmiKind === 'scope') {
-            const scCh = String(c.scope_ch || 'CH1');
-            const scFn = String(c.scope_func || 'PK2PK');
+            const scopeItems = _ensureScopeItems(c);
             hmiHtml = `
-              <div style="font-weight:900; color:#1E40AF; font-size:1.05rem;">〰️ ${_esc(selectedName)} 示波器波形量測人機介面</div>
-              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
-                <span style="font-weight:800;">波道：</span>
-                ${['CH1', 'CH2', 'CH3', 'CH4'].map(ch => `
-                  <button type="button" class="bb-hmi-btn mono ${scCh === ch ? 'active' : ''}" onclick="bbUpdateField(${idx},'scope_ch','${ch}',true)">${ch}</button>
-                `).join('')}
-                <span style="font-weight:800; margin-left:8px;">項目：</span>
-                ${[['PK2PK', '峰對峰 Vpp'], ['RMS', '均方根 RMS'], ['FREQ', '頻率 Hz'], ['MEAN', '平均值'], ['AMPL', '振幅']].map(([fn, lbl]) => `
-                  <button type="button" class="bb-hmi-btn ${scFn === fn ? 'active' : ''}" onclick="bbUpdateField(${idx},'scope_func','${fn}',true)">${lbl}</button>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-weight:900; color:#1E40AF; font-size:1.05rem;">〰️ ${_esc(selectedName)} 示波器波形量測人機介面（支援多波道/多指標連測）</span>
+                <button type="button" class="bb-hmi-btn" style="background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbScopeQuickCombo(${idx},'vpp_freq')">⚡ CH1 峰對峰 Vpp + 頻率 Hz</button>
+              </div>
+              <label style="font-weight:700;">測項標題 (Title)
+                <input value="${_esc(c.title_name || 'Scope Measure Test')}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+              </label>
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                ${scopeItems.map((sc, si) => `
+                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:#F8FAFC; padding:6px 10px; border-radius:7px; border:1px solid #CBD5E1;">
+                    <select onchange="BB_STATE.stack[${idx}].config.scope_items[${si}].ch=this.value; bbRender();" class="mono" style="padding:4px 6px; border:1px solid #94A3B8; border-radius:5px; font-weight:800;">
+                      ${['CH1','CH2','CH3','CH4'].map(ch => `<option value="${ch}" ${sc.ch === ch ? 'selected' : ''}>${ch}</option>`).join('')}
+                    </select>
+                    <select onchange="BB_STATE.stack[${idx}].config.scope_items[${si}].func=this.value; bbRender();" class="mono" style="padding:4px 6px; border:1px solid #94A3B8; border-radius:5px; font-weight:800;">
+                      ${[['PK2PK','峰對峰 Vpp'],['RMS','均方根 RMS'],['FREQ','頻率 Hz'],['MEAN','平均值'],['AMPL','振幅']].map(([fn, lbl]) => `<option value="${fn}" ${sc.func === fn ? 'selected' : ''}>${lbl}</option>`).join('')}
+                    </select>
+                    <span style="font-weight:700;">DL</span>
+                    <input value="${_esc(sc.dl)}" oninput="BB_STATE.stack[${idx}].config.scope_items[${si}].dl=this.value" class="mono" style="width:65px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    <span style="font-weight:700;">UL</span>
+                    <input value="${_esc(sc.ul)}" oninput="BB_STATE.stack[${idx}].config.scope_items[${si}].ul=this.value" class="mono" style="width:65px; padding:4px; border:1px solid #94A3B8; border-radius:5px;">
+                    ${scopeItems.length > 1 ? `<button type="button" class="bb-hmi-btn" style="padding:3px 8px; color:#DC2626;" onclick="BB_STATE.stack[${idx}].config.scope_items.splice(${si},1); bbRender();">✕</button>` : ''}
+                  </div>
                 `).join('')}
               </div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
-                <label style="font-weight:700;">測項標題 (Title)
-                  <input value="${_esc(c.title_name || `Scope ${scCh} ${scFn}`)}" oninput="bbUpdateField(${idx},'title_name',this.value)" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">下限 DL
-                  <input value="${_esc(c.dl_val || '3.0')}" oninput="bbUpdateField(${idx},'dl_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
-                <label style="font-weight:700;">上限 UL
-                  <input value="${_esc(c.ul_val || '3.6')}" oninput="bbUpdateField(${idx},'ul_val',this.value)" class="mono" style="width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
-                </label>
+              <div>
+                <button type="button" class="bb-hmi-btn" onclick="bbScopeQuickCombo(${idx},'add')">+ 新增波形測項</button>
               </div>
             `;
           } else if (hmiKind === 'eload') {
@@ -7903,6 +8268,7 @@
           }
         }
 
+        const isCurrentRf = _isRfCatalogInstName(selectedName) || (hmiKind === 'rf');
         const isRfGalleryOpen = (!isCollapsed && activeFilter === 'RF' && !q);
         const isAnyGalleryOpen = !isCollapsed;
 
@@ -7911,10 +8277,12 @@
             ${!isRfGalleryOpen ? `
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                  ${isCollapsed ? `
-                    <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="bbOpenInstChooser('USABLE')">◀ 展開儀器大圖卡（DAQ/電源/電錶/聲學/色光）</button>
-                    <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbOpenInstChooser('RF')">📶 切換 RF 大圖挑選牆（6 大類）</button>
+                  ${isCollapsed ? (isCurrentRf ? `
+                    <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#EFF6FF; border-color:#60A5FA; color:#1D4ED8;" onclick="bbOpenInstChooser('RF')">◀ 重選其他 RF 儀器（6 大類）</button>
+                    <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="bbOpenInstChooser('USABLE')">◀ 一般儀器（DAQ/電源/電錶）</button>
                   ` : `
+                    <button type="button" class="bb-hmi-btn" style="padding:5px 12px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="bbOpenInstChooser('USABLE')">◀ 重選其他儀器（回儀器清單）</button>
+                  `) : `
                     <span style="font-weight:900; font-size:0.96rem; color:#991B1B;">🧩 請從下方大圖卡挑選儀器（點卡片即開啟專屬人機，目前已選：<span class="mono">${_esc(selectedName)}</span>）</span>
                     <button type="button" class="bb-hmi-btn" style="padding:3px 10px; background:#FFFFFF; border-color:#FCA5A5; color:#991B1B;" onclick="BB_STATE.instListCollapsed=true; bbRender();">🔼 收合挑選牆回人機（${_esc(selectedName)}）</button>
                   `}
