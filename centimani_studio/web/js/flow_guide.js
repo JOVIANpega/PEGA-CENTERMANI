@@ -369,6 +369,13 @@ async function saveAppSettings(patch, showToast = true) {
   const mySeq = ++_settingsSaveSeq;
   APP_SETTINGS = Object.assign({}, APP_SETTINGS, patch || {});
   try {
+    if (patch && Object.prototype.hasOwnProperty.call(patch, 'intro_font_size')) {
+      const pFs = parseInt(patch.intro_font_size, 10);
+      if ([13, 15, 17, 19, 22].includes(pFs)) {
+        APP_SETTINGS.intro_font_size = pFs;
+        localStorage.setItem('centimani_user_font_override', String(pFs));
+      }
+    }
     localStorage.setItem('centimani_app_settings', JSON.stringify(APP_SETTINGS));
     if (APP_SETTINGS.intro_font_size) {
       localStorage.setItem('centimani_intro_font_size', String(APP_SETTINGS.intro_font_size));
@@ -379,6 +386,7 @@ async function saveAppSettings(patch, showToast = true) {
   try {
     const res = await fetch('/api/save_settings', {
       method: 'POST',
+      keepalive: true,
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({ settings: APP_SETTINGS })
     });

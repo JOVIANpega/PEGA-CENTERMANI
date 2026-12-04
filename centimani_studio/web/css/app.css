@@ -92,22 +92,28 @@
     z-index: 1000;
     background: var(--slate-900);
     color: #FFFFFF;
-    padding: 10px 24px;
+    padding: 8px 18px;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
     border-bottom: 3px solid var(--blue-600);
     flex-shrink: 0;
   }
   .brand-group {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
   }
   .brand-title {
-    font-size:1.2rem;
+    font-size: clamp(16px, 1.12rem, 22px);
     font-weight: 700;
     color: #FFFFFF;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .sub-tag {
     background: #1E3A8A;

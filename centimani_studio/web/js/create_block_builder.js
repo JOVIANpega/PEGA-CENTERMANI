@@ -863,11 +863,11 @@
         .bb-inst-list-row.selected { background:#FFF1F2; border:2px solid #DC2626; border-left-width:5px; box-shadow:0 3px 10px rgba(220,38,38,0.16); }
         .bb-inst-list-row.missing-dll { background:#FFF8F8; border-color:#FCA5A5; }
         .bb-inst-hmi-col { flex:1 1 0%; min-width:0; background:#FFFFFF; border:1.5px solid #FCA5A5; border-radius:10px; padding:14px; box-sizing:border-box; display:flex; flex-direction:column; gap:10px; }
-        .bb-inst-pill { cursor:pointer; padding:4px 9px; border-radius:999px; font-size:0.88rem; font-weight:800; border:1px solid #FCA5A5; background:#FFFFFF; color:#7F1D1D; transition:all 0.12s; white-space:nowrap; }
+        .bb-inst-pill { cursor:pointer; padding:4px 9px; border-radius:999px; font-size:0.94rem; font-weight:800; border:1px solid #FCA5A5; background:#FFFFFF; color:#7F1D1D; transition:all 0.12s; white-space:nowrap; }
         .bb-inst-pill:hover { background:#E0F2FE; border-color:#38BDF8; color:#0369A1; }
         .bb-inst-pill.active { background:#DC2626; border-color:#991B1B; color:#FFFFFF; }
         .bb-hmi-lcd { background:#0F172A; color:#38BDF8; border:2px solid #334155; border-radius:9px; padding:10px 14px; font-family:Consolas, monospace; }
-        .bb-hmi-btn { cursor:pointer; border-radius:8px; padding:7px 12px; font-size:0.92rem; font-weight:800; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#0F172A; transition:all 0.12s ease; }
+        .bb-hmi-btn { cursor:pointer; border-radius:8px; padding:7px 12px; font-size:0.98rem; font-weight:800; border:1.5px solid #CBD5E1; background:#F8FAFC; color:#0F172A; transition:all 0.12s ease; }
         .bb-hmi-btn:hover { background:#E0F2FE; border-color:#38BDF8; }
         .bb-hmi-btn.active { background:#2563EB; border-color:#1D4ED8; color:#FFFFFF; }
         .bb-step-stack { display:flex; flex-direction:column; gap:38px; /* v0.8.112 gap:26px -> v0.8.148 全站放大 STEP 框框垂直間距至 38px */ }
@@ -1611,6 +1611,8 @@
       Object.assign(it.config, { barcode_name: 'ISN', isn_len: '15', isn_pattern: '[0-9]' });
     } else if (presetKey === '12_alnum') {
       Object.assign(it.config, { barcode_name: 'ISN', isn_len: '12', isn_pattern: '[0-9A-Z]' });
+    } else if (presetKey === '3_test') {
+      Object.assign(it.config, { barcode_name: 'ISN', isn_len: '3', isn_pattern: '[0-9A-Z]' });
     } else {
       Object.assign(it.config, { barcode_name: 'ISN', isn_len: '17', isn_pattern: '[0-9A-F]' });
     }
@@ -6680,6 +6682,7 @@
         const is17Hex = (bName === 'ISN' && bLen === '17' && bPat === '[0-9A-F]' && !c.string_scan_enabled);
         const is15Num = (bName === 'ISN' && bLen === '15' && bPat === '[0-9]' && !c.string_scan_enabled);
         const is12Al = (bName === 'ISN' && bLen === '12' && bPat === '[0-9A-Z]' && !c.string_scan_enabled);
+        const is3Tst = (bName === 'ISN' && bLen === '3' && bPat === '[0-9A-Z]' && !c.string_scan_enabled);
         const isQr = (bName === 'QRISN' && !bLen && !bPat);
         return `
           <div class="bb-step-stack">
@@ -6689,12 +6692,17 @@
                 <span>啟用條碼槍掃描 ISN（若本工站無掃碼改由指令讀序號，請取消勾選）</span>
               </label>
             `, { subtitle: '控制 DUTs 工作表 ScanBarcode 規則' })}
-            ${c.enable_scan !== false ? _bbStepBox('STEP 2', '條碼格式規則與即時預覽（產線常用傳統條碼 / QR Code）', `
+            ${c.enable_scan !== false ? _bbStepBox('STEP 2', '條碼格式規則與即時預覽（產線常用 12 / 15 / 17 碼傳統條碼與 QR Code）', `
               <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-                <button type="button" class="bb-hmi-btn ${is17Hex ? 'active' : ''}" onclick="bbSetIsnPreset(${idx},'17_hex')">📋 17 碼 Hex 傳統條碼 (ISN,17,[0-9A-F] · 產線主力)</button>
-                <button type="button" class="bb-hmi-btn ${is15Num ? 'active' : ''}" onclick="bbSetIsnPreset(${idx},'15_num')">📋 15 碼純數字條碼 (ISN,15,[0-9])</button>
-                <button type="button" class="bb-hmi-btn ${is12Al ? 'active' : ''}" onclick="bbSetIsnPreset(${idx},'12_alnum')">📋 12 碼英數條碼 (ISN,12,[0-9A-Z])</button>
+                <button type="button" class="bb-hmi-btn ${is17Hex ? 'active' : ''}" onclick="bbSetIsnPreset(${idx},'17_hex')">📋 17 碼 Hex (ISN,17,[0-9A-F])</button>
+                <button type="button" class="bb-hmi-btn ${is15Num ? 'active' : ''}" onclick="bbSetIsnPreset(${idx},'15_num')">📋 15 碼數字 (ISN,15,[0-9])</button>
+                <button type="button" class="bb-hmi-btn ${is12Al ? 'active' : ''}" onclick="bbSetIsnPreset(${idx},'12_alnum')">📋 12 碼英數 (ISN,12,[0-9A-Z])</button>
+                <button type="button" class="bb-hmi-btn ${is3Tst ? 'active' : ''}" onclick="bbSetIsnPreset(${idx},'3_test')">🧪 3 碼快速驗證 (ISN,3,[0-9A-Z])</button>
                 <button type="button" class="bb-hmi-btn ${isQr ? 'active' : ''}" onclick="bbSetQrIsnPreset(${idx})">📷 {QRISN,,} QR 掃碼 ＋ StringScan 拆解 (11. LOCK)</button>
+              </div>
+              <div style="background:#EFF6FF; border:1px solid #93C5FD; border-radius:7px; padding:8px 11px; margin-bottom:10px; font-size:0.88rem; color:#1E3A8A; line-height:1.5;">
+                <b>🔎 需要另外設定刷槍嗎？</b>
+                一般產線使用的 <b>USB HID 鍵盤模擬刷槍</b>，插上電腦即可使用，<b>不需在腳本另外掛載儀器或設定刷槍</b>，只要在此調好長度與字元規則即可。僅當機台使用 <b>RS-232 串口固定式掃描器</b>（由程式下指令觸發如 <code>FM480</code>）時，才需要到 🧪 儀器掛載 <code>FM480</code>。
               </div>
               <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px;">
                 <label style="font-weight:800; font-size:0.93rem;">條碼欄位名稱 (Name)

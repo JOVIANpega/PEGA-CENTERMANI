@@ -300,8 +300,16 @@ class CentimaniDesktopApp(tk.Tk):
 
         try:
             import json
+            existing_cfg = {}
+            if os.path.exists(config_path):
+                with open(config_path, "r", encoding="utf-8") as f:
+                    existing_cfg = json.load(f) or {}
+            if isinstance(existing_cfg, dict):
+                existing_cfg["last_dir"] = os.path.dirname(os.path.abspath(p))
+            else:
+                existing_cfg = {"last_dir": os.path.dirname(os.path.abspath(p))}
             with open(config_path, "w", encoding="utf-8") as f:
-                json.dump({"last_dir": os.path.dirname(os.path.abspath(p))}, f, ensure_ascii=False, indent=2)
+                json.dump(existing_cfg, f, ensure_ascii=False, indent=2)
         except Exception:
             pass
 

@@ -10,7 +10,16 @@ const INTRO_STATE = {
   targetMode: 'audit',
   instName: 'NI6008',
   editGenIdx: -1,
-  fontSize: parseInt(localStorage.getItem('centimani_intro_font_size') || '15', 10) || 15
+  fontSize: (function () {
+    try {
+      const ov = parseInt(localStorage.getItem('centimani_user_font_override') || '0', 10);
+      if ([13, 15, 17, 19, 22].includes(ov)) return ov;
+      const raw = JSON.parse(localStorage.getItem('centimani_app_settings') || '{}');
+      const sFs = parseInt(raw && raw.intro_font_size, 10);
+      if ([13, 15, 17, 19, 22].includes(sFs)) return sFs;
+    } catch (e) {}
+    return parseInt(localStorage.getItem('centimani_intro_font_size') || '15', 10) || 15;
+  })()
 };
 function resolveBaseInstName(instName) {
   const s = String(instName || '').trim();

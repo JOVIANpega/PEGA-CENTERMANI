@@ -5539,6 +5539,24 @@ def run_all_verifications():
                           and bool(ts_rows_166) and str(ts_rows_166[0].get("Reply") or "") == "1",
                           "v0.8.166 文字/字體雙向連動、17碼/QRISN 預設、PS2005 複數電壓電流、儀器折疊清單預覽與 Peter 範本對齊驗證通過")
 
+                    # [v0.8.167] 字體設定防回彈保護 (desktop_app.py 合併寫入 / centimani_user_font_override / keepalive) + top-header 防斷行 + ISN 3碼測試與刷槍說明
+                    dapp_167 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "desktop_app.py"), "r", encoding="utf-8").read()
+                    css_167 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "css", "app.css"), "r", encoding="utf-8").read()
+                    fg_167 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "flow_guide.js"), "r", encoding="utf-8").read()
+                    ih_167 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "inst_hmi.js"), "r", encoding="utf-8").read()
+                    idx_167 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "index.html"), "r", encoding="utf-8").read()
+                    cb_167 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
+                    check("existing_cfg" in dapp_167
+                          and "centimani_user_font_override" in fg_167
+                          and "centimani_user_font_override" in ih_167
+                          and "centimani_user_font_override" in idx_167
+                          and "keepalive: true" in fg_167
+                          and "white-space: nowrap;" in css_167
+                          and "font-size:0.98rem;" in cb_167
+                          and "3 碼快速驗證" in cb_167
+                          and "USB HID 鍵盤模擬刷槍" in cb_167,
+                          "v0.8.167 字體設定防自動回退預設、22px 頂部列不折行不截斷與 ISN 3/12/15 刷槍說明檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
