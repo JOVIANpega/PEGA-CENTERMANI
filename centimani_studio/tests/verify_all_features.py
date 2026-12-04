@@ -5708,6 +5708,38 @@ Write-Output $ms.LoadMainScript("{res_170_img['excel_path']}", $true)
                             except Exception:
                                 pass
 
+                    # [v0.8.172] DLL 積木重整：常用 Utility 白話排序、冷門 Ver1.65/特殊外掛摺疊、外部 DLL 放 API\ 說明＋實戰範例一鍵帶入＋即時 Excel 預覽
+                    cb_172 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
+                    res_172_dll = post_json("/api/generate_new_standalone", {
+                        "project_name": "V172_DLL_TEST",
+                        "station_name": "FATP",
+                        "dut_count": 1,
+                        "open_folder": False,
+                        "open_excel": False,
+                        "builder_sequence": [
+                            {"kind": "start", "config": {"project": "V172_DLL_TEST", "station": "FATP", "dut_count": 1}},
+                            {"kind": "isn", "config": {"enable_scan": True, "isn_len": 12, "isn_pattern": "[0-9A-Z]"}},
+                            {"kind": "sfis_route", "config": {"sfis_mode": "offline"}},
+                            {"kind": "dll_call", "config": {"dll_mode": "utility", "util_action": "kill_pro", "title": "Clean ADB", "proc_name": "adb.exe"}},
+                            {"kind": "dll_call", "config": {"dll_mode": "custom_dll", "title": "Run Function0712 DLL", "dll_file": "Function0712.dll", "dll_alias": "Function0712", "init_arg": "COM1,115200", "send_cmd": ':Function0712.Check,"*(ISN)"', "reply": "0", "ref": "$dllRet"}},
+                            {"kind": "end", "config": {"confirmed": True}},
+                        ],
+                    })
+                    wb_172 = openpyxl.load_workbook(res_172_dll["excel_path"])
+                    duts_vals_172 = [str(wb_172["DUTs"].cell(r, c).value or "") for r in range(1, wb_172["DUTs"].max_row + 1) for c in range(1, wb_172["DUTs"].max_column + 1)]
+                    st_vals_172 = [str(wb_172["FATP"].cell(r, c).value or "") for r in range(1, wb_172["FATP"].max_row + 1) for c in range(1, wb_172["FATP"].max_column + 1)]
+                    wb_172.close()
+                    check("bbDllApplyExample" in cb_172
+                          and "特殊產線／光學站專用外掛" in cb_172
+                          and "展開更多進階 Ver1.65 指令" in cb_172
+                          and "Centimani 主程式目錄下的" in cb_172
+                          and "item.kind === 'dll_call'" in cb_172
+                          and "else if (it.kind === 'dll_call')" in cb_172
+                          and any('"DLL:Function0712.dll","Function0712","COM1,115200"' in v for v in duts_vals_172)
+                          and any(':Function0712.Check,"*(ISN)"' in v for v in st_vals_172)
+                          and any(':Utility.KillPro,"adb.exe"' in v for v in st_vals_172),
+                          "v0.8.172 DLL積木重整(常用Utility/摺疊冷門與特殊外掛/API目錄教學/一鍵範例/即時預覽)與Excel編譯檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)

@@ -3216,6 +3216,38 @@
       case 'group':
         out.push('此群組內之所有子積木共用單一 Phase；INI 連動依各自子積木預覽顯示');
         break;
+      case 'dll_call': {
+        const dm = String(c.dll_mode || 'utility').toLowerCase();
+        const ua = String(c.util_action || 'gen_dt').toLowerCase();
+        if (dm === 'utility') {
+          if (ua === 'get_com') {
+            const portId = String(c.port_id || '*$(PortID)').trim() || '*$(PortID)';
+            const tgtAl = String(c.target_alias || 'LinuxUART').trim() || 'UART';
+            out.push(`Global.ini [Scripts]: ${portId} (USB PortID)`);
+            if (tgtAl !== 'UART') out.push(`DUTs Sheet: 掛載 "${tgtAl}" 連線列並動態綁定 COM Port`);
+          } else {
+            out.push('Global.ini / DUTs Sheet: 免改動（直接呼叫內建 UtilityLibrary.dll 指令）');
+          }
+        } else if (dm === 'autlabs') {
+          out.push('DUTs Sheet Connection: "DLL:AutLabs.dll","autLabs","*$(AL_Alias),ON,ON"（放於主程式 API\\）');
+          out.push('Global.ini [Scripts]/[Settings]: AULAB=1、PCT=60000、AL_Alias=Tester1');
+        } else if (dm === 'robot') {
+          out.push('DUTs Sheet Connection: "DLL:RobotClient.dll","Robot","*$(RobotIP_1),192.168.127.100,20000,*$(SLOTNO_1),10000,0,0"（放於 API\\）');
+          out.push('Global.ini [Scripts]/[Settings]: RobotIP_1=192.168.127.106、FStatusTimeOut=60000');
+        } else if (dm === 'campega') {
+          if (c.cam_action === 'smcc_cap') {
+            out.push('DUTs Sheet Connection: "DLL:SMRCameraCapture.dll","SMCC","TEST"（放於主程式 API\\）');
+          } else {
+            out.push('DUTs Sheet Connection: "DLL:dllCam.dll","CamPEGA",".\\API\\sample.ini"（放於主程式 API\\）');
+          }
+        } else {
+          const df = String(c.dll_file || 'AutLabs.dll').trim() || 'AutLabs.dll';
+          const da = String(c.dll_alias || 'autLabs').trim() || 'autLabs';
+          const ia = String(c.init_arg || '').trim();
+          out.push(`DUTs Sheet Connection: "DLL:${df}","${da}","${ia}"（請確認檔案放於主程式 API\\）`);
+        }
+        break;
+      }
       default:
         out.push('無須額外修改 INI（跟隨流程動態編譯寫入 Station Sheet）');
     }
@@ -3725,6 +3757,152 @@
       if (c.string_scan_enabled) {
         out.push({ titleBase: '0,GetQRLabel', overridePhase: '0', defRm: 'none', defRt: '', send: `:Utility.StringScan,"*(${bName})","${c.string_scan_fmt || '-%en-%en-%en'}"`, reply: '0', ref: c.string_scan_ref || '$gL1;$gL2;$gL3;', val: '', em: '1', tid: 'B7PL025' });
       }
+    } else if (it.kind === 'dll_call') {
+      const safeV = (v, dflt) => String(v || dflt).trim().replace(/[^A-Za-z0-9_]/g, '') || dflt;
+      const dm = String(c.dll_mode || 'custom_dll').trim().toLowerCase();
+      const ttl = String(c.title || 'DLL / Utility Step').trim() || 'DLL / Utility Step';
+      if (dm === 'utility') {
+        const ua = String(c.util_action || 'gen_dt').trim().toLowerCase();
+        if (ua === 'get_com') {
+          const portId = String(c.port_id || '*$(PortID)').trim() || '*$(PortID)';
+          const comIdx = String(c.com_idx || '1').trim() || '1';
+          const tgtAl = safeV(c.target_alias || 'UART', 'UART');
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:Utility.GetCOM,"${portId}","${comIdx}"`, reply: '0', ref: '$comPort', val: '', em: '2:0', tid: 'NBOT043' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:AddAttribute,"${tgtAl}","COM","*(comPort)"`, reply: '0', ref: '', val: '', em: '0', tid: 'NBOT043' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Parameter,"${tgtAl}"`, reply: '*(comPort)', ref: '', val: '', em: '0', tid: 'NBOT043' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: `:Connect,"${tgtAl}"`, reply: '0', ref: '', val: '', em: '2:1', tid: 'OTFX117' });
+        } else if (ua === 'get_chain_com') {
+          const portId = String(c.port_id || '*$(PortID)').trim() || '*$(PortID)';
+          const comIdx = String(c.com_idx || '1').trim() || '1';
+          const outV = safeV(c.var_name || 'comPort', 'comPort');
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:Utility.GetChainCOM,"${portId}","${comIdx}"`, reply: '0', ref: `$${outV}`, val: '', em: '0', tid: 'NBOT043' });
+        } else if (ua === 'cfile') {
+          const srcP = String(c.src_path || '.\\capture\\shot.bmp').trim();
+          const dstP = String(c.dst_path || '.\\Record\\shot.bmp').trim();
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:Utility.CFile,"${srcP}","${dstP}"`, reply: '0', ref: '', val: '', em: '1', tid: 'IOCD041' });
+        } else if (ua === 'fchksum') {
+          const fdir = String(c.file_dir || '.\\API').trim();
+          const fname = String(c.file_name || 'sample.ini').trim();
+          const expMd5 = String(c.expect_md5 || '*$(sampleMD5)').trim();
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:Utility.fChkSum,"MD5","${fdir}","${fname}"`, reply: '0', ref: '$fMD5', val: `(fMD5,%s,${expMd5},)`, em: '1', tid: 'OTFX076' });
+        } else if (ua === 'show_img') {
+          const imgF = String(c.img_file || 'Loimage.gif').trim();
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:ShowImageMessage,"${imgF}","0"`, reply: '0', ref: '', val: '', em: '1', tid: 'B7PL025' });
+        } else if (ua === 'close_msg') {
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':CloseMessage', reply: '0', ref: '', val: '', em: '0', tid: 'B7PL025' });
+        } else if (ua === 'chk_len') {
+          const srcVar = String(c.src_expr || '*(rawData)').trim() || '*(rawData)';
+          const expLen = String(c.expect_len != null ? c.expect_len : '70').trim();
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:Utility.ChkLEN,"${srcVar}","${expLen}"`, reply: '0', ref: '', val: '', em: '0', tid: 'OTKS001' });
+        } else if (ua === 'sf_enabled') {
+          const outV = safeV(c.var_name || 'gSFIS', 'gSFIS');
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':SfEnabled', reply: '@', ref: outV, val: '', em: '0', tid: 'B7PL025' });
+        } else if (ua === 'cmd') {
+          const exeP = String(c.cmd_exe || '{0}\\SPT_repeater.exe').trim();
+          const exeArgs = String(c.cmd_args || '').trim();
+          const showF = String(c.cmd_show != null ? c.cmd_show : 'ON').trim();
+          const waitMs = String(c.waiting || '10000').trim() || '10000';
+          const extraF = String(c.cmd_extra != null ? c.cmd_extra : '5').trim();
+          const sendU = (showF || extraF)
+            ? `:Utility.CMD,"${exeP}","${exeArgs}","${showF || 'ON'}","${waitMs}","${extraF || '0'}"`
+            : `:Utility.CMD,"${exeP}","${exeArgs}"`;
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: sendU, reply: String(c.reply != null ? c.reply : '0').trim(), ref: String(c.ref || '').trim(), val: '', em: '1', tid: 'OTFX054' });
+        } else if (ua === 'kill_pro') {
+          const procNm = String(c.proc_name || 'adb.exe').trim() || 'adb.exe';
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:Utility.KillPro,"${procNm}"`, reply: '0', ref: '', val: '', em: '0', tid: 'B7PL025' });
+        } else if (ua === 'chk_dt') {
+          const projC = String(c.chk_proj || 'Olympus').trim() || 'Olympus';
+          const keyC = String(c.chk_key || 'M8_Path').trim() || 'M8_Path';
+          const dlD = String(c.dl != null ? c.dl : '0').trim() || '0';
+          const ulD = String(c.ul != null ? c.ul : '2').trim() || '2';
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:Utility.ChkDT,"${projC}","${keyC}"`, reply: '0', ref: 'DiffDay; Date;', val: `(DiffDay,%f,${dlD},${ulD});`, em: '1', tid: 'B7PL025' });
+        } else if (ua === 'ex_file') {
+          const fP = String(c.src_path || '.\\System\\fw.hex').trim() || '.\\System\\fw.hex';
+          const outV = safeV(c.var_name || 'rMSG', 'rMSG');
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:Utility.ExFile,"${fP}"`, reply: '0', ref: outV, val: '', em: '1', tid: 'IPPR005' });
+        } else if (ua === 'get_yr') {
+          const outV = safeV(c.var_name || 'currYR', 'currYR');
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':GetYR', reply: '@', ref: `$${outV}`, val: '', em: '0', tid: 'B7PL025' });
+        } else if (ua === 'imei_chk') {
+          const mImei = String(c.imei_mode || 'veyIMEI').trim() || 'veyIMEI';
+          const srcE = String(c.src_expr || '*(gIMEI)').trim() || '*(gIMEI)';
+          const outV = safeV(c.var_name || 'gImeiOut', 'gImeiOut');
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:Utility.IMEIAPI,"${mImei}","${srcE}"`, reply: '0', ref: mImei === 'gIMEI' ? `$${outV}` : '', val: '', em: '1', tid: 'OTFX054' });
+        } else if (ua === 'crc16') {
+          const chkT = String(c.chk_type || 'CRC16MBHL').trim() || 'CRC16MBHL';
+          const srcE = String(c.src_expr || '*(rawData)').trim() || '*(rawData)';
+          const outV = safeV(c.var_name || 'gCRC', 'gCRC');
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:Utility.sChkSum,"${chkT}","${srcE}"`, reply: '0', ref: `$${outV}`, val: '', em: '0', tid: 'B7PL025' });
+        } else if (ua === 'two_float') {
+          const srcE = String(c.src_expr || '*(rawVal)').trim() || '*(rawVal)';
+          const decN = String(c.decimals || '2').trim() || '2';
+          const divN = String(c.divisor || '1').trim() || '1';
+          const outV = safeV(c.var_name || 'gFloat', 'gFloat');
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:Utility.2Float,"${srcE}","${decN}","${divN}"`, reply: '0', ref: `$${outV}`, val: '', em: '0', tid: 'B7PL025' });
+        } else if (ua === 'get_devid') {
+          const portC = String(c.port_id || '[1-1-4]').trim() || '[1-1-4]';
+          const kwC = String(c.child_kw || 'USB').trim() || 'USB';
+          const outV = safeV(c.var_name || 'gDevID', 'gDevID');
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:Utility.GetDevID,"${portC}","${kwC}"`, reply: '0', ref: `$${outV}`, val: '', em: '0', tid: 'B7PL025' });
+        } else {
+          const dtFmt = String(c.dt_fmt || 'yyyyMMddhhmmss').trim() || 'yyyyMMddhhmmss';
+          const outV = safeV(c.var_name || 'sDATE1', 'sDATE1');
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:Utility.GenDT,"${dtFmt}"`, reply: '0', ref: `$${outV}`, val: '', em: '0', tid: 'NBOT001' });
+        }
+      } else if (dm === 'autlabs') {
+        const alAct = String(c.al_action || 'active').trim().toLowerCase();
+        if (alAct === 'init') {
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':SfEnabled', reply: '@', ref: 'gSFIS', val: '', em: '0', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':GetYR', reply: '@', ref: 'currYR', val: '', em: '0', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':autLabs.Load,"*(gSFIS)","*(currYR)","0.9"', reply: '0', ref: 'sRet', val: '', em: '*$(AULAB)', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':autLabs.UnitIn,"*(ISN)","1","*$(PCT)"', reply: '0', ref: '', val: '', em: '*$(AULAB)', tid: 'B7PL025' });
+        } else if (alAct === 'upload') {
+          const upTag = String(c.upload_tag || 'Station Image').trim() || 'Station Image';
+          const upPath = String(c.src_path || '.\\Record\\*(ISN).bmp').trim() || '.\\Record\\*(ISN).bmp';
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:autLabs.Upload,"*(ISN)","1","${upTag}","${upPath}"`, reply: '0', ref: '', val: '', em: '*$(AULAB)', tid: 'B7PL025' });
+        } else if (alAct === 'teardown') {
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':autLabs.Metric2,"*(ISN)","1","*(#cfName#)","*$(stringUpload)"', reply: '0', ref: '', val: '', em: '*$(AULAB)', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':autLabs.Idle', reply: '0', ref: '', val: '', em: '*$(AULAB)', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':autLabs.Log,"*(ISN)","1","","info","PASS"', reply: '0', ref: '', val: '', em: '*$(AULAB)', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':autLabs.UnitOut,"*(ISN)","1","PASS"', reply: '0', ref: '', val: '', em: '*$(AULAB)', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '0', defRt: '', send: ':autLabs.UnLoad,"*(#sfResult#)"', reply: '0', ref: '', val: '', em: '*$(AULAB)', tid: 'B7PL025' });
+        } else {
+          const alLbl = String(c.al_label || ttl || 'Step').trim();
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:autLabs.Active,"*(ISN)","1","${alLbl}"`, reply: '0', ref: '', val: '', em: '*$(AULAB)', tid: 'B7PL025' });
+        }
+      } else if (dm === 'robot') {
+        const rbAct = String(c.rb_action || 'init_query').trim().toLowerCase();
+        if (rbAct === 'unload_pass' || rbAct === 'unload_fail') {
+          const isP = (rbAct === 'unload_pass');
+          out.push({ titleBase: ttl, defRm: '1', defRt: '', send: isP ? ':Robot.TestPass' : ':Robot.TestFail', reply: '0', ref: '', val: '', em: '3', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '1', defRt: '', send: ':Robot.FOpenQuery,"*$(FStatusTimeOut)"', reply: '0', ref: 'return', val: '', em: '3', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '1', defRt: '', send: ':Robot.FOpenOK,"1"', reply: '0', ref: 'return', val: '', em: '0', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '1', defRt: '', send: ':Robot.FStatusQuery,"*$(FStatusTimeOut)"', reply: '0', ref: 'return', val: '', em: '0', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '1', defRt: '', send: ':Robot.FStatus,"1"', reply: '0', ref: 'return', val: '', em: '0', tid: 'B7PL025' });
+          out.push({ titleBase: '', hideTitle: true, defRm: '1', defRt: '', send: ':Robot.Disconnect,"10000"', reply: '0', ref: 'return', val: '', em: '3', tid: 'B7PL025' });
+        } else {
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':Robot.FStatusQuery,"*$(FStatusTimeOut)"', reply: '0', ref: '$FStatusreturn', val: '', em: '0', tid: 'B7PL025' });
+        }
+      } else if (dm === 'campega') {
+        const camAct = String(c.cam_action || 'SFR').trim();
+        if (camAct === 'smcc_cap') {
+          const capFmt = String(c.cam_fmt || 'h264').trim() || 'h264';
+          const capName = String(c.src_path || '*(ISN)_H264-*(sDATE1)').trim();
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:SMCC.SMRCAMCAP,"iCatch V37","${capName}","${capFmt}"`, reply: '@', ref: '$h264Result', val: '', em: '1', tid: 'IPIO01C' });
+        } else if (camAct === 'VERSION') {
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: ':CamPEGA.VERSION,"","null"', reply: '0', ref: 'DLLVersion1', val: '(DLLVersion1,%s,*$(DLLVersion),)', em: '1', tid: 'B7PL025' });
+        } else {
+          const imgArg = String(c.src_path || '*(ISN),1,1,.\\Record\\*(ISN).bmp').trim();
+          out.push({ titleBase: ttl, defRm: '0', defRt: '', send: `:CamPEGA.${camAct},"${imgArg}"`, reply: '0', ref: 'items', val: camAct !== 'Detect' ? '(items,%SELF,,)' : '', em: '1', tid: 'IPIO01C' });
+        }
+      } else {
+        const dllAlias = safeV(c.dll_alias || 'autLabs', 'autLabs');
+        const sendCmd = String(c.send_cmd || `:${dllAlias}.Active,"*(ISN)","1","Step"`).trim();
+        const replyS = String(c.reply != null ? c.reply : '0').trim();
+        const refS = String(c.ref || '').trim();
+        const valS = String(c.validation || '').trim();
+        out.push({ titleBase: ttl, defRm: '0', defRt: '', send: sendCmd, reply: replyS, ref: refS, val: valS, em: String(c.exec_mode || '1'), tid: String(c.test_id || (valS.includes('%SELF') ? 'IPIO01C' : 'B7PL025')) });
+      }
     } else if (it.kind === 'teardown') {
       const flat = (typeof BB_STATE !== 'undefined' && Array.isArray(BB_STATE.stack)) ? _flattenNavList(BB_STATE.stack).map(e => e.item) : [];
       const hasPwr = !!c.include_powerswitch_off || flat.some(b => {
@@ -3780,7 +3958,7 @@
     if (!entry || !entry.item) return '';
     const item = entry.item;
     const parentGrp = entry.parentGroup;
-    const showPreview = (item.kind === 'isn' || item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || item.kind === 'var_check' || item.kind === 'inst' || item.kind === 'teardown' || (item.kind === 'fixture' && item.config && item.config.fixture_type !== 'none') || !!parentGrp);
+    const showPreview = (item.kind === 'isn' || item.kind === 'sfis_rw' || item.kind === 'sfis_upload' || item.kind === 'var_check' || item.kind === 'inst' || item.kind === 'dll_call' || item.kind === 'teardown' || (item.kind === 'fixture' && item.config && item.config.fixture_type !== 'none') || !!parentGrp);
     if (!showPreview) return '';
 
     const rows = [];
@@ -3825,7 +4003,29 @@
     const firstSend = (rows[0] && rows[0].send) ? String(rows[0].send) : '';
     const titleHtml = `<span style="font-size:0.94rem; font-weight:900; color:#1E3A8A;">📄 即時 Excel 腳本列預覽（共 ${rows.length} 列${parentGrp ? ' · 藍底為目前編輯子步驟' : ''}）</span>`;
     const summaryHtml = firstSend ? `${_esc(firstSend)}${rows.length > 1 ? ` … 共 ${rows.length} 列（點右側 >> 展開）` : ''}` : `共 ${rows.length} 列`;
+    let dllConnNoteHtml = '';
+    if (item.kind === 'dll_call') {
+      const dc = item.config || {};
+      const dm = String(dc.dll_mode || 'utility').toLowerCase();
+      let connStr = '';
+      if (dm === 'custom_dll') {
+        const df = String(dc.dll_file || 'AutLabs.dll').trim() || 'AutLabs.dll';
+        const da = String(dc.dll_alias || 'autLabs').trim() || 'autLabs';
+        const ia = String(dc.init_arg || '').trim();
+        connStr = `"DLL:${df}","${da}","${ia}"`;
+      } else if (dm === 'autlabs') {
+        connStr = '"DLL:AutLabs.dll","autLabs","*$(AL_Alias),ON,ON"';
+      } else if (dm === 'robot') {
+        connStr = '"DLL:RobotClient.dll","Robot","*$(RobotIP_1),192.168.127.100,20000,*$(SLOTNO_1),10000,0,0"';
+      } else if (dm === 'campega') {
+        connStr = dc.cam_action === 'smcc_cap' ? '"DLL:SMRCameraCapture.dll","SMCC","TEST"' : '"DLL:dllCam.dll","CamPEGA",".\\API\\sample.ini"';
+      }
+      if (connStr) {
+        dllConnNoteHtml = `<div class="mono" style="margin-bottom:8px; padding:6px 10px; border-radius:6px; background:#EFF6FF; border:1px solid #BFDBFE; color:#1E3A8A; font-size:0.85rem; font-weight:700;">📌 [DUTs 工作表] Connection 寫入列：<code>${_esc(connStr)}</code></div>`;
+      }
+    }
     const tableHtml = `
+      ${dllConnNoteHtml}
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
         <span style="font-size:0.84rem; color:#475569; font-weight:700;">Station Sheet / DUTs 寫入格式（輸入文字與參數即時連動）</span>
         ${isMany ? `
@@ -3870,6 +4070,52 @@
       style: 'margin-top:12px;'
     });
   }
+
+  window.bbDllApplyExample = function (idx, presetKey) {
+    const it = window.bbGetBlockByNavIdx(idx);
+    if (!it) return;
+    it.config = it.config || {};
+    if (presetKey === 'func_0712') {
+      Object.assign(it.config, {
+        dll_mode: 'custom_dll',
+        title: 'Run Function0712 DLL',
+        dll_file: 'Function0712.dll',
+        dll_alias: 'Function0712',
+        init_arg: 'COM1,115200',
+        send_cmd: ':Function0712.Check,"*(ISN)"',
+        reply: '0',
+        ref: '$dllRet',
+        validation: ''
+      });
+    } else if (presetKey === 'autlabs_active') {
+      Object.assign(it.config, {
+        dll_mode: 'custom_dll',
+        title: 'AutLabs Step Status',
+        dll_file: 'AutLabs.dll',
+        dll_alias: 'autLabs',
+        init_arg: '*$(AL_Alias),ON,ON',
+        send_cmd: ':autLabs.Active,"*(ISN)","1","Step"',
+        reply: '0',
+        ref: '',
+        validation: ''
+      });
+    } else if (presetKey === 'custom_csharp') {
+      Object.assign(it.config, {
+        dll_mode: 'custom_dll',
+        title: 'Custom HQA DLL',
+        dll_file: '.\\HQA1\\HQADLL-1.dll',
+        dll_alias: 'HQA1',
+        init_arg: '1',
+        send_cmd: ':HQA1.RunTest,"*(ISN)"',
+        reply: '0',
+        ref: '$hqaOut',
+        validation: '(hqaOut,%s,PASS,)'
+      });
+    }
+    it.configured = true;
+    BB_STATE.livePreviewOpen = true;
+    bbRender();
+  };
 
   window.bbSelectVarCheckPreset = function (idx, pid) {
     const it = window.bbGetBlockByNavIdx(idx);
@@ -9649,50 +9895,81 @@
         const alAct = c.al_action || 'init';
         const rbAct = c.rb_action || 'init_query';
         const camAct = c.cam_action || 'SFR';
+        const isSpecialMode = (dmode === 'autlabs' || dmode === 'robot' || dmode === 'campega');
+        const isRareUtil = ['get_yr', 'imei_chk', 'crc16', 'two_float', 'get_devid'].includes(uact);
+        const isLegacyImgUtil = (uact === 'show_img' || uact === 'close_msg');
+        const step2Title = dmode === 'utility'
+          ? '挑選 Utility 動作與參數（依實際產線高頻排序）'
+          : (dmode === 'autlabs'
+            ? 'AutLabs 生命週期動作 (*$(AULAB))'
+            : (dmode === 'robot'
+              ? 'RobotClient 機械手臂握手動作'
+              : (dmode === 'campega'
+                ? 'CamPEGA / SMCC 光學視覺與擷取'
+                : '設定外部 DLL 檔案路徑與呼叫參數（寫入 DUTs 與 Station）')));
         return `
           <div class="bb-step-stack">
-            ${_bbStepBox('STEP 1', '選擇呼叫模式（Utility 工具 / 產線預設 DLL 套件 / 自訂 DLL）', `
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <label class="bb-opt-pill ${dmode === 'utility' ? 'active' : ''}">
-                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'utility' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','utility',true)"> 🧰 內建 Utility 工具
+            ${_bbStepBox('STEP 1', '選擇工具類型（一般測站主要使用「內建工具」或「手動掛載外部 DLL」）', `
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <label class="bb-opt-pill ${dmode === 'utility' ? 'active' : ''}" data-pop-tip="直接呼叫 Centimani 內建 UtilityLibrary.dll（執行外部 .exe/.bat、抓 USB COM 口、產生時間戳、檢查檔案、MD5、關殘留程式），不需額外放 DLL">
+                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'utility' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','utility',true)"> 🧰 內建常用工具 (Utility)
                 </label>
-                <label class="bb-opt-pill ${dmode === 'autlabs' ? 'active' : ''}">
-                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'autlabs' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','autlabs',true)"> 🏭 AutLabs 產線整合 (AutLabs.dll)
-                </label>
-                <label class="bb-opt-pill ${dmode === 'robot' ? 'active' : ''}">
-                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'robot' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','robot',true)"> 🦾 Robot 機械手臂 (RobotClient.dll)
-                </label>
-                <label class="bb-opt-pill ${dmode === 'campega' ? 'active' : ''}">
-                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'campega' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','campega',true)"> 📷 光學影像 (CamPEGA / SMCC)
-                </label>
-                <label class="bb-opt-pill ${dmode === 'custom_dll' ? 'active' : ''}">
-                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'custom_dll' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','custom_dll',true)"> 🔌 手動掛載外部 DLL
+                <label class="bb-opt-pill ${dmode === 'custom_dll' ? 'active' : ''}" data-pop-tip="手動掛載自製或廠商提供的 .dll（須將檔案放入主程式 API\\\\ 資料夾），設定後可於下方即時預覽寫入格式">
+                  <input type="radio" name="bbDllM_${idx}" ${dmode === 'custom_dll' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','custom_dll',true)"> 🔌 手動掛載外部 DLL (API\\*.dll)
                 </label>
               </div>
+              <details ${isSpecialMode ? 'open' : ''} style="margin-top:10px; border:1px dashed #CBD5E1; border-radius:8px; padding:8px 12px; background:#F8FAFC;">
+                <summary style="cursor:pointer; font-size:0.9rem; font-weight:800; color:#475569;">🏭 特殊產線／光學站專用外掛（AutLabs ／ Robot 機械手臂 ／ CamPEGA 光學影像）</summary>
+                <div style="font-size:0.86rem; color:#64748B; margin:6px 0 8px;">一般人工單站測試無須使用。若僅需在結束時執行 AutLabs 上傳或機械手退料，建議直接使用「🧹 清理 (Phase 97/98/99)」積木勾選即可。</div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <label class="bb-opt-pill ${dmode === 'autlabs' ? 'active' : ''}">
+                    <input type="radio" name="bbDllM_${idx}" ${dmode === 'autlabs' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','autlabs',true)"> 🏭 AutLabs 產線整合 (AutLabs.dll)
+                  </label>
+                  <label class="bb-opt-pill ${dmode === 'robot' ? 'active' : ''}">
+                    <input type="radio" name="bbDllM_${idx}" ${dmode === 'robot' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','robot',true)"> 🦾 Robot 機械手臂 (RobotClient.dll)
+                  </label>
+                  <label class="bb-opt-pill ${dmode === 'campega' ? 'active' : ''}">
+                    <input type="radio" name="bbDllM_${idx}" ${dmode === 'campega' ? 'checked' : ''} onchange="bbUpdateField(${idx},'dll_mode','campega',true)"> 📷 光學影像 (CamPEGA / SMCC)
+                  </label>
+                </div>
+              </details>
             `)}
-            ${_bbStepBox('STEP 2', dmode === 'utility' ? '挑選 Utility 指令動作與參數' : (dmode === 'autlabs' ? 'AutLabs 生命週期動作 (*$(AULAB))' : (dmode === 'robot' ? 'RobotClient 握手流程動作' : (dmode === 'campega' ? 'CamPEGA / SMCC 光學視覺與擷取' : '設定外部 DLL 檔名與呼叫參數'))), dmode === 'utility' ? `
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${_bbStepBox('STEP 2', step2Title, dmode === 'utility' ? `
+              <div style="display:flex; gap:7px; flex-wrap:wrap;">
                 ${[
-                  ['gen_dt', '🕒 GenDT 時間戳', '產生日期時間字串（:Utility.GenDT）存入變數供寫入裝置或 Log'],
-                  ['cmd', '⚡ Utility.CMD 執行檔', '以 Centimani 內建 :Utility.CMD 直接執行 .exe/.bat 工具，免建 DUTs 連線'],
-                  ['chk_dt', '📅 ChkDT 校驗天數', '檢查 PathLoss 或校正板上次校驗距今天數 (:Utility.ChkDT)'],
-                  ['ex_file', '📂 ExFile 查檔案存在', '確認目標韌體/設定檔是否存在 (:Utility.ExFile)'],
-                  ['get_com', '🔌 GetCOM+AddAttr 抓埠', '自動依 USB PortID/VID/PID 搜尋 COM Port 並綁定到指定 UART 別名'],
-                  ['cfile', '📁 CFile 複製檔案', '複製測試紀錄或韌體檔案到指定資料夾（:Utility.CFile）'],
-                  ['fchksum', '🔐 fChkSum MD5檢查', '驗證本機檔案 MD5 雜湊值是否符合預期（:Utility.fChkSum）'],
-                  ['show_img', '🖼️ ShowImageMessage 圖片', '彈出圖片視窗引導作業員目視或擺放待測物'],
-                  ['close_msg', '✖️ CloseMessage 關彈窗', '關閉先前開啟的提示圖片或訊息視窗（:CloseMessage）'],
-                  ['chk_len', '📏 ChkLEN 檢長度', '檢查變數字串字元數是否等於指定長度（:Utility.ChkLEN）'],
-                  ['get_yr', '📅 GetYR 年份', '取得系統西元年（2 碼或 4 碼）存入變數'],
-                  ['imei_chk', '🆔 IMEIAPI (v1.65)', '產生 15 碼 IMEI Check digit (gIMEI) 或驗證 15 碼正確性 (veyIMEI)'],
-                  ['crc16', '🔐 sChkSum CRC16', '計算字串 Modbus CRC16 / MD5 / SHA256 校驗碼 (:Utility.sChkSum)'],
-                  ['two_float', '🔢 2Float 轉小數', '將原始整數或除以除數並格式化為固定小數位數 (:Utility.2Float)'],
-                  ['get_devid', '🔍 GetDevID 取裝置ID', '透過 USB Port Chain 與關鍵字取得 Parent Device ID (:Utility.GetDevID)']
+                  ['cmd', '⚡ 執行外部程式 (.exe / .bat)', '以 :Utility.CMD 呼叫外掛 .exe 或 .bat 腳本（實戰最常用），免建 DUTs 連線'],
+                  ['get_com', '🔌 依 USB 孔自動抓 COM 口', '依 USB PortID 自動取得動態 COM Port 並以 :AddAttribute + :Connect 綁定至 UART 別名'],
+                  ['gen_dt', '🕒 產生時間戳 (GenDT)', '取得目前系統時間字串 (:Utility.GenDT) 存入變數供寫入裝置或命名'],
+                  ['ex_file', '📂 檢查檔案存在 (ExFile)', '確認目標韌體、設定檔或測試結果檔是否存在 (:Utility.ExFile)'],
+                  ['cfile', '📁 複製檔案 (CFile)', '複製測試紀錄或圖片檔案至指定路徑 (:Utility.CFile)'],
+                  ['kill_pro', '🔪 結束殘留背景程式 (KillPro)', '強制結束執行完畢後可能卡在背景的工具（如 adb.exe / iperf.exe）'],
+                  ['chk_len', '📏 檢查字串長度 (ChkLEN)', '檢查變數或回傳字串的字元長度是否符合預期 (:Utility.ChkLEN)'],
+                  ['fchksum', '🔐 MD5 檔案檢查 (fChkSum)', '比對本機檔案 MD5 雜湊值是否符合預期變數 (:Utility.fChkSum)'],
+                  ['chk_dt', '📅 校驗天數檢查 (ChkDT)', '檢查 PathLoss 或校正資料上次更新距今天數 (:Utility.ChkDT)']
                 ].map(([ak, al, atip]) => `
                   <button type="button" class="bb-opt-pill ${uact === ak ? 'active' : ''}" data-pop-tip="${_esc(atip)}" style="padding:5px 11px;" onclick="bbUpdateField(${idx},'util_action','${ak}',true)">${al}</button>
                 `).join('')}
               </div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:9px; padding-top:4px;">
+              ${isLegacyImgUtil ? `
+                <div style="margin-top:8px; padding:7px 10px; border-radius:6px; background:#FEF3C7; border:1px solid #FCD34D; font-size:0.86rem; color:#92400E;">
+                  💡 提醒：「圖片彈窗 / 關閉彈窗」已統一整合至 <b>💬 提示</b> 積木（圖文更好管理）；此舊腳本仍可正常編輯與匯出，不受影響。
+                </div>
+              ` : ''}
+              <details ${isRareUtil ? 'open' : ''} style="margin-top:8px; border:1px dashed #CBD5E1; border-radius:8px; padding:7px 10px; background:#FFFFFF;">
+                <summary style="cursor:pointer; font-size:0.88rem; font-weight:800; color:#64748B;">🔧 展開更多進階 Ver1.65 指令（少用：年份 ／ IMEI ／ CRC16 ／ 浮點轉換 ／ 取裝置 ID）</summary>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:7px;">
+                  ${[
+                    ['get_yr', '📅 GetYR 年份', '取得系統西元年存入變數 (:GetYR)'],
+                    ['imei_chk', '🆔 IMEIAPI (v1.65)', '產生 15 碼 IMEI Check digit 或驗證 IMEI 正確性 (:Utility.IMEIAPI)'],
+                    ['crc16', '🔐 sChkSum CRC16', '計算字串 Modbus CRC16 / MD5 / SHA256 校驗碼 (:Utility.sChkSum)'],
+                    ['two_float', '🔢 2Float 轉小數', '將數值除以除數並格式化為指定小數位數 (:Utility.2Float)'],
+                    ['get_devid', '🔍 GetDevID 取裝置 ID', '透過 USB Port Chain 與關鍵字取得 Parent Device ID (:Utility.GetDevID)']
+                  ].map(([ak, al, atip]) => `
+                    <button type="button" class="bb-opt-pill ${uact === ak ? 'active' : ''}" data-pop-tip="${_esc(atip)}" style="padding:4px 10px;" onclick="bbUpdateField(${idx},'util_action','${ak}',true)">${al}</button>
+                  `).join('')}
+                </div>
+              </details>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:9px; padding-top:8px;">
                 <label style="font-size:0.93rem; font-weight:800;">階段標題 (Title)
                   <input value="${_esc(c.title || 'Utility Step')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
@@ -9704,25 +9981,29 @@
                   <label style="font-size:0.93rem; font-weight:800;">檢查檔案路徑 <input value="${_esc(c.src_path || '.\\\\System\\\\fw.hex')}" oninput="bbUpdateField(${idx},'src_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                   <label style="font-size:0.93rem; font-weight:800;">結果變數 <input value="${_esc(c.var_name || 'rMSG')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'get_com' ? `
-                  <label style="font-size:0.93rem; font-weight:800;">PortID / Token <input value="${_esc(c.port_id || '*$(PortID)')}" oninput="bbUpdateField(${idx},'port_id',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:800;">目標 UART 別名 <input value="${_esc(c.target_alias || 'LinuxUART')}" oninput="bbUpdateField(${idx},'target_alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">USB PortID / Token <input value="${_esc(c.port_id || '*$(PortID)')}" oninput="bbUpdateField(${idx},'port_id',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">綁定 UART 別名 <input value="${_esc(c.target_alias || 'LinuxUART')}" oninput="bbUpdateField(${idx},'target_alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'cfile' ? `
-                  <label style="font-size:0.93rem; font-weight:800;">來源路徑 <input value="${_esc(c.src_path || '.\\\\capture\\\\shot.bmp')}" oninput="bbUpdateField(${idx},'src_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:800;">目的路徑 <input value="${_esc(c.dst_path || '.\\\\Record\\\\shot.bmp')}" oninput="bbUpdateField(${idx},'dst_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">來源檔案路徑 <input value="${_esc(c.src_path || '.\\\\capture\\\\shot.bmp')}" oninput="bbUpdateField(${idx},'src_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">目的儲存路徑 <input value="${_esc(c.dst_path || '.\\\\Record\\\\shot.bmp')}" oninput="bbUpdateField(${idx},'dst_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'fchksum' ? `
-                  <label style="font-size:0.93rem; font-weight:800;">資料夾 <input value="${_esc(c.file_dir || '.\\\\API')}" oninput="bbUpdateField(${idx},'file_dir',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:800;">檔名 <input value="${_esc(c.file_name || 'sample.ini')}" oninput="bbUpdateField(${idx},'file_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:800;">預期 MD5 <input value="${_esc(c.expect_md5 || '*$(sampleMD5)')}" oninput="bbUpdateField(${idx},'expect_md5',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">所在資料夾 <input value="${_esc(c.file_dir || '.\\\\API')}" oninput="bbUpdateField(${idx},'file_dir',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">目標檔名 <input value="${_esc(c.file_name || 'sample.ini')}" oninput="bbUpdateField(${idx},'file_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">預期 MD5 值 <input value="${_esc(c.expect_md5 || '*$(sampleMD5)')}" oninput="bbUpdateField(${idx},'expect_md5',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'show_img' ? `
                   <label style="font-size:0.93rem; font-weight:800;">圖片檔名 <input value="${_esc(c.img_file || 'Loimage.gif')}" oninput="bbUpdateField(${idx},'img_file',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'chk_len' ? `
-                  <label style="font-size:0.93rem; font-weight:800;">來源變數 <input value="${_esc(c.src_expr || '*(rawData)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">檢查變數 <input value="${_esc(c.src_expr || '*(rawData)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                   <label style="font-size:0.93rem; font-weight:800;">預期字元長度 <input value="${_esc(c.expect_len ?? '70')}" oninput="bbUpdateField(${idx},'expect_len',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'cmd' ? `
-                  <label style="font-size:0.93rem; font-weight:800;">執行檔路徑 <input value="${_esc(c.cmd_exe || '{0}\\\\SPT_repeater.exe')}" oninput="bbUpdateField(${idx},'cmd_exe',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
-                  <label style="font-size:0.93rem; font-weight:800;">傳入參數 <input value="${_esc(c.cmd_args ?? '')}" oninput="bbUpdateField(${idx},'cmd_args',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">執行檔路徑 (.exe / .bat) <input value="${_esc(c.cmd_exe || '{0}\\\\SPT_repeater.exe')}" oninput="bbUpdateField(${idx},'cmd_exe',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                  <label style="font-size:0.93rem; font-weight:800;">傳入命令參數 <input value="${_esc(c.cmd_args ?? '')}" placeholder="可留空或填參數" oninput="bbUpdateField(${idx},'cmd_args',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                ` : uact === 'kill_pro' ? `
+                  <label style="font-size:0.93rem; font-weight:800;">欲結束程式名稱 (Process) <input value="${_esc(c.proc_name || 'adb.exe')}" placeholder="例 adb.exe" oninput="bbUpdateField(${idx},'proc_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'close_msg' ? `
                   <div style="font-size:0.93rem; color:#475569; align-self:center;">呼叫 <code>:CloseMessage</code> 關閉先前的圖片提示視窗</div>
+                ` : uact === 'get_yr' ? `
+                  <label style="font-size:0.93rem; font-weight:800;">存進變數 ($) <input value="${_esc(c.var_name || 'currYR')}" oninput="bbUpdateField(${idx},'var_name',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                 ` : uact === 'imei_chk' ? `
                   <label style="font-size:0.93rem; font-weight:800;">模式 (gIMEI / veyIMEI) <input value="${_esc(c.imei_mode || 'veyIMEI')}" oninput="bbUpdateField(${idx},'imei_mode',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
                   <label style="font-size:0.93rem; font-weight:800;">IMEI 來源變數 <input value="${_esc(c.src_expr || '*(gIMEI)')}" oninput="bbUpdateField(${idx},'src_expr',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
@@ -9770,7 +10051,7 @@
                   <label style="font-size:0.93rem; font-weight:800;">圖檔路徑
                     <input value="${_esc(c.src_path || '.\\\\Record\\\\*(ISN).bmp')}" oninput="bbUpdateField(${idx},'src_path',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                   </label>
-                ` : `<div style="font-size:0.9rem; color:#475569; align-self:center;">自動掛載 <code>AutLabs.dll</code> 與全域開關 <code>*$(AULAB)</code>。</div>`}
+                ` : `<div style="font-size:0.9rem; color:#475569; align-self:center;">自動掛載 <code>API\\AutLabs.dll</code> 與全域開關 <code>*$(AULAB)</code>。</div>`}
               </div>
             ` : dmode === 'robot' ? `
               <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
@@ -9786,7 +10067,7 @@
                 <label style="font-size:0.93rem; font-weight:800;">階段標題 (Title)
                   <input value="${_esc(c.title || 'Robot Handshake')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
                 </label>
-                <div style="font-size:0.9rem; color:#475569; align-self:center;">自動掛載 <code>DLL:RobotClient.dll</code> 與 <code>RobotIP_1</code> / <code>FStatusTimeOut</code>。</div>
+                <div style="font-size:0.9rem; color:#475569; align-self:center;">自動掛載 <code>API\\RobotClient.dll</code> 與 <code>RobotIP_1</code> / <code>FStatusTimeOut</code>。</div>
               </div>
             ` : dmode === 'campega' ? `
               <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
@@ -9812,13 +10093,29 @@
                 ` : ''}
               </div>
             ` : `
-              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:9px;">
-                <label style="font-size:0.93rem; font-weight:800;">DLL 檔名 (例 dllCam.dll) <input value="${_esc(c.dll_file || 'AutLabs.dll')}" oninput="bbUpdateField(${idx},'dll_file',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
-                <label style="font-size:0.93rem; font-weight:800;">連線別名 (Alias) <input value="${_esc(c.dll_alias || 'autLabs')}" oninput="bbUpdateField(${idx},'dll_alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
-                <label style="font-size:0.93rem; font-weight:800;">DUTs 初始參數 <input value="${_esc(c.init_arg || '')}" oninput="bbUpdateField(${idx},'init_arg',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
-                <label style="font-size:0.93rem; font-weight:800;">呼叫指令 (Send) <input value="${_esc(c.send_cmd || '')}" oninput="bbUpdateField(${idx},'send_cmd',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
-                <label style="font-size:0.93rem; font-weight:800;">Ref 擷取變數 <input value="${_esc(c.ref || '')}" placeholder="例 items 或 $ret" oninput="bbUpdateField(${idx},'ref',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
-                <label style="font-size:0.93rem; font-weight:800;">Validation (支援 %SELF) <input value="${_esc(c.validation || '')}" placeholder="例 (items,%SELF,,)" oninput="bbUpdateField(${idx},'validation',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+              <div style="background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:8px; padding:10px 12px; margin-bottom:10px; font-size:0.9rem; color:#1E3A8A; line-height:1.55;">
+                <div style="font-weight:900; margin-bottom:4px;">📁 外部 DLL 檔案放置位置與路徑寫法</div>
+                <div>1. 請將自製或廠商提供之 <code class="mono">.dll</code> 放入 <b>Centimani 主程式目錄下的 <code class="mono">API\\</code> 資料夾</b>（例如 <code class="mono">主程式\\API\\MyTool.dll</code>，下方 DLL 檔名直接填 <code class="mono">MyTool.dll</code>）。</div>
+                <div>2. 若放在 <code class="mono">API\\</code> 內的子資料夾，請填相對路徑（例如 <code class="mono">.\\HQA1\\HQADLL-1.dll</code>）。</div>
+                <div>3. 注意區分：<code class="mono">API\\</code> 放自訂／功能型 DLL；<code class="mono">Device\\</code> 才是放電源供應器、電錶、治具儀器驅動。</div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; padding:8px 10px; border-radius:8px; background:#FFFFFF; border:1px solid #CBD5E1;">
+                <span style="font-size:0.88rem; font-weight:800; color:#334155;">⚡ 實戰範本一鍵帶入：</span>
+                <button type="button" class="btn" data-pop-tip="套用 Peter 實戰外掛呼叫寫法（Function0712.dll），填入後會自動展開下方 Excel 預覽" style="padding:4px 10px; font-size:0.86rem;" onclick="bbDllApplyExample(${idx},'func_0712')">📋 Function0712 外掛</button>
+                <button type="button" class="btn" data-pop-tip="套用產線常見 AutLabs.dll 狀態回報 (:autLabs.Active)" style="padding:4px 10px; font-size:0.86rem;" onclick="bbDllApplyExample(${idx},'autlabs_active')">📋 AutLabs.Active 回報</button>
+                <button type="button" class="btn" data-pop-tip="套用放於 API\\HQA1\\ 子資料夾的自訂 C# DLL 寫法，含 Ref 與 PASS 字串比對" style="padding:4px 10px; font-size:0.86rem;" onclick="bbDllApplyExample(${idx},'custom_csharp')">📋 子資料夾 C# DLL</button>
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(215px, 1fr)); gap:9px;">
+                <label style="font-size:0.93rem; font-weight:800;">階段標題 (寫入 Station Title)
+                  <input value="${_esc(c.title || 'DLL Step')}" oninput="bbUpdateField(${idx},'title',this.value)" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;">
+                </label>
+                <label style="font-size:0.93rem; font-weight:800;">DLL 檔名 (位於主程式 API\\) <input value="${_esc(c.dll_file || 'AutLabs.dll')}" placeholder="例 Function0712.dll" oninput="bbUpdateField(${idx},'dll_file',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                <label style="font-size:0.93rem; font-weight:800;">連線別名 Alias (寫入 DUTs Connection) <input value="${_esc(c.dll_alias || 'autLabs')}" placeholder="例 Function0712" oninput="bbUpdateField(${idx},'dll_alias',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                <label style="font-size:0.93rem; font-weight:800;">初始化參數 Init Args (寫入 DUTs 第 3 欄，可留空) <input value="${_esc(c.init_arg || '')}" placeholder="例 COM1,115200 或留空" oninput="bbUpdateField(${idx},'init_arg',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                <label style="font-size:0.93rem; font-weight:800;">呼叫指令 (寫入 Station Send) <input value="${_esc(c.send_cmd || '')}" placeholder="格式 :別名.函式,&quot;*(ISN)&quot;" oninput="bbUpdateField(${idx},'send_cmd',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                <label style="font-size:0.93rem; font-weight:800;">預期回覆 Reply (預設 0) <input value="${_esc(c.reply ?? '0')}" placeholder="預設 0 或 @" oninput="bbUpdateField(${idx},'reply',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                <label style="font-size:0.93rem; font-weight:800;">Ref 擷取變數 (寫入 Station Ref) <input value="${_esc(c.ref || '')}" placeholder="例 $dllRet 或 items" oninput="bbUpdateField(${idx},'ref',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
+                <label style="font-size:0.93rem; font-weight:800;">Validation 判斷式 (支援 %SELF) <input value="${_esc(c.validation || '')}" placeholder="例 (items,%SELF,,)" oninput="bbUpdateField(${idx},'validation',this.value)" class="mono" style="width:100%; margin-top:3px; padding:6px 8px; border:1.5px solid #94A3B8; border-radius:6px; box-sizing:border-box;"></label>
               </div>
             `, { tinted: true })}
           </div>
