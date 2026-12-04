@@ -5433,6 +5433,19 @@
 
   function _buildGeneralInstGalleryHtml(idx, filtered, selectedName, catBadge) {
     const realPhotos = {
+      ni6008: '/images/NI6008.png',
+      ni6009: '/images/NI6009.png',
+      agilent34401a: '/images/Agilent34401A.png',
+      keithley2700: '/images/Keithley2700.png',
+      mda2700: '/images/MDA2700.png',
+      gdm906x: '/images/GDM906x.png',
+      daq970a: '/images/DAQ970A.png',
+      scptds3014b: '/images/ScpTDS3014B.png',
+      pph1503: '/images/PPH1503.png',
+      pss1503: '/images/PSS1503.png',
+      chroma6150x: '/images/Chroma6150x.png',
+      chroma6310a: '/images/Chroma6310A.png',
+      redrat: '/images/Redrat.png',
       feasaled: '/images/FeasaLED.png',
       instiqapia: '/images/InstIQApiA.png',
       'xelm8-a': '/images/InstIQApiA.png',
@@ -5730,6 +5743,34 @@
 
   function _wrapInstHmiWithVerifiedWizard(idx, c, selectedName, hmiKind, hmiHtml) {
     if (hmiKind === 'rf') return hmiHtml;
+    const hmiPhotoGallery = {
+      ni6008: [['/images/NI6008.png', 'NI USB-6008'], ['/images/NI6009.png', 'NI USB-6009 (14-bit)']],
+      agilent34401a: [['/images/Agilent34401A.png', 'Agilent 34401A 6½ 位數電錶']],
+      keithley2700: [['/images/Keithley2700.png', 'Keithley 2700 多通道擷取電錶']],
+      mda2700: [['/images/MDA2700.png', 'Keithley 2700 / MDA2700']],
+      gdm906x: [['/images/GDM906x.png', 'GW Instek GDM-9060 數位電錶']],
+      daq970a: [['/images/DAQ970A.png', 'Keysight DAQ970A 資料擷取系統']],
+      scptds3014b: [['/images/ScpTDS3014B.png', 'Tektronix TDS3014B 前面板'], ['/images/ScpTDS3014B_Back.png', '後面板 (GPIB / RS-232)']],
+      pph1503: [['/images/PPH1503.png', 'GW Instek PPH-1503 高精度電源']],
+      pss1503: [['/images/PSS1503.png', 'GW Instek PPH-1503 / PSS-1503']],
+      chroma6150x: [['/images/Chroma6150x.png', 'Chroma 61504 AC 電源前面板'], ['/images/Chroma6150x_Back.png', '後面板 (GPIB / RS-232 / Terminal)']],
+      chroma6310a: [['/images/Chroma6310A.png', 'Chroma 6314A / 63102A / 63103A 電子負載']],
+      redrat: [['/images/Redrat.png', 'RedRat3 USB IR Blaster']],
+      feasaled: [['/images/FeasaLED.png', 'Feasa LED Analyser']],
+    };
+    const showTopPhotoStrip = !['rf_pmeter', 'spec_analyzer', 'rf_switch'].includes(hmiKind);
+    const photos = showTopPhotoStrip ? (hmiPhotoGallery[String(selectedName || '').trim().toLowerCase()] || []) : [];
+    const photoStripHtml = photos.length ? `
+      <div style="display:grid; grid-template-columns:repeat(${photos.length > 1 ? 2 : 1}, minmax(0, 1fr)); gap:10px; background:#F8FAFC; border:1.5px solid #CBD5E1; border-radius:9px; padding:10px;">
+        ${photos.map(([src, cap]) => `
+          <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:8px; padding:6px; text-align:center;">
+            <img src="${src}" alt="${_esc(cap)}" style="max-width:100%; height:115px; object-fit:contain; display:block; margin:0 auto;">
+            <div style="font-size:0.8rem; font-weight:800; color:#475569; margin-top:4px;">${_esc(cap)}</div>
+          </div>
+        `).join('')}
+      </div>
+    ` : '';
+
     const verified = _isInstVerified(selectedName);
     if (!verified) {
       return `
@@ -5740,12 +5781,14 @@
             <div style="font-size:0.86rem; color:#7F1D1D;">本機 <code>Device\\</code> 無此 DLL，且 94 份產線 SCRIPT 皆未出現過真實測試流程；下方僅為占位預留格式，<b>待取得實戰 SCRIPT 或用 DLLtest.exe 核對後再補齊一鍵精靈</b>。</div>
           </div>
         </div>
+        ${photoStripHtml}
         ${hmiHtml}
       `;
     }
     const spec = _getVerifiedWizardSpec(selectedName);
-    if (!spec) return hmiHtml;
+    if (!spec) return `${photoStripHtml}${hmiHtml}`;
     return `
+      ${photoStripHtml}
       <div style="background:linear-gradient(135deg, #F0FDF4 0%, #EFF6FF 100%); border:1.5px solid #16A34A; border-radius:10px; padding:10px 14px; display:flex; flex-direction:column; gap:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
           <span style="font-weight:900; color:#166534; font-size:0.96rem;">⚡ 第一層・實證一鍵精靈（點下方情境大按鈕，立即帶入實戰會動的組合）</span>

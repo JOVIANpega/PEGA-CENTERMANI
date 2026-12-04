@@ -5338,6 +5338,20 @@ def run_all_verifications():
                           and any(':Dev.DECQR,' in s for s in sends_161),
                           "v0.8.161 實證雙層一鍵精靈、待補機型紅框大 X 摺疊置底與真實 DLL/SCRIPTS 語法產檔 0 Error 通過")
 
+                    # [v0.8.162] 13 款新補實機前後面板實體照歸檔至 IMAGE\instruments 並連動大圖卡與 HMI 頂部實圖
+                    cb_162 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "create_block_builder.js"), "r", encoding="utf-8").read()
+                    new_photo_mins = [
+                        ("NI6008.png", 50000), ("NI6009.png", 50000), ("Agilent34401A.png", 80000),
+                        ("Keithley2700.png", 50000), ("MDA2700.png", 50000), ("GDM906x.png", 100000),
+                        ("DAQ970A.png", 100000), ("ScpTDS3014B.png", 80000), ("ScpTDS3014B_Back.png", 100000),
+                        ("PPH1503.png", 100000), ("PSS1503.png", 100000), ("Chroma6150x.png", 100000),
+                        ("Chroma6150x_Back.png", 100000), ("Chroma6310A.png", 100000), ("Redrat.png", 30000),
+                    ]
+                    check("hmiPhotoGallery" in cb_162
+                          and all(f"/images/{fn}" in cb_162 for fn, _ in new_photo_mins)
+                          and all(os.path.getsize(os.path.join(osp_dir, fn)) >= min_sz for fn, min_sz in new_photo_mins),
+                          "v0.8.162 新增 NI6008/6009・34401A・2700・GDM906x・DAQ970A・TDS3014B前後・PPH1503・Chroma6150x前後・6310A・Redrat 實拍圖歸檔與 UI 連動檢查通過")
+
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")
         print("=" * 78)
