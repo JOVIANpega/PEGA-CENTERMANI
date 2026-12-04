@@ -240,6 +240,8 @@ DEFAULT_SETTINGS = {
 
     "intro_font_size": 15,
 
+    "recent_scripts_limit": 3,
+
     "skip_guides": {},
 
     "centimani_dir": "",
@@ -2262,7 +2264,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
             self._send_json({
 
-                "server_build": "Build v0.8.164",
+                "server_build": "Build v0.8.165",
 
                 "blocks": STANDARD_BLOCKS,
 
@@ -3952,7 +3954,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 dll_chk = check_workspace_missing_dlls(ws_re)
 
-                guide_txt_path = generate_companion_logic_txt(ws_re, actual_xlsx_path, dll_chk=dll_chk, fixed_logs=fixed_logs, build_ver="Build v0.8.164")
+                guide_txt_path = generate_companion_logic_txt(ws_re, actual_xlsx_path, dll_chk=dll_chk, fixed_logs=fixed_logs, build_ver="Build v0.8.165")
 
 
 
@@ -4845,7 +4847,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 dll_chk = check_workspace_missing_dlls(ws)
 
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, build_ver="Build v0.8.164")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, build_ver="Build v0.8.165")
 
 
 
@@ -5346,7 +5348,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 dll_chk = check_workspace_missing_dlls(ws)
 
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, fixed_logs=fix_logs, build_ver="Build v0.8.164")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, dll_chk=dll_chk, fixed_logs=fix_logs, build_ver="Build v0.8.165")
 
 
 
@@ -6210,7 +6212,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
                 sync_and_generate_inis(ws, actual_name, target_dir)
 
-                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, build_ver="Build v0.8.164")
+                guide_txt_path = generate_companion_logic_txt(ws, actual_xlsx, build_ver="Build v0.8.165")
 
                 open_folder_in_explorer(target_dir)
 
@@ -6552,7 +6554,7 @@ def run_server(port=8765):
 
         return
 
-    print(f"Centimani Studio V2.4 (Build v0.8.164) Server running at {url}")
+    print(f"Centimani Studio V2.4 (Build v0.8.165) Server running at {url}")
 
     launch_fullscreen_browser(url)
 

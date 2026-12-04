@@ -229,11 +229,11 @@ const QA_SCENARIOS = [
 
 let QA_SELECTED_ID = '';
 let QA_ACTIVE_TAB = 'scenarios'; // 'scenarios' | 'fields'
-let QA_ALL_EXPANDED = false;
-let QA_FULLSCREEN = false;
+let QA_ALL_EXPANDED = true;
+let QA_FULLSCREEN = true;
 
-function qaToggleFullscreen() {
-  QA_FULLSCREEN = !QA_FULLSCREEN;
+function qaToggleFullscreen(forceState) {
+  QA_FULLSCREEN = (typeof forceState === 'boolean') ? forceState : !QA_FULLSCREEN;
   const panel = document.getElementById('qaModalPanel') || document.querySelector('#qaCheatsheetModal .modal-panel');
   const btn = document.getElementById('qaFullscreenBtn');
   if (panel) panel.classList.toggle('qa-modal-fullscreen', QA_FULLSCREEN);
@@ -298,9 +298,10 @@ function initScriptQaPanel() {
   const input = document.getElementById('qaSearchInput');
   if (input) input.value = '';
   QA_SELECTED_ID = '';
-  QA_ALL_EXPANDED = false;
+  QA_ALL_EXPANDED = true;
   const togBtn = document.getElementById('qaToggleAllBtn');
-  if (togBtn) togBtn.textContent = '▾ 全部展開';
+  if (togBtn) togBtn.textContent = '▴ 全部折疊';
+  qaToggleFullscreen(true);
   qaRenderChips();
   qaRenderScenarioGrid();
   qaSwitchTab('scenarios');

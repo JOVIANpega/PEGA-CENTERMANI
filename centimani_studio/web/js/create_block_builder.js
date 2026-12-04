@@ -1014,7 +1014,7 @@
   function _bbDefaultInspectorHtml() {
     return `
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span class="app-comic-badge">★ 積木說明泡泡</span>
+        <span class="app-comic-badge">★ 說明泡泡</span>
         <span style="font-weight:800; font-size:0.93rem; color:#78350F;">游標移到上方／左側卡片即顯示用途與範例（0 遮擋）</span>
       </div>
     `;
@@ -1036,7 +1036,7 @@
     bar.innerHTML = `
       <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
         <span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span class="app-comic-badge">★ 積木說明泡泡</span>
+          <span class="app-comic-badge">★ 說明泡泡</span>
           <span style="font-weight:900; font-size:0.96rem; color:${meta.exclusivePage ? '#991B1B' : '#78350F'};">${_esc(meta.icon || '')} ${_esc(meta.popTitle || meta.name)}</span>
         </span>
         <span style="font-size:0.84rem; font-weight:800; color:#92400E; background:#FEF3C7; border:1px solid #F59E0B; border-radius:999px; padding:1px 8px;">${meta.tier === 'advanced' ? '🔮 進階專用' : '🧱 常用積木'}</span>
@@ -2942,7 +2942,24 @@
     bbRender();
   };
 
-  window.bbResetDefaultStack = function () {
+  window.bbResetAllState = function (silent = true) {
+    BB_STATE.view = 'stack';
+    BB_STATE.fullscreen = false;
+    BB_STATE.paletteTab = 'common';
+    BB_STATE.showAdvanced = false;
+    BB_STATE.qaShowAdv = false;
+    BB_STATE.instFilter = 'USABLE';
+    BB_STATE.rfIntentFilter = 'all';
+    BB_STATE.instSearch = '';
+    BB_STATE.instListCollapsed = false;
+    BB_STATE.showPendingInsts = false;
+    BB_STATE.showPendingRfInsts = false;
+    BB_STATE.qaIdx = 0;
+    BB_STATE.exportOpts = {
+      station_name_mode: 'fixed',
+      no_hw_phase_pause: false,
+      run_syntax_check: true
+    };
     BB_STATE.stack = [
       { uid: _newUid(), kind: 'start', configured: true, config: _defaultConfigForKind('start') },
       { uid: _newUid(), kind: 'isn', configured: true, config: _defaultConfigForKind('isn') },
@@ -2951,11 +2968,14 @@
       { uid: _newUid(), kind: 'teardown', configured: false, config: _defaultConfigForKind('teardown') },
       { uid: _newUid(), kind: 'end', configured: true, config: _defaultConfigForKind('end') }
     ];
-    BB_STATE.qaIdx = 0;
-    BB_STATE.autoSortMsg = '🔄 已恢復預設完整流程（開始 ➔ 條碼 ➔ chkRoute ➔ 指令 ➔ 清理 ➔ 結束）。';
+    BB_STATE.autoSortMsg = silent ? '' : '🔄 已恢復預設完整流程（開始 ➔ 條碼 ➔ chkRoute ➔ 指令 ➔ 清理 ➔ 結束）。';
     const alertBox = document.getElementById('genAlertBox');
     if (alertBox) alertBox.style.display = 'none';
-    bbRender();
+    if (typeof window.bbRender === 'function') window.bbRender();
+  };
+
+  window.bbResetDefaultStack = function () {
+    window.bbResetAllState(false);
   };
 
   window.bbLoadSingleInstPreset = function () {

@@ -4691,8 +4691,8 @@ def run_all_verifications():
                           and "appComicWiggle" in css_131
                           and 'id="appComicHookSvg"' in idx_131
                           and "window._drawComicHook" in idx_131
-                          and "★ 功能說明泡泡" in idx_131
-                          and "★ 積木說明泡泡" in cb_107
+                          and "★ 說明泡泡" in idx_131
+                          and "★ 說明泡泡" in cb_107
                           and "is-comic-pop" in cb_107
                           and "_drawComicHook(cardEl, bar)" in cb_107,
                           "v0.8.133 方案 A3 全站 2.5D 漫畫泡泡、動態虛線指向引線與積木區同步升級檢查通過")
@@ -5468,6 +5468,23 @@ def run_all_verifications():
                           and any(':Dev.Goto,"SPK,2000"' in s for s in sends_164)
                           and any(':Dev.Goto,"MIC1,2000"' in s for s in sends_164),
                           "v0.8.164 非RF不誤跳RF壁・NI6008直接開接線大視窗與腳本驗證・電錶(V+I+R)/Feasa/PowerMeter/RST複數測項0 Error通過")
+
+                    # [v0.8.165] 回首頁清空積木狀態 + 最近編修預設 3 筆由設定決定 + 語法小抄預設全螢幕展開 + 統一「★ 說明泡泡」
+                    fg_165 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "flow_guide.js"), "r", encoding="utf-8").read()
+                    qa_165 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "js", "script_qa.js"), "r", encoding="utf-8").read()
+                    idx_165 = open(os.path.join(PROJECT_ROOT, "centimani_studio", "web", "index.html"), "r", encoding="utf-8").read()
+                    check("window.bbResetAllState = function" in cb_162
+                          and "window.bbResetAllState(true)" in idx_165
+                          and "recent_scripts_limit: 3" in fg_165
+                          and "renderEditorRecentFilesList" in idx_165
+                          and "let QA_ALL_EXPANDED = true;" in qa_165
+                          and "let QA_FULLSCREEN = true;" in qa_165
+                          and "qaToggleFullscreen(true)" in qa_165
+                          and "★ 功能說明泡泡" not in idx_165
+                          and "★ 積木說明泡泡" not in cb_162
+                          and "★ 說明泡泡" in idx_165
+                          and "★ 說明泡泡" in cb_162,
+                          "v0.8.165 回首頁重置積木、最近編修預設 3 筆、語法小抄預設全螢幕展開、統一★說明泡泡檢查通過")
 
         print("\n" + "=" * 78)
         print(f"🎉 全功能自動驗收完成：{passed_checks} / {total_checks} 項測試 100% 通過！(0 Error)")

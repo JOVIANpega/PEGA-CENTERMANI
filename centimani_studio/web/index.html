@@ -10,7 +10,7 @@
 
 <title>Centimani Studio V2.4 — 智慧腳本健檢修復與母體產生工作台</title>
 
-<link rel="stylesheet" href="/css/app.css?v=0.8.164">
+<link rel="stylesheet" href="/css/app.css?v=0.8.165">
 
 <script>
 
@@ -64,7 +64,7 @@
 
     <span class="brand-title">Centimani Studio V2.4</span>
 
-    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.164</span>
+    <span id="appVersionBadge" style="background:#16A34A; color:#FFFFFF; font-size:0.85rem; font-weight:800; padding:2px 8px; border-radius:999px; font-family:Consolas, monospace; letter-spacing:0.3px;" title="目前前端載入之版本號">Build v0.8.165</span>
 
     <div class="top-nav-pills">
 
@@ -2428,9 +2428,12 @@
 
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
 
-            <span style="font-size:0.87rem; font-weight:800; color:#1E293B;">⚡ 最近編修腳本快速載入：</span>
+            <span style="font-size:0.87rem; font-weight:800; color:#1E293B;">⚡ 最近編修腳本快速載入：<span id="editorRecentCountTag" style="font-weight:700; color:#64748B;"></span></span>
 
-            <span style="font-size:0.85rem; color:#64748B;">點擊右側按鈕即刻開啟</span>
+            <span style="display:inline-flex; align-items:center; gap:8px;">
+              <span style="font-size:0.85rem; color:#64748B;">點擊右側按鈕即刻開啟</span>
+              <button type="button" class="btn" onclick="switchTab('settings')" style="padding:2px 9px; font-size:0.78rem; background:#FFFFFF; border:1px solid #CBD5E1; color:#475569;">⚙️ 調整顯示筆數</button>
+            </span>
 
           </div>
 
@@ -3822,21 +3825,21 @@
 
 <div id="qaCheatsheetModal" class="modal-backdrop" onclick="if(event.target===this) closeQaCheatsheetModal()">
 
-  <div id="qaModalPanel" class="modal-panel" style="max-width:940px; width:96vw; background:#F8FAFC; border:2px solid #4F46E5; padding:18px 22px; max-height:90vh; overflow-y:auto;">
+  <div id="qaModalPanel" class="modal-panel qa-modal-fullscreen" style="max-width:940px; width:96vw; background:#F8FAFC; border:2px solid #4F46E5; padding:18px 22px; max-height:90vh; overflow-y:auto;">
 
     <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid #CBD5E1; padding-bottom:10px; margin-bottom:12px;">
 
       <div>
 
-        <h3 style="margin:0; font-size:1.1rem; color:#312E81;">📖 語法寫法小抄（折疊精簡清單 · 支援全螢幕展開）</h3>
+        <h3 style="margin:0; font-size:1.1rem; color:#312E81;">📖 語法寫法小抄（全螢幕展開檢視）</h3>
 
-        <div style="font-size:0.88rem; color:#64748B;">點擊任一標題即可展開詳細寫法與一鍵複製按鈕，不會跳離目前編輯畫面。</div>
+        <div style="font-size:0.88rem; color:#64748B;">點擊任一標題即可折疊或展開詳細寫法與一鍵複製按鈕，不會跳離目前編輯畫面。</div>
 
       </div>
 
       <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
 
-        <button id="qaFullscreenBtn" type="button" onclick="if(typeof qaToggleFullscreen==='function') qaToggleFullscreen()" class="btn" style="padding:5px 12px; font-size:0.88rem; font-weight:800; background:#EEF2FF; color:#3730A3; border:1px solid #A5B4FC;">⛶ 全螢幕展開</button>
+        <button id="qaFullscreenBtn" type="button" onclick="if(typeof qaToggleFullscreen==='function') qaToggleFullscreen()" class="btn" style="padding:5px 12px; font-size:0.88rem; font-weight:800; background:#EEF2FF; color:#3730A3; border:1px solid #A5B4FC;">↩ 還原視窗</button>
 
         <button type="button" onclick="closeQaCheatsheetModal()" class="btn btn-modal-close" style="padding:5px 14px; font-size:0.88rem;">✕ 關閉</button>
 
@@ -4024,23 +4027,23 @@
 
 </svg>
 
-<script src="/js/inst_hmi.js?v=0.8.164"></script>
+<script src="/js/inst_hmi.js?v=0.8.165"></script>
 
-<script src="/js/audit_editors.js?v=0.8.164"></script>
+<script src="/js/audit_editors.js?v=0.8.165"></script>
 
-<script src="/js/flow_guide.js?v=0.8.164"></script>
+<script src="/js/flow_guide.js?v=0.8.165"></script>
 
-<script src="/js/block_sorter.js?v=0.8.164"></script>
+<script src="/js/block_sorter.js?v=0.8.165"></script>
 
-<script src="/js/script_qa.js?v=0.8.164"></script>
+<script src="/js/script_qa.js?v=0.8.165"></script>
 
-<script src="/js/sfis_hmi.js?v=0.8.164"></script>
+<script src="/js/sfis_hmi.js?v=0.8.165"></script>
 
-<script src="/js/template_sku_wizard.js?v=0.8.164"></script>
+<script src="/js/template_sku_wizard.js?v=0.8.165"></script>
 
-<script src="/js/create_block_builder.js?v=0.8.164"></script>
+<script src="/js/create_block_builder.js?v=0.8.165"></script>
 
-<script src="/js/mtp_wizard.js?v=0.8.164"></script>
+<script src="/js/mtp_wizard.js?v=0.8.165"></script>
 
 <script>
 
@@ -4454,7 +4457,7 @@
 
       if (!pop) return;
 
-      pop.innerHTML = `<span class="app-comic-badge">★ 功能說明泡泡</span><span style="font-weight:800; color:#0F172A;">${escH(cleanTip)}</span>`;
+      pop.innerHTML = `<span class="app-comic-badge">★ 說明泡泡</span><span style="font-weight:800; color:#0F172A;">${escH(cleanTip)}</span>`;
 
       pop.style.display = 'flex';
 
@@ -4585,6 +4588,24 @@ function _applyAsPageMode(backdropEl, closeBtnId, defaultCloseText, pageBackText
 function switchTab(tab) {
 
   CURRENT_TAB = tab;
+
+  if (tab === 'home') {
+
+    if (typeof window.bbResetAllState === 'function') window.bbResetAllState(true);
+
+    if (typeof STATE === 'object' && STATE) {
+
+      STATE.createSkuConfig = null;
+
+      STATE.genCustomInsts = [];
+
+      STATE.genRfBlocks = [];
+
+      STATE.genNi6009Blocks = [];
+
+    }
+
+  }
 
 
 
@@ -10762,11 +10783,13 @@ function syncEditorView() {
 
 
 
-function renderRecentFilesList(files) {
+function renderEditorRecentFilesList(files) {
 
   const esc = s => String(s || '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
 
-  const cleanFiles = (Array.isArray(files) ? files : []).filter(f => {
+  const src = Array.isArray(files) ? files : (window._LAST_RECENT_FILES || []);
+
+  const cleanFiles = src.filter(f => {
 
     const low = String(f.name || '').toLowerCase();
 
@@ -10774,9 +10797,15 @@ function renderRecentFilesList(files) {
 
   });
 
+  const limitRaw = (typeof APP_SETTINGS === 'object' && APP_SETTINGS && parseInt(APP_SETTINGS.recent_scripts_limit, 10)) || 3;
 
+  const showLimit = limitRaw > 0 ? limitRaw : 3;
 
-  // 02 既有編修頁面清單保持相容
+  const shownFiles = cleanFiles.slice(0, showLimit);
+
+  const countTag = document.getElementById('editorRecentCountTag');
+
+  if (countTag) countTag.textContent = cleanFiles.length ? `（顯示前 ${shownFiles.length} / 共 ${cleanFiles.length} 筆）` : '';
 
   const container = document.getElementById('editorRecentFilesList');
 
@@ -10788,7 +10817,7 @@ function renderRecentFilesList(files) {
 
     } else {
 
-      container.innerHTML = cleanFiles.slice(0, 8).map(f => `
+      container.innerHTML = shownFiles.map(f => `
 
         <div style="display:flex; justify-content:space-between; align-items:center; background:#FFFFFF; border:1px solid #CBD5E1; border-radius:6px; padding:7px 12px; gap:8px; transition:all 0.15s ease;">
 
@@ -10813,6 +10842,30 @@ function renderRecentFilesList(files) {
     }
 
   }
+
+}
+
+window.renderEditorRecentFilesList = renderEditorRecentFilesList;
+
+function renderRecentFilesList(files) {
+
+  window._LAST_RECENT_FILES = Array.isArray(files) ? files : [];
+
+  const esc = s => String(s || '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+
+  const cleanFiles = window._LAST_RECENT_FILES.filter(f => {
+
+    const low = String(f.name || '').toLowerCase();
+
+    return low && !low.includes('test item code') && !low.startsWith('~$');
+
+  });
+
+
+
+  // 02 既有編修頁面清單（依系統設定限制筆數，預設 3 筆）
+
+  renderEditorRecentFilesList(cleanFiles);
 
 
 
